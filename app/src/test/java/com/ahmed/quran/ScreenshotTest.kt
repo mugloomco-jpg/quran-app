@@ -185,7 +185,9 @@ class ScreenshotTest {
 
     @Test
     fun reader_fatiha() {
-        val ayahs = ayahsOf(1, 3)
+        // The whole surah, not a head shot: the capture has to show that every ayah
+        // of الفاتحة draws, which is what the earlier three-row capture could not say.
+        val ayahs = ayahsOf(1, 99)
         render("3-reader-fatiha") {
             Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
                 ReaderHeader("سُورَةُ الفَاتِحَةِ")
