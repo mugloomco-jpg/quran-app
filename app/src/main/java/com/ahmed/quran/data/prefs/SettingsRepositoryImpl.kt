@@ -10,6 +10,7 @@ import androidx.datastore.preferences.core.floatPreferencesKey
 import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
+import com.ahmed.quran.domain.model.PageTone
 import com.ahmed.quran.domain.model.ReaderSettings
 import com.ahmed.quran.domain.model.ThemeMode
 import com.ahmed.quran.domain.prayer.AsrJuristic
@@ -35,6 +36,7 @@ class SettingsRepositoryImpl(private val context: Context) : SettingsRepository 
         val ASR = stringPreferencesKey("asr_juristic")
         val GPS_LAT = stringPreferencesKey("gps_lat")
         val GPS_LON = stringPreferencesKey("gps_lon")
+        val PAGE_TONE = stringPreferencesKey("page_tone")
     }
 
     private val preferences: Flow<Preferences> = context.settingsDataStore.data
@@ -46,7 +48,9 @@ class SettingsRepositoryImpl(private val context: Context) : SettingsRepository 
                 .getOrDefault(ThemeMode.SYSTEM),
             fontSizeSp = prefs[Keys.FONT_SIZE] ?: 26f,
             reciterId = prefs[Keys.RECITER] ?: "minshawi",
-            adhanEnabled = prefs[Keys.ADHAN] ?: true
+            adhanEnabled = prefs[Keys.ADHAN] ?: true,
+            pageTone = runCatching { PageTone.valueOf(prefs[Keys.PAGE_TONE] ?: PageTone.GOLD.name) }
+                .getOrDefault(PageTone.GOLD)
         )
     }
 
@@ -75,6 +79,10 @@ class SettingsRepositoryImpl(private val context: Context) : SettingsRepository 
 
     override suspend fun setAdhanEnabled(enabled: Boolean) {
         context.settingsDataStore.edit { it[Keys.ADHAN] = enabled }
+    }
+
+    override suspend fun setPageTone(tone: PageTone) {
+        context.settingsDataStore.edit { it[Keys.PAGE_TONE] = tone.name }
     }
 
     override suspend fun setCityId(id: Long?) {

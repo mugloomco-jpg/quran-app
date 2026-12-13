@@ -1,5 +1,6 @@
 package com.ahmed.quran.domain.repository
 
+import com.ahmed.quran.domain.model.PageTone
 import com.ahmed.quran.domain.model.ReaderSettings
 import com.ahmed.quran.domain.model.ThemeMode
 import com.ahmed.quran.domain.prayer.AsrJuristic
@@ -16,6 +17,7 @@ interface SettingsRepository {
     suspend fun setFontSize(sp: Float)
     suspend fun setReciter(id: String)
     suspend fun setAdhanEnabled(enabled: Boolean)
+    suspend fun setPageTone(tone: PageTone)
     suspend fun setCityId(id: Long?)
     suspend fun setMethodOverride(method: CalculationMethod?)
     suspend fun setAsrJuristic(juristic: AsrJuristic)

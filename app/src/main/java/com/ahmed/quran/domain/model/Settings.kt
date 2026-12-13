@@ -6,5 +6,7 @@ data class ReaderSettings(
     val themeMode: ThemeMode = ThemeMode.SYSTEM,
     val fontSizeSp: Float = 26f,
     val reciterId: String = "minshawi",
-    val adhanEnabled: Boolean = true
+    val adhanEnabled: Boolean = true,
+    /** Ground of the mushaf page; the reader picked the gold one. */
+    val pageTone: PageTone = PageTone.GOLD
 )

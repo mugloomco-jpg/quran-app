@@ -9,10 +9,12 @@ import com.ahmed.quran.data.audio.QuranPlayer
 import com.ahmed.quran.data.local.QuranDatabase
 import com.ahmed.quran.data.local.seed.AssetSeeder
 import com.ahmed.quran.data.location.DeviceLocationProvider
+import com.ahmed.quran.data.mushaf.MushafPageRepositoryImpl
 import com.ahmed.quran.data.prefs.SettingsRepositoryImpl
 import com.ahmed.quran.data.repository.PrayerRepositoryImpl
 import com.ahmed.quran.data.repository.QuranRepositoryImpl
 import com.ahmed.quran.domain.repository.AudioRepository
+import com.ahmed.quran.domain.repository.MushafPageRepository
 import com.ahmed.quran.domain.repository.PrayerRepository
 import com.ahmed.quran.domain.repository.QuranRepository
 import com.ahmed.quran.domain.repository.SettingsRepository
@@ -58,6 +60,10 @@ class ServiceLocator(context: Context) {
             settings = settingsRepository,
             locationProvider = DeviceLocationProvider(appContext)
         )
+    }
+
+    val mushafPages: MushafPageRepository by lazy {
+        MushafPageRepositoryImpl(appContext, dispatchers)
     }
 
     val player: QuranPlayer by lazy { QuranPlayer(appContext) }
