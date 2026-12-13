@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Monochrome layer for Android 13 themed icons: one flat shape, tinted by the system. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <path
+        android:fillColor="#FFFFFF"
+        android:fillType="evenOdd"
+        android:pathData="M 31.89,43.77 a 22.11,22.11 0 1,0 44.22,0 a 22.11,22.11 0 1,0 -44.22,0 Z M 45.42,39.81 a 18.81,18.81 0 1,0 37.62,0 a 18.81,18.81 0 1,0 -37.62,0 Z" />
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M 37.83,68.19 h 32.34 a 2.31,2.31 0 0,1 2.31,2.31 v 0.00 a 2.31,2.31 0 0,1 -2.31,2.31 h -32.34 a 2.31,2.31 0 0,1 -2.31,-2.31 v -0.00 a 2.31,2.31 0 0,1 2.31,-2.31 Z M 41.30,75.12 h 25.41 a 2.31,2.31 0 0,1 2.31,2.31 v 0.00 a 2.31,2.31 0 0,1 -2.31,2.31 h -25.41 a 2.31,2.31 0 0,1 -2.31,-2.31 v -0.00 a 2.31,2.31 0 0,1 2.31,-2.31 Z M 45.26,82.05 h 17.49 a 2.31,2.31 0 0,1 2.31,2.31 v 0.00 a 2.31,2.31 0 0,1 -2.31,2.31 h -17.49 a 2.31,2.31 0 0,1 -2.31,-2.31 v -0.00 a 2.31,2.31 0 0,1 2.31,-2.31 Z" />
+</vector>

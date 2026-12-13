@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Background layer of the adaptive icon: full bleed, so the tile is green to
+         the edge under every launcher mask. -->
+    <color name="ic_launcher_background">#0F5C56</color>
+</resources>
