@@ -1,11 +1,11 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Foreground layer: gold frame 65dp with a 25dp corner radius and a 3dp stroke, mark 52dp.
-     The corner diagonal is 35.6dp against a visible circle radius of 36dp, so a circular
-     mask keeps every corner; the green margin is 21.5dp a side. -->
+<!-- Foreground layer: gold frame 68dp with a 15dp corner radius and a 3dp stroke, mark 56dp.
+     Launchers show the central 72dp of this 108dp layer, so the frame sits 2dp inside the
+     rounded-square mask on each side. A circular mask cuts about 6dp off each corner. -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="108dp" android:height="108dp"
     android:viewportWidth="108" android:viewportHeight="108">
-    <path android:fillColor="#E8BE65" android:fillType="evenOdd" android:pathData="M 46.50,21.50 h 15.00 a 25.00,25.00 0 0,1 25.00,25.00 v 15.00 a 25.00,25.00 0 0,1 -25.00,25.00 h -15.00 a 25.00,25.00 0 0,1 -25.00,-25.00 v -15.00 a 25.00,25.00 0 0,1 25.00,-25.00 Z M 46.50,24.50 h 15.00 a 22.00,22.00 0 0,1 22.00,22.00 v 15.00 a 22.00,22.00 0 0,1 -22.00,22.00 h -15.00 a 22.00,22.00 0 0,1 -22.00,-22.00 v -15.00 a 22.00,22.00 0 0,1 22.00,-22.00 Z" />
-    <path android:fillColor="#E8BE65" android:fillType="evenOdd" android:pathData="M 36.58,45.94 a 17.42,17.42 0 1,0 34.84,0 a 17.42,17.42 0 1,0 -34.84,0 Z M 47.24,42.82 a 14.82,14.82 0 1,0 29.64,0 a 14.82,14.82 0 1,0 -29.64,0 Z" />
-    <path android:fillColor="#E8BE65" android:pathData="M 41.26,65.18 h 25.48 a 1.82,1.82 0 0,1 1.82,1.82 v 0.00 a 1.82,1.82 0 0,1 -1.82,1.82 h -25.48 a 1.82,1.82 0 0,1 -1.82,-1.82 v -0.00 a 1.82,1.82 0 0,1 1.82,-1.82 Z M 43.99,70.64 h 20.02 a 1.82,1.82 0 0,1 1.82,1.82 v 0.00 a 1.82,1.82 0 0,1 -1.82,1.82 h -20.02 a 1.82,1.82 0 0,1 -1.82,-1.82 v -0.00 a 1.82,1.82 0 0,1 1.82,-1.82 Z M 47.11,76.10 h 13.78 a 1.82,1.82 0 0,1 1.82,1.82 v 0.00 a 1.82,1.82 0 0,1 -1.82,1.82 h -13.78 a 1.82,1.82 0 0,1 -1.82,-1.82 v -0.00 a 1.82,1.82 0 0,1 1.82,-1.82 Z" />
+    <path android:fillColor="#E8BE65" android:fillType="evenOdd" android:pathData="M 35.00,20.00 h 38.00 a 15.00,15.00 0 0,1 15.00,15.00 v 38.00 a 15.00,15.00 0 0,1 -15.00,15.00 h -38.00 a 15.00,15.00 0 0,1 -15.00,-15.00 v -38.00 a 15.00,15.00 0 0,1 15.00,-15.00 Z M 35.00,23.00 h 38.00 a 12.00,12.00 0 0,1 12.00,12.00 v 38.00 a 12.00,12.00 0 0,1 -12.00,12.00 h -38.00 a 12.00,12.00 0 0,1 -12.00,-12.00 v -38.00 a 12.00,12.00 0 0,1 12.00,-12.00 Z" />
+    <path android:fillColor="#E8BE65" android:fillType="evenOdd" android:pathData="M 35.24,45.32 a 18.76,18.76 0 1,0 37.52,0 a 18.76,18.76 0 1,0 -37.52,0 Z M 46.72,41.96 a 15.96,15.96 0 1,0 31.92,0 a 15.96,15.96 0 1,0 -31.92,0 Z" />
+    <path android:fillColor="#E8BE65" android:pathData="M 40.28,66.04 h 27.44 a 1.96,1.96 0 0,1 1.96,1.96 v 0.00 a 1.96,1.96 0 0,1 -1.96,1.96 h -27.44 a 1.96,1.96 0 0,1 -1.96,-1.96 v -0.00 a 1.96,1.96 0 0,1 1.96,-1.96 Z M 43.22,71.92 h 21.56 a 1.96,1.96 0 0,1 1.96,1.96 v 0.00 a 1.96,1.96 0 0,1 -1.96,1.96 h -21.56 a 1.96,1.96 0 0,1 -1.96,-1.96 v -0.00 a 1.96,1.96 0 0,1 1.96,-1.96 Z M 46.58,77.80 h 14.84 a 1.96,1.96 0 0,1 1.96,1.96 v 0.00 a 1.96,1.96 0 0,1 -1.96,1.96 h -14.84 a 1.96,1.96 0 0,1 -1.96,-1.96 v -0.00 a 1.96,1.96 0 0,1 1.96,-1.96 Z" />
 </vector>
