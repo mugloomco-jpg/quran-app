@@ -404,6 +404,12 @@ fun MushafPageView(page: MushafPage, palette: PagePalette, surah: Surah?) {
             if (widest <= available || sizePx < 8f) break
             sizePx *= 0.96f
         }
+        // Belt and braces: whatever the measurer and the drawing disagree about, the
+        // page is scaled so its longest line can never leave the frame.
+        val widestNow = content.maxOf { line -> lineWidth(measurer, line, wordStyle(sizePx, mushafFont), sizePx) }
+        if (widestNow > available && widestNow > 0f) {
+            sizePx *= available / widestNow
+        }
         val style = wordStyle(sizePx, mushafFont)
 
         content.forEachIndexed { index, line ->
