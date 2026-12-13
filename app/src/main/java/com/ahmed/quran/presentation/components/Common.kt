@@ -1,6 +1,11 @@
 package com.ahmed.quran.presentation.components
 
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Canvas
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.drawscope.Stroke
+import kotlin.math.cos
+import kotlin.math.sin
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -148,12 +153,15 @@ fun AyahRow(
         favourite -> MaterialTheme.colorScheme.tertiary
         else -> MaterialTheme.colorScheme.onSurfaceVariant
     }
+    // The ayah number rides inside the text in ornate brackets, the way a printed
+    // mushaf marks it, so nothing sits beside or over the ayat.
     val body = buildAnnotatedString {
         append(ayah.text)
-        append("  ")
-        withStyle(SpanStyle(fontSize = (fontSizeSp * 0.7f).sp, color = markerColor)) {
-            append("\u06DD")
+        append(" ")
+        withStyle(SpanStyle(color = markerColor)) {
+            append("\uFD3F")
             append(ArabicText.toArabicDigits(ayah.numberInSurah))
+            append("\uFD3F".let { "\uFD3E" })
         }
     }
     Column(
