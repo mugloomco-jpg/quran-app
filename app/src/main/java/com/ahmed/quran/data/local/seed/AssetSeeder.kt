@@ -26,8 +26,14 @@ class AssetSeeder(
     }
 
     private suspend fun seedQuran() {
-        if (database.surahDao().count() > 0) return
         val root = JSONObject(readAsset("quran/quran.json"))
+        // The bundled text is versioned so a corrected text reaches an install
+        // that already has a database, without touching bookmarks, favourites or
+        // the saved position: ayah ids are derived from the same fixed order.
+        val revision = root.optString("revision", "1")
+        val prefs = context.getSharedPreferences(SEED_PREFS, Context.MODE_PRIVATE)
+        val alreadySeeded = prefs.getString(KEY_REVISION, null)
+        if (database.surahDao().count() > 0 && alreadySeeded == revision) return
         val surahsArray = root.getJSONArray("surahs")
         val surahEntities = ArrayList<SurahEntity>(surahsArray.length())
         val ayahEntities = ArrayList<AyahEntity>(6236)
@@ -77,6 +83,7 @@ class AssetSeeder(
                 index = end
             }
         }
+        prefs.edit().putString(KEY_REVISION, revision).apply()
     }
 
     private suspend fun seedCities() {
@@ -98,6 +105,11 @@ class AssetSeeder(
             )
         }
         database.withTransaction { database.cityDao().insertAll(cities) }
+    }
+
+    private companion object {
+        const val SEED_PREFS = "quran_seed"
+        const val KEY_REVISION = "quran_text_revision"
     }
 
     private fun readAsset(path: String): String =

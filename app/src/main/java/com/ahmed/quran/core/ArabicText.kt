@@ -72,6 +72,24 @@ object ArabicText {
 
     private val ARABIC_DIGITS = charArrayOf('٠', '١', '٢', '٣', '٤', '٥', '٦', '٧', '٨', '٩')
 
+    /**
+     * A clock reading as Arabic-Indic digits, "٠٥:٠٩".
+     *
+     * The whole value is wrapped in a left-to-right isolate (U+2066 ... U+2069)
+     * because a plain "05:09" inside an Arabic paragraph is re-ordered by the
+     * bidi algorithm and comes out as "09:05", which reads as a wrong time.
+     */
+    fun clock(hour: Int, minute: Int): String {
+        val two = { value: Int -> if (value < 10) "0$value" else "$value" }
+        return "\u2066" + toArabicDigits("${two(hour)}:${two(minute)}") + "\u2069"
+    }
+
+    private fun toArabicDigits(raw: String): String = buildString {
+        for (c in raw) {
+            if (c in '0'..'9') append(ARABIC_DIGITS[c - '0']) else append(c)
+        }
+    }
+
     fun toArabicDigits(value: Int): String = buildString {
         for (c in value.toString()) {
             if (c in '0'..'9') append(ARABIC_DIGITS[c - '0']) else append(c)

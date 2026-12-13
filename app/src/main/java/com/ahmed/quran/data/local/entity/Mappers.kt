@@ -1,5 +1,6 @@
 package com.ahmed.quran.data.local.entity
 
+import com.ahmed.quran.core.ArabicText
 import com.ahmed.quran.domain.model.Ayah
 import com.ahmed.quran.domain.model.Bookmark
 import com.ahmed.quran.domain.model.City
@@ -20,11 +21,28 @@ fun SurahEntity.toDomain(): Surah = Surah(
     startPage = startPage
 )
 
+/**
+ * The Uthmani text we ship opens the first ayah of every surah with the basmala,
+ * except Al-Fatiha where the basmala really is ayah 1. The reader prints the
+ * basmala as its own line, so it has to come off the ayah or it appears twice.
+ */
+private val BASMALA = "بِسْمِ ٱللَّهِ ٱلرَّحْمَٰنِ ٱلرَّحِيمِ"
+private val SPACES = Regex("\\s+")
+
+private fun stripBasmala(surahNumber: Int, ayahNumber: Int, text: String): String {
+    if (ayahNumber != 1 || surahNumber == 1) return text
+    val words = text.trim().split(SPACES)
+    if (words.size <= 4) return text
+    val head = words.take(4).joinToString(" ")
+    if (ArabicText.normalize(head) != ArabicText.normalize(BASMALA)) return text
+    return words.drop(4).joinToString(" ")
+}
+
 fun AyahEntity.toDomain(): Ayah = Ayah(
     id = id,
     surahNumber = surahNumber,
     numberInSurah = numberInSurah,
-    text = textUthmani,
+    text = stripBasmala(surahNumber, numberInSurah, textUthmani),
     juz = juz,
     page = page,
     hizbQuarter = hizbQuarter,

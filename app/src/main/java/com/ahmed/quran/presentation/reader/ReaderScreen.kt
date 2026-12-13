@@ -14,6 +14,10 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Bookmark
+import androidx.compose.material.icons.filled.BookmarkBorder
+import androidx.compose.material.icons.filled.Favorite
+import androidx.compose.material.icons.filled.FavoriteBorder
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Remove
 import androidx.compose.material3.Card
@@ -22,6 +26,8 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
@@ -31,11 +37,15 @@ import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.lifecycle.viewmodel.initializer
@@ -74,6 +84,7 @@ fun ReaderScreen(
     val bookmarks by viewModel.bookmarkedIds.collectAsStateWithLifecycle()
     val favourites by viewModel.favouriteIds.collectAsStateWithLifecycle()
     val fontSize by viewModel.fontSizeSp.collectAsStateWithLifecycle()
+    var selectedAyah by remember { mutableStateOf<com.ahmed.quran.domain.model.Ayah?>(null) }
     val message by viewModel.message.collectAsStateWithLifecycle()
 
     val listState = rememberLazyListState()
@@ -144,14 +155,19 @@ fun ReaderScreen(
         } else {
             Box(Modifier.fillMaxSize().padding(padding)) {
                 LazyColumn(state = listState, modifier = Modifier.fillMaxSize()) {
+                    // The basmala stands once, unnumbered, at the head of the surah,
+                    // the way a printed mushaf prints it. It is part of ayah 1 only
+                    // in Al-Fatiha, where it is numbered and must not be repeated here.
                     if (surahNumber != 1 && surahNumber != 9) {
                         item(key = "basmala") {
                             Text(
                                 text = "بِسْمِ ٱللَّهِ ٱلرَّحْمَٰنِ ٱلرَّحِيمِ",
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .padding(16.dp),
-                                style = MaterialTheme.typography.titleMedium,
+                                    .padding(horizontal = 16.dp, vertical = 14.dp),
+                                fontFamily = com.ahmed.quran.presentation.theme.QuranFontFamily,
+                                fontSize = 26.sp,
+                                textAlign = TextAlign.Center,
                                 color = MaterialTheme.colorScheme.primary
                             )
                         }
@@ -164,7 +180,7 @@ fun ReaderScreen(
                             favourite = favourites.contains(ayah.id),
                             onClick = {
                                 viewModel.saveLastRead(ayah)
-                                viewModel.playFrom(ayah.numberInSurah)
+                                selectedAyah = ayah
                             },
                             onToggleBookmark = { viewModel.toggleBookmark(ayah) },
                             onToggleFavourite = { viewModel.toggleFavourite(ayah) }
@@ -217,6 +233,65 @@ fun ReaderScreen(
                     }
                 }
             }
+            selectedAyah?.let { ayah ->
+                ModalBottomSheet(
+                    onDismissRequest = { selectedAyah = null },
+                    sheetState = rememberModalBottomSheetState()
+                ) {
+                    Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 8.dp)) {
+                        Text(
+                            text = "الآية ${ArabicText.toArabicDigits(ayah.numberInSurah)}",
+                            style = MaterialTheme.typography.titleMedium
+                        )
+                        Text(
+                            text = ayah.text,
+                            maxLines = 2,
+                            fontFamily = com.ahmed.quran.presentation.theme.QuranFontFamily,
+                            fontSize = 20.sp,
+                            modifier = Modifier.padding(vertical = 8.dp),
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        HorizontalDivider(color = MaterialTheme.colorScheme.surfaceVariant)
+                        SheetAction(
+                            label = if (bookmarks.contains(ayah.id)) "إزالة العلامة" else "حفظ العلامة",
+                            icon = if (bookmarks.contains(ayah.id)) Icons.Filled.Bookmark else Icons.Filled.BookmarkBorder
+                        ) {
+                            viewModel.toggleBookmark(ayah)
+                            selectedAyah = null
+                        }
+                        SheetAction(
+                            label = if (favourites.contains(ayah.id)) "إزالة من المفضلة" else "إضافة إلى المفضلة",
+                            icon = if (favourites.contains(ayah.id)) Icons.Filled.Favorite else Icons.Filled.FavoriteBorder
+                        ) {
+                            viewModel.toggleFavourite(ayah)
+                            selectedAyah = null
+                        }
+                        SheetAction(label = "تشغيل التلاوة من هنا", icon = Icons.Filled.PlayArrow) {
+                            viewModel.playFrom(ayah.numberInSurah)
+                            selectedAyah = null
+                        }
+                    }
+                }
+            }
         }
+    }
+}
+
+@Composable
+private fun SheetAction(
+    label: String,
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    onClick: () -> Unit
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable(onClick = onClick)
+            .padding(vertical = 14.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(14.dp)
+    ) {
+        Icon(icon, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+        Text(label, style = MaterialTheme.typography.bodyLarge)
     }
 }

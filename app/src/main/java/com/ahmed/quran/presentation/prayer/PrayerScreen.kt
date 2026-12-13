@@ -177,9 +177,10 @@ fun PrayerScreen(onBack: () -> Unit) {
                         modifier = Modifier.weight(1f)
                     )
                     Text(
-                        text = ArabicText.toArabicDigits(entry.second.hour) + ":" +
-                            entry.second.minute.toString().padStart(2, '0'),
+                        text = ArabicText.clock(entry.second.hour, entry.second.minute),
                         style = MaterialTheme.typography.bodyLarge,
+                        maxLines = 1,
+                        softWrap = false,
                         fontWeight = if (isNext) FontWeight.SemiBold else FontWeight.Normal,
                         color = if (isNext) MaterialTheme.colorScheme.primary
                         else MaterialTheme.colorScheme.onBackground
@@ -360,7 +361,5 @@ private fun formatRemaining(millis: Long): String {
     val hours = totalSeconds / 3600
     val minutes = (totalSeconds % 3600) / 60
     val seconds = totalSeconds % 60
-    return ArabicText.toArabicDigits(hours.toInt()) + ":" +
-        minutes.toString().padStart(2, '0') + ":" +
-        seconds.toString().padStart(2, '0')
+    return ArabicText.clock(hours.toInt(), minutes.toInt())
 }

@@ -32,7 +32,10 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.ahmed.quran.core.ArabicText
@@ -134,46 +137,39 @@ fun AyahRow(
     bookmarked: Boolean,
     favourite: Boolean = false,
     onClick: () -> Unit,
-    onToggleBookmark: () -> Unit,
-    onToggleFavourite: () -> Unit = {}
+    @Suppress("UNUSED_PARAMETER") onToggleBookmark: () -> Unit,
+    @Suppress("UNUSED_PARAMETER") onToggleFavourite: () -> Unit = {}
 ) {
+    // Nothing sits beside the text: no badge column, no icons in the margin. The
+    // ayah number rides at the end of the text the way a mushaf prints it, and
+    // its colour is the only mark that a bookmark or a favourite is set.
+    val markerColor = when {
+        bookmarked -> MaterialTheme.colorScheme.secondary
+        favourite -> MaterialTheme.colorScheme.tertiary
+        else -> MaterialTheme.colorScheme.onSurfaceVariant
+    }
+    val body = buildAnnotatedString {
+        append(ayah.text)
+        append("  ")
+        withStyle(SpanStyle(fontSize = (fontSizeSp * 0.7f).sp, color = markerColor)) {
+            append("\u06DD")
+            append(ArabicText.toArabicDigits(ayah.numberInSurah))
+        }
+    }
     Column(
         modifier = Modifier
             .fillMaxWidth()
             .clickable(onClick = onClick)
-            .padding(horizontal = 16.dp, vertical = 8.dp)
+            .padding(horizontal = 16.dp, vertical = 10.dp)
     ) {
-        Row(verticalAlignment = Alignment.Top) {
-            Text(
-                text = ayah.text,
-                modifier = Modifier.weight(1f),
-                fontFamily = QuranFontFamily,
-                fontSize = fontSizeSp.sp,
-                lineHeight = (fontSizeSp * 2f).sp,
-                textAlign = TextAlign.Right,
-                color = MaterialTheme.colorScheme.onBackground
-            )
-            Spacer(Modifier.width(8.dp))
-            Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                NumberBadge(ArabicText.toArabicDigits(ayah.numberInSurah))
-                IconButton(onClick = onToggleBookmark) {
-                    Icon(
-                        imageVector = if (bookmarked) Icons.Filled.Bookmark else Icons.Filled.BookmarkBorder,
-                        contentDescription = "حفظ العلامة",
-                        tint = if (bookmarked) MaterialTheme.colorScheme.secondary
-                        else MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                }
-                IconButton(onClick = onToggleFavourite) {
-                    Icon(
-                        imageVector = if (favourite) Icons.Filled.Favorite else Icons.Filled.FavoriteBorder,
-                        contentDescription = "المفضلة",
-                        tint = if (favourite) MaterialTheme.colorScheme.secondary
-                        else MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                }
-            }
-        }
+        Text(
+            text = body,
+            fontFamily = QuranFontFamily,
+            fontSize = fontSizeSp.sp,
+            lineHeight = (fontSizeSp * 2f).sp,
+            textAlign = TextAlign.Right,
+            color = MaterialTheme.colorScheme.onBackground
+        )
         if (ayah.sajda) {
             Text(
                 text = "۩ موضع سجدة",
