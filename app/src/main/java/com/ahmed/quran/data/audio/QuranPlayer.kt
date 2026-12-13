@@ -1,6 +1,8 @@
 package com.ahmed.quran.data.audio
 
 import android.content.Context
+import androidx.media3.common.AudioAttributes
+import androidx.media3.common.C
 import androidx.media3.common.MediaItem
 import androidx.media3.common.MediaMetadata
 import androidx.media3.common.Player
@@ -29,6 +31,44 @@ class QuranPlayer(context: Context) {
 
     val exoPlayer: ExoPlayer = ExoPlayer.Builder(context).build().apply {
         setHandleAudioBecomingNoisy(true)
+        // Take audio focus so an incoming call pauses the recitation and the app
+        // does not talk over other audio.
+        setAudioAttributes(
+            AudioAttributes.Builder()
+                .setUsage(C.USAGE_MEDIA)
+                .setContentType(C.AUDIO_CONTENT_TYPE_SPEECH)
+                .build(),
+            true
+        )
+    }
+
+    /** Surah currently loaded, and the hook that carries playback into the next one. */
+    private var currentSurah: Int = 0
+
+    /**
+     * Called when a surah's audio runs out. Whatever it does, it must either start
+     * the next surah that has bundled audio or leave playback stopped - never a
+     * queue item that cannot play.
+     */
+    var onSurahFinished: (suspend (Int) -> Unit)? = null
+
+    /** Surah-level skip, driven by the notification's next and previous buttons. */
+    var onNextSurah: (suspend () -> Unit)? = null
+    var onPreviousSurah: (suspend () -> Unit)? = null
+
+    val surahInPlay: Int get() = currentSurah
+
+    fun skipToNextSurah() {
+        scope.launch { onNextSurah?.invoke() }
+    }
+
+    fun skipToPreviousSurah() {
+        // Inside a surah, "previous" restarts it; at its very start it steps back.
+        if (exoPlayer.currentPosition > RESTART_THRESHOLD_MS) {
+            exoPlayer.seekTo(0L)
+        } else {
+            scope.launch { onPreviousSurah?.invoke() }
+        }
     }
 
     private val _state = MutableStateFlow(PlaybackSnapshot())
@@ -51,6 +91,12 @@ class QuranPlayer(context: Context) {
 
             override fun onPlaybackStateChanged(playbackState: Int) {
                 publish()
+                if (playbackState == Player.STATE_ENDED) {
+                    val finished = currentSurah
+                    if (finished != 0) {
+                        scope.launch { onSurahFinished?.invoke(finished) }
+                    }
+                }
             }
         })
     }
@@ -66,6 +112,7 @@ class QuranPlayer(context: Context) {
         if (files.isEmpty()) return
         this.reciter = reciter
         this.surahName = surahName
+        this.currentSurah = surahNumber
 
         val items = files.mapIndexed { index, uri ->
             val ayahNumber = index + 1
@@ -123,6 +170,14 @@ class QuranPlayer(context: Context) {
         publish()
     }
 
+    /** Ends the recitation cleanly: no queue item left behind, no notification. */
+    fun stopAndClear() {
+        exoPlayer.stop()
+        exoPlayer.clearMediaItems()
+        currentSurah = 0
+        publish()
+    }
+
     fun stop() {
         exoPlayer.stop()
         publish()
@@ -131,6 +186,10 @@ class QuranPlayer(context: Context) {
     fun release() {
         stopTicker()
         exoPlayer.release()
+    }
+
+    private companion object {
+        const val RESTART_THRESHOLD_MS = 3_000L
     }
 
     private fun startTicker() {
