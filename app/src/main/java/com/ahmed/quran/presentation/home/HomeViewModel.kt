@@ -56,8 +56,7 @@ class HomeViewModel(
         val mins = minutes % 60
         val hour24 = next.at.hour
         val hour12 = if (hour24 == 0) 12 else if (hour24 > 12) hour24 - 12 else hour24
-        val clock = ArabicText.toArabicDigits(hour12) + ":" +
-            next.at.minute.toString().padStart(2, '0')
+        val clock = ArabicText.clock(hour12, next.at.minute)
         val suffix = if (next.at.hour < 12) "ص" else "م"
         val left = if (hours > 0) "باقي ${ArabicText.toArabicDigits(hours.toInt())} س ${ArabicText.toArabicDigits(mins.toInt())} د"
         else "باقي ${ArabicText.toArabicDigits(mins.toInt())} د"
