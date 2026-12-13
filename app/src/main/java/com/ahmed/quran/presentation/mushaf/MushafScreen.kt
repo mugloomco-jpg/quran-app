@@ -14,6 +14,7 @@ import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Remove
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
@@ -73,6 +74,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
+import com.ahmed.quran.R
 import com.ahmed.quran.core.ArabicText
 import com.ahmed.quran.di.LocalServiceLocator
 import com.ahmed.quran.domain.model.MushafLine
@@ -364,6 +366,15 @@ private fun SurahIndexSheet(
 @Composable
 fun MushafPageView(page: MushafPage, palette: PagePalette, surah: Surah?) {
     val measurer = rememberTextMeasurer()
+    val context = LocalContext.current
+    // A synchronous typeface: the bundled font through FontFamily(Font(resId))
+    // resolves asynchronously, and until it does every measurement comes back
+    // zero, which lets the page overflow its frame on the first frame.
+    val mushafFont = remember(context) {
+        androidx.core.content.res.ResourcesCompat.getFont(context, R.font.amiri_quran)
+            ?.let { androidx.compose.ui.text.font.FontFamily(androidx.compose.ui.text.font.Typeface(it)) }
+            ?: QuranFontFamily
+    }
     Canvas(modifier = Modifier.fillMaxSize().background(palette.ground)) {
         val w = size.width
         val h = size.height
@@ -388,12 +399,12 @@ fun MushafPageView(page: MushafPage, palette: PagePalette, surah: Surah?) {
         val available = right - left
         var guard = 0
         while (guard++ < 24) {
-            val style = wordStyle(sizePx)
+            val style = wordStyle(sizePx, mushafFont)
             val widest = content.maxOf { line -> lineWidth(measurer, line, style, sizePx) }
             if (widest <= available || sizePx < 8f) break
             sizePx *= 0.96f
         }
-        val style = wordStyle(sizePx)
+        val style = wordStyle(sizePx, mushafFont)
 
         content.forEachIndexed { index, line ->
             val baseline = textTop + index * lineHeight + lineHeight * 0.78f
@@ -413,8 +424,8 @@ fun MushafPageView(page: MushafPage, palette: PagePalette, surah: Surah?) {
     }
 }
 
-private fun wordStyle(sizePx: Float) = TextStyle(
-    fontFamily = QuranFontFamily,
+private fun wordStyle(sizePx: Float, family: androidx.compose.ui.text.font.FontFamily) = TextStyle(
+    fontFamily = family,
     fontSize = sizePx.sp,
     color = Color.Unspecified
 )
