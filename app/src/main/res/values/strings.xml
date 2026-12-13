@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">مصحفي</string>
+    <string name="playback_channel_name">تشغيل التلاوة</string>
+    <string name="adhan_channel_name">الأذان ومواقيت الصلاة</string>
+</resources>
