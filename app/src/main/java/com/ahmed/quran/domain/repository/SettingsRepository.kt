@@ -18,6 +18,7 @@ interface SettingsRepository {
     suspend fun setReciter(id: String)
     suspend fun setAdhanEnabled(enabled: Boolean)
     suspend fun setPageTone(tone: PageTone)
+    suspend fun setMushafZoom(zoom: Float)
     suspend fun setCityId(id: Long?)
     suspend fun setMethodOverride(method: CalculationMethod?)
     suspend fun setAsrJuristic(juristic: AsrJuristic)

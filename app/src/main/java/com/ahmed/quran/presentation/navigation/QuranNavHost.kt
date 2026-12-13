@@ -31,7 +31,7 @@ fun QuranNavHost(
     NavHost(navController = navController, startDestination = Destinations.HOME) {
         composable(Destinations.HOME) {
             HomeScreen(
-                onOpenMushaf = { navController.navigate(Destinations.MUSHAF) },
+                onOpenMushaf = { navController.navigate(Destinations.mushaf()) },
                 onOpenSearch = { navController.navigate(Destinations.SEARCH) },
                 onOpenPrayer = { navController.navigate(Destinations.PRAYER) },
                 onOpenQibla = { navController.navigate(Destinations.QIBLA) },
@@ -44,8 +44,19 @@ fun QuranNavHost(
             )
         }
 
-        composable(Destinations.MUSHAF) {
-            MushafScreen(onBack = { navController.popBackStack() })
+        composable(
+            route = Destinations.MUSHAF_ROUTE,
+            arguments = listOf(
+                navArgument("index") {
+                    type = NavType.BoolType
+                    defaultValue = false
+                }
+            )
+        ) { entry ->
+            MushafScreen(
+                startWithIndex = entry.arguments?.getBoolean("index") ?: false,
+                onBack = { navController.popBackStack() }
+            )
         }
 
         composable(Destinations.SEARCH) {
@@ -124,7 +135,8 @@ fun QuranNavHost(
                 onBack = { navController.popBackStack() },
                 onOpenKhatmDua = {
                     navController.navigate(Destinations.adhkar("دعاء ختم القرآن"))
-                }
+                },
+                onOpenIndex = { navController.navigate(Destinations.mushaf(openIndex = true)) }
             )
         }
     }

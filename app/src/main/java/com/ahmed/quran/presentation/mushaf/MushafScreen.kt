@@ -1,5 +1,22 @@
 package com.ahmed.quran.presentation.mushaf
 
+import android.app.Activity
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.gestures.rememberTransformableState
+import androidx.compose.foundation.gestures.transformable
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Remove
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalView
+import androidx.core.view.WindowCompat
+import androidx.core.view.WindowInsetsCompat
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -77,7 +94,7 @@ import kotlinx.coroutines.launch
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun MushafScreen(onBack: () -> Unit) {
+fun MushafScreen(startWithIndex: Boolean = false, onBack: () -> Unit) {
     val locator = LocalServiceLocator.current
     val viewModel: MushafViewModel = viewModel(
         factory = viewModelFactory {
@@ -91,7 +108,7 @@ fun MushafScreen(onBack: () -> Unit) {
         }
     )
     val state by viewModel.state.collectAsStateWithLifecycle()
-    var showIndex by remember { mutableStateOf(false) }
+    var showIndex by remember { mutableStateOf(startWithIndex) }
 
     if (!state.loaded || state.pages.isEmpty()) {
         Scaffold(
@@ -109,42 +126,123 @@ fun MushafScreen(onBack: () -> Unit) {
     val scope = rememberCoroutineScope()
     val palette = PagePalette.of(state.tone)
 
+    // Immersive reading: a tap hides the chrome, a tap brings it back. The page is
+    // never re-laid out by the toggle - the header floats over it instead of
+    // taking space from it, so the text cannot jump.
+    var chromeVisible by remember { mutableStateOf(true) }
+    var zooming by remember { mutableStateOf(false) }
+    val zoom = state.zoom
+
+    val view = LocalView.current
+    LaunchedEffect(chromeVisible) {
+        val window = (view.context as? Activity)?.window ?: return@LaunchedEffect
+        val controller = WindowCompat.getInsetsController(window, view)
+        if (chromeVisible) controller.show(WindowInsetsCompat.Type.systemBars())
+        else controller.hide(WindowInsetsCompat.Type.systemBars())
+    }
+
     LaunchedEffect(pagerState) {
         snapshotFlow { pagerState.currentPage }.collectLatest { index ->
             viewModel.onPageSettled(index + 1)
         }
     }
 
-    Scaffold(
-        topBar = {
+    Box(Modifier.fillMaxSize().background(palette.ground)) {
+        HorizontalPager(
+            state = pagerState,
+            modifier = Modifier
+                .fillMaxSize()
+                .pointerInput(chromeVisible) {
+                    detectTapGestures {
+                        // While the chrome is hidden a tap only brings it back; it
+                        // never pages, never opens the index, never touches the text.
+                        chromeVisible = !chromeVisible
+                    }
+                }
+                .transformable(
+                    state = rememberTransformableState { _, _, zoomChange ->
+                        zooming = true
+                        viewModel.setZoom((zoom * zoomChange).coerceIn(1f, 3f))
+                    }
+                )
+                .graphicsLayer {
+                    scaleX = zoom
+                    scaleY = zoom
+                }
+        ) { index ->
+            val page = state.pages[index]
+            MushafPageView(
+                page = page,
+                palette = palette,
+                surah = state.surahStartingOn(page.number)
+            )
+        }
+
+        AnimatedVisibility(
+            visible = chromeVisible,
+            enter = fadeIn() + slideInVertically { -it },
+            exit = fadeOut() + slideOutVertically { -it },
+            modifier = Modifier.align(Alignment.TopCenter)
+        ) {
             MushafTopBar(
                 pageNumber = pagerState.currentPage + 1,
                 onBack = onBack,
                 onOpenIndex = { showIndex = true }
             )
         }
-    ) { padding ->
-        Box(Modifier.padding(padding).fillMaxSize().background(MaterialTheme.colorScheme.background)) {
-            HorizontalPager(state = pagerState, modifier = Modifier.fillMaxSize()) { index ->
-                val page = state.pages[index]
-                MushafPageView(
-                    page = page,
-                    palette = palette,
-                    surah = state.surahStartingOn(page.number)
-                )
-            }
-            if (showIndex) {
-                SurahIndexSheet(
-                    surahs = state.surahs,
-                    currentPage = pagerState.currentPage + 1,
-                    onDismiss = { showIndex = false },
-                    onPick = { surah ->
-                        showIndex = false
-                        scope.launch {
-                            pagerState.scrollToPage((surah.startPage - 1).coerceIn(0, state.pages.lastIndex))
-                        }
+
+        if (chromeVisible && (zoom > 1.01f || zooming)) {
+            ZoomControls(
+                zoom = zoom,
+                onZoomOut = { viewModel.setZoom((zoom - 0.25f).coerceIn(1f, 3f)) },
+                onZoomIn = { viewModel.setZoom((zoom + 0.25f).coerceIn(1f, 3f)) },
+                modifier = Modifier.align(Alignment.BottomCenter)
+            )
+        }
+
+        if (showIndex) {
+            SurahIndexSheet(
+                surahs = state.surahs,
+                currentPage = pagerState.currentPage + 1,
+                onDismiss = { showIndex = false },
+                onPick = { surah ->
+                    showIndex = false
+                    scope.launch {
+                        pagerState.scrollToPage((surah.startPage - 1).coerceIn(0, state.pages.lastIndex))
                     }
-                )
+                }
+            )
+        }
+    }
+}
+
+/** Minus and plus, on the page, for when two fingers are on the mushaf. */
+@Composable
+private fun ZoomControls(
+    zoom: Float,
+    onZoomOut: () -> Unit,
+    onZoomIn: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    Surface(
+        modifier = modifier.padding(bottom = 28.dp),
+        shape = RoundedCornerShape(50),
+        color = MaterialTheme.colorScheme.surface.copy(alpha = 0.92f),
+        shadowElevation = 3.dp
+    ) {
+        Row(
+            modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            IconButton(onClick = onZoomOut) {
+                Icon(Icons.Filled.Remove, contentDescription = "تصغير")
+            }
+            Text(
+                text = "${ArabicText.toArabicDigits((zoom * 100).toInt())}%",
+                style = MaterialTheme.typography.labelLarge
+            )
+            IconButton(onClick = onZoomIn) {
+                Icon(Icons.Filled.Add, contentDescription = "تكبير")
             }
         }
     }

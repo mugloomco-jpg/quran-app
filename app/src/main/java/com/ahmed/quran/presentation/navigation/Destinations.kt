@@ -3,6 +3,9 @@ package com.ahmed.quran.presentation.navigation
 object Destinations {
     const val HOME = "home"
     const val MUSHAF = "mushaf"
+    const val MUSHAF_ROUTE = "mushaf?index={index}"
+
+    fun mushaf(openIndex: Boolean = false): String = "mushaf?index=$openIndex"
     const val SEARCH = "search"
     const val PRAYER = "prayer"
     const val QIBLA = "qibla"

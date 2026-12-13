@@ -37,6 +37,7 @@ class SettingsRepositoryImpl(private val context: Context) : SettingsRepository 
         val GPS_LAT = stringPreferencesKey("gps_lat")
         val GPS_LON = stringPreferencesKey("gps_lon")
         val PAGE_TONE = stringPreferencesKey("page_tone")
+        val MUSHAF_ZOOM = floatPreferencesKey("mushaf_zoom")
     }
 
     private val preferences: Flow<Preferences> = context.settingsDataStore.data
@@ -50,7 +51,8 @@ class SettingsRepositoryImpl(private val context: Context) : SettingsRepository 
             reciterId = prefs[Keys.RECITER] ?: "minshawi",
             adhanEnabled = prefs[Keys.ADHAN] ?: true,
             pageTone = runCatching { PageTone.valueOf(prefs[Keys.PAGE_TONE] ?: PageTone.GOLD.name) }
-                .getOrDefault(PageTone.GOLD)
+                .getOrDefault(PageTone.GOLD),
+            mushafZoom = prefs[Keys.MUSHAF_ZOOM] ?: 1f
         )
     }
 
@@ -83,6 +85,10 @@ class SettingsRepositoryImpl(private val context: Context) : SettingsRepository 
 
     override suspend fun setPageTone(tone: PageTone) {
         context.settingsDataStore.edit { it[Keys.PAGE_TONE] = tone.name }
+    }
+
+    override suspend fun setMushafZoom(zoom: Float) {
+        context.settingsDataStore.edit { it[Keys.MUSHAF_ZOOM] = zoom.coerceIn(1f, 3f) }
     }
 
     override suspend fun setCityId(id: Long?) {

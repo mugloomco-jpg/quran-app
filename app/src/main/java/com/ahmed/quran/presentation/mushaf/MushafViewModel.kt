@@ -13,7 +13,6 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
@@ -21,6 +20,7 @@ data class MushafUiState(
     val pages: List<MushafPage> = emptyList(),
     val surahs: List<Surah> = emptyList(),
     val tone: PageTone = PageTone.GOLD,
+    val zoom: Float = 1f,
     /** Page to open on. Comes from the same saved position the home card reads. */
     val startPage: Int = 1,
     val loaded: Boolean = false
@@ -47,8 +47,8 @@ class MushafViewModel(
             _state.update { it.copy(pages = pages, surahs = surahs, loaded = true) }
         }
         viewModelScope.launch {
-            settings.settings.map { it.pageTone }.collect { tone ->
-                _state.update { it.copy(tone = tone) }
+            settings.settings.collect { reader ->
+                _state.update { it.copy(tone = reader.pageTone, zoom = reader.mushafZoom) }
             }
         }
         viewModelScope.launch {
@@ -73,6 +73,10 @@ class MushafViewModel(
         viewModelScope.launch {
             quran.saveLastRead(marker.surahNumber, marker.ayahNumber, pageNumber)
         }
+    }
+
+    fun setZoom(zoom: Float) {
+        viewModelScope.launch { settings.setMushafZoom(zoom) }
     }
 
     fun setTone(tone: PageTone) {

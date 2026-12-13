@@ -13,6 +13,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.automirrored.filled.List
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Bookmark
 import androidx.compose.material.icons.filled.BookmarkBorder
@@ -37,6 +38,7 @@ import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -61,7 +63,8 @@ fun ReaderScreen(
     surahNumber: Int,
     startAyah: Int,
     onBack: () -> Unit,
-    onOpenKhatmDua: () -> Unit = {}
+    onOpenKhatmDua: () -> Unit = {},
+    onOpenIndex: () -> Unit = {}
 ) {
     val locator = LocalServiceLocator.current
     val viewModel: ReaderViewModel = viewModel(
@@ -88,6 +91,10 @@ fun ReaderScreen(
     val message by viewModel.message.collectAsStateWithLifecycle()
 
     val listState = rememberLazyListState()
+    // The ayah the header acts on: the one he selected, or the one at the top of
+    // what he is reading. Bookmarking lives in the header, never beside the text.
+    val firstVisibleIndex by remember { derivedStateOf { listState.firstVisibleItemIndex } }
+    val headerAyah = selectedAyah ?: ayahs.getOrNull(firstVisibleIndex)
     val snackbarHostState = remember { SnackbarHostState() }
 
     LaunchedEffect(ayahs.size, startAyah) {
@@ -131,6 +138,27 @@ fun ReaderScreen(
                     }
                 },
                 actions = {
+                    val target = headerAyah
+                    if (target != null) {
+                        IconButton(onClick = { viewModel.toggleBookmark(target) }) {
+                            Icon(
+                                imageVector = if (bookmarks.contains(target.id)) Icons.Filled.Bookmark
+                                else Icons.Filled.BookmarkBorder,
+                                contentDescription = "حفظ العلامة",
+                                tint = if (bookmarks.contains(target.id)) MaterialTheme.colorScheme.secondary
+                                else MaterialTheme.colorScheme.onPrimary
+                            )
+                        }
+                        IconButton(onClick = { viewModel.toggleFavourite(target) }) {
+                            Icon(
+                                imageVector = if (favourites.contains(target.id)) Icons.Filled.Favorite
+                                else Icons.Filled.FavoriteBorder,
+                                contentDescription = "المفضلة",
+                                tint = if (favourites.contains(target.id)) MaterialTheme.colorScheme.secondary
+                                else MaterialTheme.colorScheme.onPrimary
+                            )
+                        }
+                    }
                     IconButton(onClick = { viewModel.decreaseFontSize() }) {
                         Icon(Icons.Filled.Remove, contentDescription = "تصغير الخط")
                     }
@@ -139,6 +167,9 @@ fun ReaderScreen(
                     }
                     IconButton(onClick = { viewModel.playFrom(1) }) {
                         Icon(Icons.Filled.PlayArrow, contentDescription = "تشغيل السورة")
+                    }
+                    IconButton(onClick = onOpenIndex) {
+                        Icon(Icons.AutoMirrored.Filled.List, contentDescription = "الفهرس")
                     }
                 },
                 colors = TopAppBarDefaults.topAppBarColors(

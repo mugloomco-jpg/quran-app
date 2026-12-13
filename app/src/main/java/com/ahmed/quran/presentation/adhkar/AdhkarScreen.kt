@@ -38,6 +38,25 @@ import com.ahmed.quran.data.adhkar.AdhkarRepository
 import androidx.compose.ui.platform.LocalContext
 import com.ahmed.quran.presentation.theme.QuranFontFamily
 
+/**
+ * The words a reader types for a family of dhikr, added to the text the search
+ * looks at. Normalised, so "أدعية" arrives here as "ادعيه".
+ */
+private fun aliasesFor(normalizedTitle: String): String = buildString {
+    if (normalizedTitle.contains("دعاء")) append(" ادعيه دعوات نداء استعاذه")
+    if (normalizedTitle.contains("اذكار") || normalizedTitle.contains("ذكر")) append(" اذكار ذكر تسبيح")
+    if (normalizedTitle.contains("ميت") || normalizedTitle.contains("جناز") || normalizedTitle.contains("قبر")) {
+        append(" موت ميت جنازه قبر وفاه")
+    }
+    if (normalizedTitle.contains("سفر") || normalizedTitle.contains("مسافر") || normalizedTitle.contains("ركوب")) {
+        append(" سفر مسافر طريق ركوب")
+    }
+    if (normalizedTitle.contains("صباح")) append(" صباح فجر")
+    if (normalizedTitle.contains("مساء")) append(" مساء ليل مغرب")
+    if (normalizedTitle.contains("مريض") || normalizedTitle.contains("عياده")) append(" مرض مريض شفاء عياده")
+    if (normalizedTitle.contains("طعام") || normalizedTitle.contains("افطار")) append(" اكل طعام افطار صيام")
+}
+
 private data class AdhkarHit(
     val category: AdhkarCategory,
     val text: String
@@ -55,10 +74,24 @@ fun AdhkarScreen(initialCategory: String? = null, onBack: () -> Unit) {
     }
 
     val normalizedQuery = remember(query) { ArabicText.normalize(query) }
+    val queryTokens = remember(normalizedQuery) {
+        normalizedQuery.split(' ').filter { it.isNotBlank() }
+    }
+
+    fun haystack(category: AdhkarCategory): String {
+        val title = ArabicText.normalize(category.name)
+        val body = ArabicText.normalize(category.paragraphs.joinToString(" "))
+        return title + " " + body + " " + aliasesFor(title)
+    }
+
+    fun matches(hay: String): Boolean =
+        queryTokens.isNotEmpty() && queryTokens.all { token ->
+            hay.contains(token) || hay.contains(token.removePrefix("\u0627\u0644"))
+        }
 
     val filtered = remember(normalizedQuery, categories) {
         if (normalizedQuery.isBlank()) categories
-        else categories.filter { ArabicText.normalize(it.name).contains(normalizedQuery) }
+        else categories.filter { category -> matches(ArabicText.normalize(category.name)) }
     }
 
     // A phrase from the middle of a dhikr has to find it, so the search reads the
@@ -66,9 +99,9 @@ fun AdhkarScreen(initialCategory: String? = null, onBack: () -> Unit) {
     val textHits = remember(normalizedQuery, categories) {
         if (normalizedQuery.isBlank()) emptyList()
         else categories.flatMap { category ->
-            category.paragraphs
-                .filter { ArabicText.normalize(it).contains(normalizedQuery) }
-                .map { paragraph -> AdhkarHit(category, paragraph) }
+            val all = haystack(category)
+            if (!matches(all)) emptyList()
+            else category.paragraphs.map { paragraph -> AdhkarHit(category, paragraph) }
         }
     }
 
