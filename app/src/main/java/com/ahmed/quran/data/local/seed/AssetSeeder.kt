@@ -87,7 +87,8 @@ class AssetSeeder(
     }
 
     private suspend fun seedCities() {
-        if (database.cityDao().count() > 0) return
+        // Upserted on every launch rather than only on first run: the city list
+        // gains entries over time and a new one has to reach an existing install.
         val root = JSONObject(readAsset("cities/cities.json"))
         val array = root.getJSONArray("cities")
         val cities = ArrayList<CityEntity>(array.length())

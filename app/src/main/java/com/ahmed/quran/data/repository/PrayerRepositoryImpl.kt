@@ -122,6 +122,6 @@ class PrayerRepositoryImpl(
     }
 
     private companion object {
-        const val DEFAULT_CITY_ID = 1L
+        const val DEFAULT_CITY_ID = 61L // كفر الزيات، الغربية
     }
 }
