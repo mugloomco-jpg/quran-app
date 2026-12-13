@@ -4,13 +4,16 @@ import com.ahmed.quran.core.AppDispatchers
 import com.ahmed.quran.core.ArabicText
 import com.ahmed.quran.data.local.dao.AyahDao
 import com.ahmed.quran.data.local.dao.BookmarkDao
+import com.ahmed.quran.data.local.dao.FavouriteDao
 import com.ahmed.quran.data.local.dao.LastReadDao
 import com.ahmed.quran.data.local.dao.SurahDao
 import com.ahmed.quran.data.local.entity.BookmarkEntity
+import com.ahmed.quran.data.local.entity.FavouriteEntity
 import com.ahmed.quran.data.local.entity.LastReadEntity
 import com.ahmed.quran.data.local.entity.toDomain
 import com.ahmed.quran.domain.model.Ayah
 import com.ahmed.quran.domain.model.Bookmark
+import com.ahmed.quran.domain.model.Favourite
 import com.ahmed.quran.domain.model.LastRead
 import com.ahmed.quran.domain.model.SearchResult
 import com.ahmed.quran.domain.model.Surah
@@ -24,6 +27,7 @@ class QuranRepositoryImpl(
     private val ayahDao: AyahDao,
     private val lastReadDao: LastReadDao,
     private val bookmarkDao: BookmarkDao,
+    private val favouriteDao: FavouriteDao,
     private val dispatchers: AppDispatchers
 ) : QuranRepository {
 
@@ -78,6 +82,29 @@ class QuranRepositoryImpl(
 
     override fun observeBookmarks(): Flow<List<Bookmark>> =
         bookmarkDao.observeAll().map { rows -> rows.map { it.toDomain() } }
+
+    override fun observeFavourites(): Flow<List<Favourite>> =
+        favouriteDao.observeAll().map { rows -> rows.map { it.toDomain() } }
+
+    override suspend fun toggleFavourite(ayah: Ayah): Unit = withContext(dispatchers.io) {
+        if (favouriteDao.findByAyah(ayah.id) != null) {
+            favouriteDao.deleteByAyah(ayah.id)
+        } else {
+            favouriteDao.insert(
+                FavouriteEntity(
+                    ayahId = ayah.id,
+                    surahNumber = ayah.surahNumber,
+                    ayahNumber = ayah.numberInSurah,
+                    createdAt = System.currentTimeMillis()
+                )
+            )
+        }
+        Unit
+    }
+
+    override suspend fun ayahsByIds(ids: List<Int>): List<Ayah> = withContext(dispatchers.io) {
+        if (ids.isEmpty()) emptyList() else ayahDao.getByIds(ids).map { it.toDomain() }
+    }
 
     override suspend fun toggleBookmark(ayah: Ayah): Unit = withContext(dispatchers.io) {
         val existing = bookmarkDao.findByAyah(ayah.id)

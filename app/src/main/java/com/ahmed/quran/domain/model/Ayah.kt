@@ -24,6 +24,13 @@ data class Bookmark(
     val createdAt: Long
 )
 
+data class Favourite(
+    val ayahId: Int,
+    val surahNumber: Int,
+    val ayahNumber: Int,
+    val createdAt: Long
+)
+
 data class LastRead(
     val surahNumber: Int,
     val ayahNumber: Int,

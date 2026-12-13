@@ -23,6 +23,9 @@ interface AyahDao {
     @Query("SELECT * FROM ayahs WHERE id = :id LIMIT 1")
     suspend fun getById(id: Int): AyahEntity?
 
+    @Query("SELECT * FROM ayahs WHERE id IN (:ids) ORDER BY id ASC")
+    suspend fun getByIds(ids: List<Int>): List<AyahEntity>
+
     @Query("SELECT COUNT(*) FROM ayahs WHERE surahNumber = :surahNumber")
     suspend fun countInSurah(surahNumber: Int): Int
 

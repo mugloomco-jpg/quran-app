@@ -2,6 +2,7 @@ package com.ahmed.quran.domain.repository
 
 import com.ahmed.quran.domain.model.Ayah
 import com.ahmed.quran.domain.model.Bookmark
+import com.ahmed.quran.domain.model.Favourite
 import com.ahmed.quran.domain.model.LastRead
 import com.ahmed.quran.domain.model.SearchResult
 import com.ahmed.quran.domain.model.Surah
@@ -19,4 +20,7 @@ interface QuranRepository {
     fun observeLastRead(): Flow<LastRead?>
     fun observeBookmarks(): Flow<List<Bookmark>>
     suspend fun toggleBookmark(ayah: Ayah)
+    fun observeFavourites(): Flow<List<Favourite>>
+    suspend fun toggleFavourite(ayah: Ayah)
+    suspend fun ayahsByIds(ids: List<Int>): List<Ayah>
 }

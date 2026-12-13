@@ -38,6 +38,10 @@ class ReaderViewModel(
         .map { bookmarks -> bookmarks.map { it.ayahId }.toSet() }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptySet())
 
+    val favouriteIds: StateFlow<Set<Int>> = quranRepository.observeFavourites()
+        .map { favourites -> favourites.map { it.ayahId }.toSet() }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptySet())
+
     val fontSizeSp: StateFlow<Float> = settingsRepository.settings
         .map { it.fontSizeSp }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), 26f)
@@ -64,6 +68,10 @@ class ReaderViewModel(
         viewModelScope.launch { quranRepository.toggleBookmark(ayah) }
     }
 
+    fun toggleFavourite(ayah: Ayah) {
+        viewModelScope.launch { quranRepository.toggleFavourite(ayah) }
+    }
+
     fun playFrom(ayahNumber: Int) {
         viewModelScope.launch {
             val settings = settingsRepository.settings.first()
@@ -71,7 +79,8 @@ class ReaderViewModel(
                 ?: audioRepository.defaultReciter()
             val files = audioRepository.localFiles(reciter, surahNumber)
             if (files.isEmpty()) {
-                _message.value = "السورة غير متاحة على الجهاز. نزّلها من شاشة التلاوات لتشغيلها بدون نت."
+                _message.value = "تلاوة " + (_surah.value?.nameArabic ?: "هذه السورة") +
+                    " غير محمّلة. افتح شاشة التلاوات ونزّلها لتشغيلها بدون نت."
                 return@launch
             }
             player.play(

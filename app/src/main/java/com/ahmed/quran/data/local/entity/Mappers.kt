@@ -3,6 +3,7 @@ package com.ahmed.quran.data.local.entity
 import com.ahmed.quran.domain.model.Ayah
 import com.ahmed.quran.domain.model.Bookmark
 import com.ahmed.quran.domain.model.City
+import com.ahmed.quran.domain.model.Favourite
 import com.ahmed.quran.domain.model.LastRead
 import com.ahmed.quran.domain.model.Surah
 import com.ahmed.quran.domain.model.SurahDownload
@@ -63,4 +64,11 @@ fun AudioDownloadEntity.toDomain(): SurahDownload = SurahDownload(
     completed = completed,
     total = total,
     bytes = bytes
+)
+
+fun FavouriteEntity.toDomain(): Favourite = Favourite(
+    ayahId = ayahId,
+    surahNumber = surahNumber,
+    ayahNumber = ayahNumber,
+    createdAt = createdAt
 )

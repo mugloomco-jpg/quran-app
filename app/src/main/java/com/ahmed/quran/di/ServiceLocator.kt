@@ -36,6 +36,7 @@ class ServiceLocator(context: Context) {
             ayahDao = database.ayahDao(),
             lastReadDao = database.lastReadDao(),
             bookmarkDao = database.bookmarkDao(),
+            favouriteDao = database.favouriteDao(),
             dispatchers = dispatchers
         )
     }

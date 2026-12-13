@@ -2,33 +2,41 @@ package com.ahmed.quran.presentation.home
 
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Place
+import androidx.compose.material.icons.filled.Bookmark
+import androidx.compose.material.icons.filled.CalendarMonth
+import androidx.compose.material.icons.filled.Favorite
+import androidx.compose.material.icons.filled.Headphones
+import androidx.compose.material.icons.filled.MenuBook
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material.icons.filled.Translate
+import androidx.compose.material.icons.outlined.Explore
+import androidx.compose.material.icons.outlined.Mosque
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TopAppBar
-import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -36,113 +44,231 @@ import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import com.ahmed.quran.core.ArabicText
 import com.ahmed.quran.di.LocalServiceLocator
-import com.ahmed.quran.presentation.components.LoadingState
-import com.ahmed.quran.presentation.components.SurahRow
+import com.ahmed.quran.presentation.theme.Gold
+import com.ahmed.quran.presentation.theme.GoldDeep
+import com.ahmed.quran.presentation.theme.TealDeep
+import com.ahmed.quran.presentation.theme.TealSoft
 
-@OptIn(ExperimentalMaterial3Api::class)
+private enum class CardState { BUILT, THIS_RELEASE, NEXT }
+
+private data class HomeCard(
+    val title: String,
+    val subtitle: String,
+    val icon: ImageVector,
+    val state: CardState,
+    val onClick: () -> Unit
+)
+
 @Composable
 fun HomeScreen(
-    onOpenSurah: (Int, Int) -> Unit,
+    onOpenMushaf: () -> Unit,
     onOpenSearch: () -> Unit,
     onOpenPrayer: () -> Unit,
+    onOpenQibla: () -> Unit,
     onOpenAudio: () -> Unit,
-    onOpenSettings: () -> Unit
+    onOpenBookmarks: () -> Unit,
+    onOpenFavourites: () -> Unit,
+    onOpenSettings: () -> Unit,
+    onOpenAdhkar: () -> Unit,
+    onOpenSurah: (Int, Int) -> Unit
 ) {
     val locator = LocalServiceLocator.current
     val viewModel: HomeViewModel = viewModel(
         factory = viewModelFactory {
-            initializer { HomeViewModel(locator.quranRepository) }
+            initializer {
+                HomeViewModel(
+                    repository = locator.quranRepository,
+                    audioRepository = locator.audioRepository,
+                    prayerRepository = locator.prayerRepository
+                )
+            }
         }
     )
-    val surahs by viewModel.surahs.collectAsStateWithLifecycle()
     val lastRead by viewModel.lastRead.collectAsStateWithLifecycle()
+    val surahs by viewModel.surahs.collectAsStateWithLifecycle()
+    val nextPrayer by viewModel.nextPrayerText.collectAsStateWithLifecycle()
+    val bundledAudio by viewModel.bundledAudioSurahs.collectAsStateWithLifecycle()
 
-    Scaffold(
-        topBar = {
-            TopAppBar(
-                title = { Text("مصحفي") },
-                actions = {
-                    IconButton(onClick = onOpenSearch) {
-                        Icon(Icons.Filled.Search, contentDescription = "بحث")
-                    }
-                    IconButton(onClick = onOpenPrayer) {
-                        Icon(Icons.Filled.Place, contentDescription = "مواقيت الصلاة")
-                    }
-                    IconButton(onClick = onOpenAudio) {
-                        Icon(Icons.Filled.PlayArrow, contentDescription = "التلاوات")
-                    }
-                    IconButton(onClick = onOpenSettings) {
-                        Icon(Icons.Filled.Settings, contentDescription = "الإعدادات")
-                    }
-                },
-                colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = MaterialTheme.colorScheme.primary,
-                    titleContentColor = MaterialTheme.colorScheme.onPrimary,
-                    actionIconContentColor = MaterialTheme.colorScheme.onPrimary
-                )
-            )
-        }
-    ) { padding ->
-        if (surahs.isEmpty()) {
-            LoadingState(Modifier.padding(padding))
-        } else {
-            LazyColumn(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .padding(padding)
-            ) {
-                lastRead?.let { position ->
-                    val surahName = surahs.firstOrNull { it.number == position.surahNumber }?.nameArabic
-                        ?: "سورة ${position.surahNumber}"
-                    item(key = "last_read") {
-                        Card(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(16.dp)
-                                .clickable { onOpenSurah(position.surahNumber, position.ayahNumber) },
-                            colors = CardDefaults.cardColors(
-                                containerColor = MaterialTheme.colorScheme.secondaryContainer
-                            )
+    val cards = listOf(
+        HomeCard("المصحف", "١١٤ سورة · مصحف المدينة · ٦٠٤ صفحات", Icons.Filled.MenuBook, CardState.BUILT, onOpenMushaf),
+        HomeCard(
+            "التلاوة",
+            if (bundledAudio.isEmpty()) "مشغل التلاوات" else "الفاتحة والبقرة · المنشاوي",
+            Icons.Filled.Headphones, CardState.THIS_RELEASE, onOpenAudio
+        ),
+        HomeCard("مواقيت الصلاة", nextPrayer, Icons.Outlined.Mosque, CardState.BUILT, onOpenPrayer),
+        HomeCard("القبلة", "بوصلة بمغناطيسية الجهاز", Icons.Outlined.Explore, CardState.THIS_RELEASE, onOpenQibla),
+        HomeCard("بحث في القرآن", "بالكلمة أو الآية أو اسم السورة", Icons.Filled.Search, CardState.BUILT, onOpenSearch),
+        HomeCard("العلامات المرجعية", "شاشة تجمع علاماتك", Icons.Filled.Bookmark, CardState.THIS_RELEASE, onOpenBookmarks),
+        HomeCard("المفضلة", "آياتك المحفوظة في مكان واحد", Icons.Filled.Favorite, CardState.THIS_RELEASE, onOpenFavourites),
+        HomeCard("الإعدادات", "المظهر · الخط · القارئ · المدينة", Icons.Filled.Settings, CardState.BUILT, onOpenSettings),
+        HomeCard("الأذكار والأدعية", "١٣٤ باباً من حصن المسلم · بدون نت", Icons.Filled.Translate, CardState.THIS_RELEASE, onOpenAdhkar)
+    )
+
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .verticalScroll(rememberScrollState())
+    ) {
+        HomeHeader()
+        Column(Modifier.padding(horizontal = 16.dp)) {
+            lastRead?.let { position ->
+                val surahName = surahs.firstOrNull { it.number == position.surahNumber }?.nameArabic
+                    ?: "سورة ${position.surahNumber}"
+                Card(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(top = 12.dp)
+                        .clickable { onOpenSurah(position.surahNumber, position.ayahNumber) },
+                    colors = CardDefaults.cardColors(
+                        containerColor = MaterialTheme.colorScheme.surface,
+                        contentColor = MaterialTheme.colorScheme.onSurface
+                    ),
+                    shape = RoundedCornerShape(24.dp)
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(16.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Surface(
+                            shape = RoundedCornerShape(50),
+                            color = TealSoft
                         ) {
-                            Column(Modifier.padding(16.dp)) {
-                                Text(
-                                    "متابعة القراءة",
-                                    style = MaterialTheme.typography.labelMedium,
-                                    color = MaterialTheme.colorScheme.onSecondaryContainer
-                                )
-                                Text(
-                                    "$surahName · الآية ${ArabicText.toArabicDigits(position.ayahNumber)}",
-                                    style = MaterialTheme.typography.titleMedium,
-                                    color = MaterialTheme.colorScheme.onSecondaryContainer
-                                )
-                                Row(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .padding(top = 8.dp),
-                                    horizontalArrangement = Arrangement.End,
-                                    verticalAlignment = Alignment.CenterVertically
-                                ) {
-                                    Text(
-                                        "صفحة ${ArabicText.toArabicDigits(position.page)}",
-                                        style = MaterialTheme.typography.labelMedium,
-                                        color = MaterialTheme.colorScheme.onSecondaryContainer
-                                    )
-                                }
-                            }
+                            Icon(
+                                Icons.Filled.PlayArrow,
+                                contentDescription = null,
+                                tint = TealDeep,
+                                modifier = Modifier
+                                    .padding(12.dp)
+                                    .size(28.dp)
+                            )
+                        }
+                        Column(
+                            modifier = Modifier
+                                .weight(1f)
+                                .padding(start = 16.dp)
+                        ) {
+                            Text(
+                                "متابعة القراءة",
+                                style = MaterialTheme.typography.labelMedium,
+                                color = GoldDeep
+                            )
+                            Text(
+                                "$surahName · الآية ${ArabicText.toArabicDigits(position.ayahNumber)}",
+                                style = MaterialTheme.typography.titleMedium
+                            )
+                            Text(
+                                "صفحة ${ArabicText.toArabicDigits(position.page)} من ٦٠٤",
+                                style = MaterialTheme.typography.labelMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
                         }
                     }
                 }
-                item(key = "header") {
-                    Text(
-                        text = "السور",
-                        style = MaterialTheme.typography.titleMedium,
-                        modifier = Modifier.padding(start = 16.dp, top = 8.dp, bottom = 4.dp)
-                    )
+            }
+
+            Column(Modifier.padding(top = 8.dp)) {
+                for (row in cards.chunked(2)) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
+                        for (card in row) {
+                            FunctionCard(card, Modifier.weight(1f))
+                        }
+                    }
+                    Box(Modifier.height(12.dp))
                 }
-                items(items = surahs, key = { it.number }) { surah ->
-                    SurahRow(surah = surah, onClick = { onOpenSurah(surah.number, 1) })
-                    HorizontalDivider(color = MaterialTheme.colorScheme.surfaceVariant)
-                }
+            }
+            Text(
+                text = "يعمل بدون إنترنت · ٦٢٣٦ آية · ١١ قارئاً",
+                style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(vertical = 16.dp),
+                textAlign = androidx.compose.ui.text.style.TextAlign.Center
+            )
+        }
+    }
+}
+
+@Composable
+private fun HomeHeader() {
+    Surface(
+        color = MaterialTheme.colorScheme.primary,
+        shape = RoundedCornerShape(bottomStart = 28.dp, bottomEnd = 28.dp)
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(start = 20.dp, end = 20.dp, top = 28.dp, bottom = 24.dp)
+        ) {
+            Text(
+                "مصحفي",
+                style = MaterialTheme.typography.headlineSmall,
+                color = MaterialTheme.colorScheme.onPrimary
+            )
+            Text(
+                "القرآن الكريم · يعمل بدون إنترنت",
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onPrimary
+            )
+        }
+    }
+}
+
+@Composable
+private fun FunctionCard(card: HomeCard, modifier: Modifier = Modifier) {
+    val enabled = card.state != CardState.NEXT
+    val container = if (enabled) MaterialTheme.colorScheme.surface
+    else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.4f)
+    val titleColor = if (enabled) MaterialTheme.colorScheme.onSurface
+    else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f)
+    val tint = when (card.state) {
+        CardState.BUILT -> TealSoft
+        CardState.THIS_RELEASE -> Gold.copy(alpha = 0.35f)
+        CardState.NEXT -> Color.Transparent
+    }
+    Card(
+        modifier = modifier
+            .height(168.dp)
+            .clickable(enabled = enabled, onClick = card.onClick),
+        colors = CardDefaults.cardColors(containerColor = container),
+        shape = RoundedCornerShape(24.dp)
+    ) {
+        Column(Modifier.padding(14.dp)) {
+            Surface(shape = RoundedCornerShape(16.dp), color = tint) {
+                Icon(
+                    card.icon,
+                    contentDescription = null,
+                    tint = if (enabled) TealDeep else MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier
+                        .padding(10.dp)
+                        .size(24.dp)
+                )
+            }
+            Text(
+                card.title,
+                style = MaterialTheme.typography.titleMedium,
+                color = titleColor,
+                modifier = Modifier.padding(top = 10.dp)
+            )
+            Text(
+                card.subtitle,
+                style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(top = 2.dp)
+            )
+            if (!enabled) {
+                Text(
+                    "قريباً",
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(top = 6.dp)
+                )
             }
         }
     }

@@ -8,9 +8,13 @@ import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
+import com.ahmed.quran.presentation.adhkar.AdhkarScreen
 import com.ahmed.quran.presentation.audio.AudioScreen
 import com.ahmed.quran.presentation.home.HomeScreen
+import com.ahmed.quran.presentation.library.LibraryScreen
+import com.ahmed.quran.presentation.mushaf.SurahListScreen
 import com.ahmed.quran.presentation.prayer.PrayerScreen
+import com.ahmed.quran.presentation.qibla.QiblaScreen
 import com.ahmed.quran.presentation.reader.ReaderScreen
 import com.ahmed.quran.presentation.search.SearchScreen
 import com.ahmed.quran.presentation.settings.SettingsScreen
@@ -27,11 +31,24 @@ fun QuranNavHost(
     NavHost(navController = navController, startDestination = Destinations.HOME) {
         composable(Destinations.HOME) {
             HomeScreen(
-                onOpenSurah = { surah, ayah -> navController.navigate(Destinations.reader(surah, ayah)) },
+                onOpenMushaf = { navController.navigate(Destinations.MUSHAF) },
                 onOpenSearch = { navController.navigate(Destinations.SEARCH) },
                 onOpenPrayer = { navController.navigate(Destinations.PRAYER) },
+                onOpenQibla = { navController.navigate(Destinations.QIBLA) },
                 onOpenAudio = { navController.navigate(Destinations.AUDIO) },
-                onOpenSettings = { navController.navigate(Destinations.SETTINGS) }
+                onOpenBookmarks = { navController.navigate(Destinations.library(0)) },
+                onOpenFavourites = { navController.navigate(Destinations.library(1)) },
+                onOpenSettings = { navController.navigate(Destinations.SETTINGS) },
+                onOpenAdhkar = { navController.navigate(Destinations.adhkar()) },
+                onOpenSurah = { surah, ayah -> navController.navigate(Destinations.reader(surah, ayah)) }
+            )
+        }
+
+        composable(Destinations.MUSHAF) {
+            SurahListScreen(
+                onBack = { navController.popBackStack() },
+                onOpenSurah = { surah, ayah -> navController.navigate(Destinations.reader(surah, ayah)) },
+                onOpenSearch = { navController.navigate(Destinations.SEARCH) }
             )
         }
 
@@ -46,6 +63,10 @@ fun QuranNavHost(
             PrayerScreen(onBack = { navController.popBackStack() })
         }
 
+        composable(Destinations.QIBLA) {
+            QiblaScreen(onBack = { navController.popBackStack() })
+        }
+
         composable(Destinations.AUDIO) {
             AudioScreen(
                 onBack = { navController.popBackStack() },
@@ -53,8 +74,40 @@ fun QuranNavHost(
             )
         }
 
+        composable(
+            route = Destinations.ADHKAR_ROUTE,
+            arguments = listOf(
+                navArgument("category") {
+                    type = NavType.StringType
+                    defaultValue = ""
+                }
+            )
+        ) { entry ->
+            val category = entry.arguments?.getString("category").orEmpty()
+            AdhkarScreen(
+                initialCategory = category.ifBlank { null },
+                onBack = { navController.popBackStack() }
+            )
+        }
+
         composable(Destinations.SETTINGS) {
             SettingsScreen(onBack = { navController.popBackStack() })
+        }
+
+        composable(
+            route = Destinations.LIBRARY_ROUTE,
+            arguments = listOf(
+                navArgument("tab") {
+                    type = NavType.IntType
+                    defaultValue = 0
+                }
+            )
+        ) { entry ->
+            LibraryScreen(
+                initialTab = entry.arguments?.getInt("tab") ?: 0,
+                onBack = { navController.popBackStack() },
+                onOpenAyah = { surah, ayah -> navController.navigate(Destinations.reader(surah, ayah)) }
+            )
         }
 
         composable(
@@ -72,7 +125,10 @@ fun QuranNavHost(
             ReaderScreen(
                 surahNumber = surahNumber,
                 startAyah = ayahNumber,
-                onBack = { navController.popBackStack() }
+                onBack = { navController.popBackStack() },
+                onOpenKhatmDua = {
+                    navController.navigate(Destinations.adhkar("دعاء ختم القرآن"))
+                }
             )
         }
     }

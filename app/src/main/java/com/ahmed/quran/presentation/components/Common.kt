@@ -20,6 +20,8 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Bookmark
 import androidx.compose.material.icons.filled.BookmarkBorder
+import androidx.compose.material.icons.filled.Favorite
+import androidx.compose.material.icons.filled.FavoriteBorder
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -80,7 +82,11 @@ fun NumberBadge(text: String, modifier: Modifier = Modifier) {
 }
 
 @Composable
-fun SurahRow(surah: Surah, onClick: () -> Unit) {
+fun SurahRow(
+    surah: Surah,
+    hasBundledAudio: Boolean = false,
+    onClick: () -> Unit
+) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -99,6 +105,20 @@ fun SurahRow(surah: Surah, onClick: () -> Unit) {
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
         }
+        if (hasBundledAudio) {
+            Surface(
+                shape = RoundedCornerShape(50),
+                color = MaterialTheme.colorScheme.secondaryContainer
+            ) {
+                Text(
+                    text = "تلاوة",
+                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp),
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.onSecondaryContainer
+                )
+            }
+            Spacer(Modifier.width(8.dp))
+        }
         Text(
             text = "ص ${ArabicText.toArabicDigits(surah.startPage)}",
             style = MaterialTheme.typography.labelMedium,
@@ -112,8 +132,10 @@ fun AyahRow(
     ayah: Ayah,
     fontSizeSp: Float,
     bookmarked: Boolean,
+    favourite: Boolean = false,
     onClick: () -> Unit,
-    onToggleBookmark: () -> Unit
+    onToggleBookmark: () -> Unit,
+    onToggleFavourite: () -> Unit = {}
 ) {
     Column(
         modifier = Modifier
@@ -139,6 +161,14 @@ fun AyahRow(
                         imageVector = if (bookmarked) Icons.Filled.Bookmark else Icons.Filled.BookmarkBorder,
                         contentDescription = "حفظ العلامة",
                         tint = if (bookmarked) MaterialTheme.colorScheme.secondary
+                        else MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+                IconButton(onClick = onToggleFavourite) {
+                    Icon(
+                        imageVector = if (favourite) Icons.Filled.Favorite else Icons.Filled.FavoriteBorder,
+                        contentDescription = "المفضلة",
+                        tint = if (favourite) MaterialTheme.colorScheme.secondary
                         else MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }

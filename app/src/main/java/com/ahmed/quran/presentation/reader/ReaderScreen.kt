@@ -1,5 +1,6 @@
 package com.ahmed.quran.presentation.reader
 
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -15,6 +16,7 @@ import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Remove
+import androidx.compose.material3.Card
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -48,7 +50,8 @@ import com.ahmed.quran.presentation.components.LoadingState
 fun ReaderScreen(
     surahNumber: Int,
     startAyah: Int,
-    onBack: () -> Unit
+    onBack: () -> Unit,
+    onOpenKhatmDua: () -> Unit = {}
 ) {
     val locator = LocalServiceLocator.current
     val viewModel: ReaderViewModel = viewModel(
@@ -69,6 +72,7 @@ fun ReaderScreen(
     val surah by viewModel.surah.collectAsStateWithLifecycle()
     val ayahs by viewModel.ayahs.collectAsStateWithLifecycle()
     val bookmarks by viewModel.bookmarkedIds.collectAsStateWithLifecycle()
+    val favourites by viewModel.favouriteIds.collectAsStateWithLifecycle()
     val fontSize by viewModel.fontSizeSp.collectAsStateWithLifecycle()
     val message by viewModel.message.collectAsStateWithLifecycle()
 
@@ -157,13 +161,41 @@ fun ReaderScreen(
                             ayah = ayah,
                             fontSizeSp = fontSize,
                             bookmarked = bookmarks.contains(ayah.id),
+                            favourite = favourites.contains(ayah.id),
                             onClick = {
                                 viewModel.saveLastRead(ayah)
                                 viewModel.playFrom(ayah.numberInSurah)
                             },
-                            onToggleBookmark = { viewModel.toggleBookmark(ayah) }
+                            onToggleBookmark = { viewModel.toggleBookmark(ayah) },
+                            onToggleFavourite = { viewModel.toggleFavourite(ayah) }
                         )
                         HorizontalDivider(color = MaterialTheme.colorScheme.surfaceVariant)
+                    }
+                    if (surahNumber == 114) {
+                        item(key = "khatm_dua") {
+                            Card(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(16.dp)
+                                    .clickable(onClick = onOpenKhatmDua),
+                                colors = androidx.compose.material3.CardDefaults.cardColors(
+                                    containerColor = MaterialTheme.colorScheme.secondaryContainer
+                                )
+                            ) {
+                                Column(Modifier.padding(16.dp)) {
+                                    Text(
+                                        "دعاء ختم القرآن",
+                                        style = MaterialTheme.typography.titleMedium,
+                                        color = MaterialTheme.colorScheme.onSecondaryContainer
+                                    )
+                                    Text(
+                                        "أتممت المصحف · اضغط للدعاء",
+                                        style = MaterialTheme.typography.labelMedium,
+                                        color = MaterialTheme.colorScheme.onSecondaryContainer
+                                    )
+                                }
+                            }
+                        }
                     }
                     item(key = "footer") {
                         Row(
