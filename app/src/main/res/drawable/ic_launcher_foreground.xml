@@ -1,16 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Foreground layer of the adaptive icon: the mark sits inside the 66dp safe zone
-     of the 108dp canvas, so no mask (circle, squircle, rounded square) can cut it. -->
+<!-- Foreground layer: the gold frame and the mark both sit inside the 66dp safe zone,
+     so a circle, a squircle or a rounded square mask all keep them whole. -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
-    android:width="108dp"
-    android:height="108dp"
-    android:viewportWidth="108"
-    android:viewportHeight="108">
-    <path
-        android:fillColor="#E8BE65"
-        android:fillType="evenOdd"
-        android:pathData="M 31.89,43.77 a 22.11,22.11 0 1,0 44.22,0 a 22.11,22.11 0 1,0 -44.22,0 Z M 45.42,39.81 a 18.81,18.81 0 1,0 37.62,0 a 18.81,18.81 0 1,0 -37.62,0 Z" />
-    <path
-        android:fillColor="#E8BE65"
-        android:pathData="M 37.83,68.19 h 32.34 a 2.31,2.31 0 0,1 2.31,2.31 v 0.00 a 2.31,2.31 0 0,1 -2.31,2.31 h -32.34 a 2.31,2.31 0 0,1 -2.31,-2.31 v -0.00 a 2.31,2.31 0 0,1 2.31,-2.31 Z M 41.30,75.12 h 25.41 a 2.31,2.31 0 0,1 2.31,2.31 v 0.00 a 2.31,2.31 0 0,1 -2.31,2.31 h -25.41 a 2.31,2.31 0 0,1 -2.31,-2.31 v -0.00 a 2.31,2.31 0 0,1 2.31,-2.31 Z M 45.26,82.05 h 17.49 a 2.31,2.31 0 0,1 2.31,2.31 v 0.00 a 2.31,2.31 0 0,1 -2.31,2.31 h -17.49 a 2.31,2.31 0 0,1 -2.31,-2.31 v -0.00 a 2.31,2.31 0 0,1 2.31,-2.31 Z" />
+    android:width="108dp" android:height="108dp"
+    android:viewportWidth="108" android:viewportHeight="108">
+    <path android:fillColor="#E8BE65" android:fillType="evenOdd" android:pathData="M 41.00,24.00 h 26.00 a 17.00,17.00 0 0,1 17.00,17.00 v 26.00 a 17.00,17.00 0 0,1 -17.00,17.00 h -26.00 a 17.00,17.00 0 0,1 -17.00,-17.00 v -26.00 a 17.00,17.00 0 0,1 17.00,-17.00 Z M 41.00,26.60 h 26.00 a 14.40,14.40 0 0,1 14.40,14.40 v 26.00 a 14.40,14.40 0 0,1 -14.40,14.40 h -26.00 a 14.40,14.40 0 0,1 -14.40,-14.40 v -26.00 a 14.40,14.40 0 0,1 14.40,-14.40 Z" />
+    <path android:fillColor="#E8BE65" android:fillType="evenOdd" android:pathData="M 39.26,47.18 a 14.74,14.74 0 1,0 29.48,0 a 14.74,14.74 0 1,0 -29.48,0 Z M 48.28,44.54 a 12.54,12.54 0 1,0 25.08,0 a 12.54,12.54 0 1,0 -25.08,0 Z" />
+    <path android:fillColor="#E8BE65" android:pathData="M 43.22,63.46 h 21.56 a 1.54,1.54 0 0,1 1.54,1.54 v 0.00 a 1.54,1.54 0 0,1 -1.54,1.54 h -21.56 a 1.54,1.54 0 0,1 -1.54,-1.54 v -0.00 a 1.54,1.54 0 0,1 1.54,-1.54 Z M 45.53,68.08 h 16.94 a 1.54,1.54 0 0,1 1.54,1.54 v 0.00 a 1.54,1.54 0 0,1 -1.54,1.54 h -16.94 a 1.54,1.54 0 0,1 -1.54,-1.54 v -0.00 a 1.54,1.54 0 0,1 1.54,-1.54 Z M 48.17,72.70 h 11.66 a 1.54,1.54 0 0,1 1.54,1.54 v 0.00 a 1.54,1.54 0 0,1 -1.54,1.54 h -11.66 a 1.54,1.54 0 0,1 -1.54,-1.54 v -0.00 a 1.54,1.54 0 0,1 1.54,-1.54 Z" />
 </vector>
