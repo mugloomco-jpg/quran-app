@@ -157,11 +157,13 @@ fun AyahRow(
     // mushaf marks it, so nothing sits beside or over the ayat.
     val body = buildAnnotatedString {
         append(ayah.text)
-        append(" ")
-        withStyle(SpanStyle(color = markerColor)) {
+        // A no-break space keeps the marker glued to the last word, so the number
+        // can never be stranded alone on a line of its own.
+        append("\u00A0")
+        withStyle(SpanStyle(color = markerColor, fontSize = (fontSizeSp * 0.72f).sp)) {
             append("\uFD3F")
             append(ArabicText.toArabicDigits(ayah.numberInSurah))
-            append("\uFD3F".let { "\uFD3E" })
+            append("\uFD3E")
         }
     }
     Column(
