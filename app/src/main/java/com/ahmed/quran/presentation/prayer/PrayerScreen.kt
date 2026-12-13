@@ -163,30 +163,11 @@ fun PrayerScreen(onBack: () -> Unit) {
             }
 
             items(items = state.times, key = { it.first.name }) { entry ->
-                val isNext = state.nextPrayer?.prayer == entry.first
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 16.dp, vertical = 12.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Text(
-                        text = entry.first.labelArabic,
-                        style = MaterialTheme.typography.bodyLarge,
-                        fontWeight = if (isNext) FontWeight.SemiBold else FontWeight.Normal,
-                        modifier = Modifier.weight(1f)
-                    )
-                    Text(
-                        text = ArabicText.clock(entry.second.hour, entry.second.minute),
-                        style = MaterialTheme.typography.bodyLarge,
-                        maxLines = 1,
-                        softWrap = false,
-                        fontWeight = if (isNext) FontWeight.SemiBold else FontWeight.Normal,
-                        color = if (isNext) MaterialTheme.colorScheme.primary
-                        else MaterialTheme.colorScheme.onBackground
-                    )
-                }
-                HorizontalDivider(color = MaterialTheme.colorScheme.surfaceVariant)
+                PrayerTimeRow(
+                    label = entry.first.labelArabic,
+                    clock = ArabicText.clock(entry.second.hour, entry.second.minute),
+                    isNext = state.nextPrayer?.prayer == entry.first
+                )
             }
 
             item(key = "settings") {
@@ -272,6 +253,33 @@ fun PrayerScreen(onBack: () -> Unit) {
             }
         )
     }
+}
+
+/** One prayer on one line: the name on the right, the time on the left, never wrapped. */
+@Composable
+fun PrayerTimeRow(label: String, clock: String, isNext: Boolean) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 16.dp, vertical = 12.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Text(
+            text = label,
+            style = MaterialTheme.typography.bodyLarge,
+            fontWeight = if (isNext) FontWeight.SemiBold else FontWeight.Normal,
+            modifier = Modifier.weight(1f)
+        )
+        Text(
+            text = clock,
+            style = MaterialTheme.typography.bodyLarge,
+            fontWeight = if (isNext) FontWeight.SemiBold else FontWeight.Normal,
+            maxLines = 1,
+            softWrap = false,
+            color = if (isNext) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onBackground
+        )
+    }
+    HorizontalDivider(color = MaterialTheme.colorScheme.surfaceVariant)
 }
 
 @Composable

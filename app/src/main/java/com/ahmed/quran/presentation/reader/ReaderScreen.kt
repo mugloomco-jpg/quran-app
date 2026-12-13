@@ -55,6 +55,7 @@ import androidx.lifecycle.viewmodel.viewModelFactory
 import com.ahmed.quran.core.ArabicText
 import com.ahmed.quran.di.LocalServiceLocator
 import com.ahmed.quran.presentation.components.AyahRow
+import com.ahmed.quran.presentation.components.BasmalaLine
 import com.ahmed.quran.presentation.components.LoadingState
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -190,18 +191,7 @@ fun ReaderScreen(
                     // the way a printed mushaf prints it. It is part of ayah 1 only
                     // in Al-Fatiha, where it is numbered and must not be repeated here.
                     if (surahNumber != 1 && surahNumber != 9) {
-                        item(key = "basmala") {
-                            Text(
-                                text = "بِسْمِ ٱللَّهِ ٱلرَّحْمَٰنِ ٱلرَّحِيمِ",
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(horizontal = 16.dp, vertical = 14.dp),
-                                fontFamily = com.ahmed.quran.presentation.theme.QuranFontFamily,
-                                fontSize = 26.sp,
-                                textAlign = TextAlign.Center,
-                                color = MaterialTheme.colorScheme.primary
-                            )
-                        }
+                        item(key = "basmala") { BasmalaLine() }
                     }
                     items(items = ayahs, key = { it.id }) { ayah ->
                         AyahRow(
@@ -269,42 +259,64 @@ fun ReaderScreen(
                     onDismissRequest = { selectedAyah = null },
                     sheetState = rememberModalBottomSheetState()
                 ) {
-                    Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 8.dp)) {
-                        Text(
-                            text = "الآية ${ArabicText.toArabicDigits(ayah.numberInSurah)}",
-                            style = MaterialTheme.typography.titleMedium
-                        )
-                        Text(
-                            text = ayah.text,
-                            maxLines = 2,
-                            fontFamily = com.ahmed.quran.presentation.theme.QuranFontFamily,
-                            fontSize = 20.sp,
-                            modifier = Modifier.padding(vertical = 8.dp),
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                        HorizontalDivider(color = MaterialTheme.colorScheme.surfaceVariant)
-                        SheetAction(
-                            label = if (bookmarks.contains(ayah.id)) "إزالة العلامة" else "حفظ العلامة",
-                            icon = if (bookmarks.contains(ayah.id)) Icons.Filled.Bookmark else Icons.Filled.BookmarkBorder
-                        ) {
+                    AyahActionSheetContent(
+                        ayah = ayah,
+                        bookmarked = bookmarks.contains(ayah.id),
+                        favourite = favourites.contains(ayah.id),
+                        onToggleBookmark = {
                             viewModel.toggleBookmark(ayah)
                             selectedAyah = null
-                        }
-                        SheetAction(
-                            label = if (favourites.contains(ayah.id)) "إزالة من المفضلة" else "إضافة إلى المفضلة",
-                            icon = if (favourites.contains(ayah.id)) Icons.Filled.Favorite else Icons.Filled.FavoriteBorder
-                        ) {
+                        },
+                        onToggleFavourite = {
                             viewModel.toggleFavourite(ayah)
                             selectedAyah = null
-                        }
-                        SheetAction(label = "تشغيل التلاوة من هنا", icon = Icons.Filled.PlayArrow) {
+                        },
+                        onPlay = {
                             viewModel.playFrom(ayah.numberInSurah)
                             selectedAyah = null
                         }
-                    }
+                    )
                 }
             }
         }
+    }
+}
+
+/** What the sheet shows when an ayah is tapped: no icons ever sit beside the text. */
+@Composable
+fun AyahActionSheetContent(
+    ayah: com.ahmed.quran.domain.model.Ayah,
+    bookmarked: Boolean,
+    favourite: Boolean,
+    onToggleBookmark: () -> Unit,
+    onToggleFavourite: () -> Unit,
+    onPlay: () -> Unit
+) {
+    Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 8.dp)) {
+        Text(
+            text = "الآية ${ArabicText.toArabicDigits(ayah.numberInSurah)}",
+            style = MaterialTheme.typography.titleMedium
+        )
+        Text(
+            text = ayah.text,
+            maxLines = 2,
+            fontFamily = com.ahmed.quran.presentation.theme.QuranFontFamily,
+            fontSize = 20.sp,
+            modifier = Modifier.padding(vertical = 8.dp),
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+        HorizontalDivider(color = MaterialTheme.colorScheme.surfaceVariant)
+        SheetAction(
+            label = if (bookmarked) "إزالة العلامة" else "حفظ العلامة",
+            icon = if (bookmarked) Icons.Filled.Bookmark else Icons.Filled.BookmarkBorder,
+            onClick = onToggleBookmark
+        )
+        SheetAction(
+            label = if (favourite) "إزالة من المفضلة" else "إضافة إلى المفضلة",
+            icon = if (favourite) Icons.Filled.Favorite else Icons.Filled.FavoriteBorder,
+            onClick = onToggleFavourite
+        )
+        SheetAction(label = "تشغيل التلاوة من هنا", icon = Icons.Filled.PlayArrow, onClick = onPlay)
     }
 }
 

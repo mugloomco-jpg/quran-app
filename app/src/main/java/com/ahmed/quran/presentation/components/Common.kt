@@ -181,6 +181,19 @@ fun AyahRow(
     }
 }
 
+/** The unnumbered basmala that stands at the head of a surah. */
+@Composable
+fun BasmalaLine(modifier: Modifier = Modifier) {
+    Text(
+        text = "بِسْمِ ٱللَّهِ ٱلرَّحْمَٰنِ ٱلرَّحِيمِ",
+        modifier = modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 14.dp),
+        fontFamily = QuranFontFamily,
+        fontSize = 26.sp,
+        textAlign = TextAlign.Center,
+        color = MaterialTheme.colorScheme.primary
+    )
+}
+
 @Composable
 fun InfoPill(text: String, modifier: Modifier = Modifier) {
     Surface(

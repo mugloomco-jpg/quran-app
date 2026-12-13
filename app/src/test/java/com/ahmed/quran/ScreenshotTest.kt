@@ -5,35 +5,65 @@ import android.graphics.Canvas
 import android.view.View
 import androidx.activity.ComponentActivity
 import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.automirrored.filled.List
+import androidx.compose.material.icons.filled.BookmarkBorder
+import androidx.compose.material.icons.filled.FavoriteBorder
+import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.ComposeView
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.ahmed.quran.presentation.theme.QuranFontFamily
+import com.ahmed.quran.core.DefaultAppDispatchers
+import com.ahmed.quran.data.mushaf.MushafPageRepositoryImpl
+import com.ahmed.quran.domain.model.Ayah
+import com.ahmed.quran.domain.model.MushafPage
+import com.ahmed.quran.domain.prayer.CalculationMethod
+import com.ahmed.quran.domain.prayer.Prayer
+import com.ahmed.quran.domain.prayer.PrayerTimesCalculator
+import com.ahmed.quran.presentation.components.AyahRow
+import com.ahmed.quran.presentation.components.BasmalaLine
+import com.ahmed.quran.presentation.mushaf.MushafPageView
+import com.ahmed.quran.presentation.prayer.PrayerTimeRow
+import com.ahmed.quran.presentation.reader.AyahActionSheetContent
+import com.ahmed.quran.presentation.theme.PagePalette
 import com.ahmed.quran.presentation.theme.QuranTheme
+import com.ahmed.quran.core.ArabicText
 import java.io.File
 import java.io.FileOutputStream
+import java.time.LocalDate
+import java.time.ZoneId
+import kotlinx.coroutines.runBlocking
+import org.json.JSONObject
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.Robolectric
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 import org.robolectric.shadows.ShadowLooper
 
 /**
- * Headless render of the app's own composables, so a screen can be looked at
- * without a device. It draws a ComposeView straight into a bitmap instead of
- * going through the compose test rule, which never reports idle under
- * Robolectric and times out.
- *
- * It proves layout, text and order. It does not boot the app.
+ * Headless render of the app's own composables with the app's own data, so a
+ * screen can be looked at without a device. It proves layout, text and order.
+ * It does not boot the app.
  */
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
@@ -42,13 +72,12 @@ class ScreenshotTest {
 
     private fun render(name: String, content: @androidx.compose.runtime.Composable () -> Unit) {
         val activity = Robolectric.buildActivity(ComponentActivity::class.java).setup().get()
-        val view = ComposeView(activity).apply {
-            setContent { QuranTheme { content() } }
-        }
+        val view = ComposeView(activity).apply { setContent { QuranTheme { content() } } }
         activity.setContentView(view)
         ShadowLooper.idleMainLooper()
-        val widthPx = (411 * activity.resources.displayMetrics.density).toInt()
-        val heightPx = (891 * activity.resources.displayMetrics.density).toInt()
+        val density = activity.resources.displayMetrics.density
+        val widthPx = (411 * density).toInt()
+        val heightPx = (891 * density).toInt()
         view.measure(
             View.MeasureSpec.makeMeasureSpec(widthPx, View.MeasureSpec.EXACTLY),
             View.MeasureSpec.makeMeasureSpec(heightPx, View.MeasureSpec.EXACTLY)
@@ -58,28 +87,163 @@ class ScreenshotTest {
         val bitmap = Bitmap.createBitmap(widthPx, heightPx, Bitmap.Config.ARGB_8888)
         view.draw(Canvas(bitmap))
         val dir = File("build/screenshots").apply { mkdirs() }
-        FileOutputStream(File(dir, "$name.png")).use { out ->
-            bitmap.compress(Bitmap.CompressFormat.PNG, 100, out)
+        FileOutputStream(File(dir, "$name.png")).use { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) }
+    }
+
+    private fun ayahsOf(surah: Int, count: Int): List<Ayah> {
+        val raw = RuntimeEnvironment.getApplication().assets.open("quran/quran.json")
+            .bufferedReader().use { it.readText() }
+        val surahs = JSONObject(raw).getJSONArray("surahs")
+        for (i in 0 until surahs.length()) {
+            val s = surahs.getJSONObject(i)
+            if (s.getInt("number") != surah) continue
+            val list = s.getJSONArray("ayahs")
+            return (0 until minOf(count, list.length())).map { index ->
+                val a = list.getJSONObject(index)
+                Ayah(
+                    id = surah * 1000 + a.getInt("n"),
+                    surahNumber = surah,
+                    numberInSurah = a.getInt("n"),
+                    text = a.getString("t"),
+                    juz = a.getInt("j"),
+                    page = a.getInt("p"),
+                    hizbQuarter = a.getInt("h"),
+                    sajda = a.getBoolean("s")
+                )
+            }
+        }
+        return emptyList()
+    }
+
+    private fun page(number: Int): MushafPage = runBlocking {
+        MushafPageRepositoryImpl(RuntimeEnvironment.getApplication(), DefaultAppDispatchers).page(number)
+    }
+
+    /** The reader's header: bookmark, favourite, recitation, index. */
+    @androidx.compose.runtime.Composable
+    private fun ReaderHeader(title: String) {
+        Surface(color = MaterialTheme.colorScheme.primary) {
+            Row(
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 6.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(4.dp)
+            ) {
+                Icon(Icons.AutoMirrored.Filled.ArrowBack, null, tint = MaterialTheme.colorScheme.onPrimary)
+                Text(
+                    text = title,
+                    color = MaterialTheme.colorScheme.onPrimary,
+                    style = MaterialTheme.typography.titleMedium,
+                    modifier = Modifier.padding(start = 8.dp).weight(1f)
+                )
+                listOf(
+                    Icons.Filled.BookmarkBorder,
+                    Icons.Filled.FavoriteBorder,
+                    Icons.Filled.PlayArrow,
+                    Icons.AutoMirrored.Filled.List
+                ).forEach { icon ->
+                    Icon(
+                        imageVector = icon,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.onPrimary,
+                        modifier = Modifier.size(22.dp).padding(horizontal = 3.dp)
+                    )
+                }
+            }
         }
     }
 
     @Test
-    fun smoke_arabic_renders() {
-        render("smoke") {
-            Column(
-                Modifier
-                    .fillMaxSize()
-                    .background(MaterialTheme.colorScheme.background)
-                    .padding(16.dp)
-            ) {
+    fun mushaf_page_two() {
+        val p = page(2)
+        render("1-mushaf-page-2") {
+            Box(Modifier.fillMaxSize().background(PagePalette.Gold.ground)) {
+                MushafPageView(page = p, palette = PagePalette.Gold, surah = null)
+            }
+        }
+    }
+
+    @Test
+    fun reader_baqarah_head() {
+        val ayahs = ayahsOf(2, 3)
+        render("2-reader-baqarah-head") {
+            Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
+                ReaderHeader("سُورَةُ البَقَرَةِ")
+                BasmalaLine()
+                ayahs.forEach { ayah ->
+                    AyahRow(
+                        ayah = ayah,
+                        fontSizeSp = 26f,
+                        bookmarked = false,
+                        onClick = {},
+                        onToggleBookmark = {}
+                    )
+                    HorizontalDivider(color = MaterialTheme.colorScheme.surfaceVariant)
+                }
+            }
+        }
+    }
+
+    @Test
+    fun reader_fatiha() {
+        val ayahs = ayahsOf(1, 3)
+        render("3-reader-fatiha") {
+            Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
+                ReaderHeader("سُورَةُ الفَاتِحَةِ")
+                ayahs.forEach { ayah ->
+                    AyahRow(ayah = ayah, fontSizeSp = 26f, bookmarked = false, onClick = {}, onToggleBookmark = {})
+                    HorizontalDivider(color = MaterialTheme.colorScheme.surfaceVariant)
+                }
+            }
+        }
+    }
+
+    @Test
+    fun prayer_times() {
+        val times = PrayerTimesCalculator.calculate(
+            date = LocalDate.of(2026, 12, 13),
+            latitude = 30.0444,
+            longitude = 31.2357,
+            zoneId = ZoneId.of("Africa/Cairo"),
+            method = CalculationMethod.EGYPTIAN
+        )
+        render("4-prayer-times") {
+            Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
                 Text(
-                    text = "بِسْمِ ٱللَّهِ ٱلرَّحْمَٰنِ ٱلرَّحِيمِ",
-                    fontFamily = QuranFontFamily,
-                    fontSize = 26.sp,
-                    textAlign = TextAlign.Center,
-                    modifier = Modifier.padding(bottom = 12.dp)
+                    "مواقيت اليوم · القاهرة",
+                    style = MaterialTheme.typography.titleMedium,
+                    modifier = Modifier.padding(16.dp)
                 )
-                Text(text = "الٓمٓ ۝١", fontFamily = QuranFontFamily, fontSize = 26.sp)
+                HorizontalDivider()
+                Prayer.entries.forEach { prayer ->
+                    val t = times.times[prayer] ?: return@forEach
+                    PrayerTimeRow(
+                        label = prayer.labelArabic,
+                        clock = ArabicText.clock(t.hour, t.minute),
+                        isNext = prayer == Prayer.ASR
+                    )
+                }
+            }
+        }
+    }
+
+    @Test
+    fun ayah_action_sheet() {
+        val ayah = ayahsOf(2, 1).first()
+        render("5-ayah-sheet") {
+            Box(Modifier.fillMaxSize().background(Color(0x66000000))) {
+                Surface(
+                    modifier = Modifier.fillMaxWidth().align(Alignment.BottomCenter),
+                    color = MaterialTheme.colorScheme.surface
+                ) {
+                    AyahActionSheetContent(
+                        ayah = ayah,
+                        bookmarked = false,
+                        favourite = false,
+                        onToggleBookmark = {},
+                        onToggleFavourite = {},
+                        onPlay = {}
+                    )
+                }
             }
         }
     }
