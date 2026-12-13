@@ -12,7 +12,7 @@ import com.ahmed.quran.presentation.adhkar.AdhkarScreen
 import com.ahmed.quran.presentation.audio.AudioScreen
 import com.ahmed.quran.presentation.home.HomeScreen
 import com.ahmed.quran.presentation.library.LibraryScreen
-import com.ahmed.quran.presentation.mushaf.SurahListScreen
+import com.ahmed.quran.presentation.mushaf.MushafScreen
 import com.ahmed.quran.presentation.prayer.PrayerScreen
 import com.ahmed.quran.presentation.qibla.QiblaScreen
 import com.ahmed.quran.presentation.reader.ReaderScreen
@@ -45,11 +45,7 @@ fun QuranNavHost(
         }
 
         composable(Destinations.MUSHAF) {
-            SurahListScreen(
-                onBack = { navController.popBackStack() },
-                onOpenSurah = { surah, ayah -> navController.navigate(Destinations.reader(surah, ayah)) },
-                onOpenSearch = { navController.navigate(Destinations.SEARCH) }
-            )
+            MushafScreen(onBack = { navController.popBackStack() })
         }
 
         composable(Destinations.SEARCH) {
