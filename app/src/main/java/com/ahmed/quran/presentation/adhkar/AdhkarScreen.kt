@@ -38,6 +38,11 @@ import com.ahmed.quran.data.adhkar.AdhkarRepository
 import androidx.compose.ui.platform.LocalContext
 import com.ahmed.quran.presentation.theme.QuranFontFamily
 
+private data class AdhkarHit(
+    val category: AdhkarCategory,
+    val text: String
+)
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun AdhkarScreen(initialCategory: String? = null, onBack: () -> Unit) {
@@ -49,9 +54,22 @@ fun AdhkarScreen(initialCategory: String? = null, onBack: () -> Unit) {
         mutableStateOf(categories.firstOrNull { it.name == initialCategory })
     }
 
-    val filtered = remember(query, categories) {
-        if (query.isBlank()) categories
-        else categories.filter { ArabicText.normalize(it.name).contains(ArabicText.normalize(query)) }
+    val normalizedQuery = remember(query) { ArabicText.normalize(query) }
+
+    val filtered = remember(normalizedQuery, categories) {
+        if (normalizedQuery.isBlank()) categories
+        else categories.filter { ArabicText.normalize(it.name).contains(normalizedQuery) }
+    }
+
+    // A phrase from the middle of a dhikr has to find it, so the search reads the
+    // text of every item and keeps the chapter it came from beside each hit.
+    val textHits = remember(normalizedQuery, categories) {
+        if (normalizedQuery.isBlank()) emptyList()
+        else categories.flatMap { category ->
+            category.paragraphs
+                .filter { ArabicText.normalize(it).contains(normalizedQuery) }
+                .map { paragraph -> AdhkarHit(category, paragraph) }
+        }
     }
 
     Scaffold(
@@ -118,12 +136,38 @@ fun AdhkarScreen(initialCategory: String? = null, onBack: () -> Unit) {
                     singleLine = true
                 )
                 Text(
-                    text = "${ArabicText.toArabicDigits(categories.size)} باباً من حصن المسلم · بدون إنترنت",
+                    text = if (normalizedQuery.isBlank())
+                        "${ArabicText.toArabicDigits(categories.size)} باباً من حصن المسلم · بدون إنترنت"
+                    else
+                        "${ArabicText.toArabicDigits(textHits.size)} نتيجة في ${ArabicText.toArabicDigits(filtered.size)} باباً",
                     style = MaterialTheme.typography.labelMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp)
                 )
                 LazyColumn(Modifier.fillMaxSize()) {
+                    if (normalizedQuery.isNotBlank()) {
+                        items(items = textHits, key = { it.category.name + "|" + it.text }) { hit ->
+                            Column(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clickable { selected = hit.category }
+                                    .padding(horizontal = 16.dp, vertical = 12.dp)
+                            ) {
+                                Text(
+                                    text = hit.category.name,
+                                    style = MaterialTheme.typography.labelMedium,
+                                    color = MaterialTheme.colorScheme.primary
+                                )
+                                Text(
+                                    text = hit.text,
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    maxLines = 4,
+                                    modifier = Modifier.padding(top = 4.dp)
+                                )
+                            }
+                            HorizontalDivider(color = MaterialTheme.colorScheme.surfaceVariant)
+                        }
+                    }
                     items(items = filtered, key = { it.name }) { item ->
                         Row(
                             modifier = Modifier
