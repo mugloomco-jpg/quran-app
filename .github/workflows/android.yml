@@ -26,14 +26,38 @@ jobs:
           yes | "$SDKM" --licenses > /dev/null 2>&1 || true
           "$SDKM" "platform-tools" "platforms;android-35" "build-tools;35.0.0"
 
+      - name: Restore pinned signing keystore
+        env:
+          KEYSTORE_BASE64: ${{ secrets.MUSHAFI_KEYSTORE_BASE64 }}
+          STORE_PASSWORD: ${{ secrets.MUSHAFI_KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.MUSHAFI_KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.MUSHAFI_KEY_PASSWORD }}
+        run: |
+          set -euo pipefail
+          if [ -z "${KEYSTORE_BASE64:-}" ]; then
+            echo "MUSHAFI_KEYSTORE_BASE64 secret is missing" >&2
+            exit 1
+          fi
+          KS="$RUNNER_TEMP/mushafi-release.jks"
+          printf '%s' "$KEYSTORE_BASE64" | base64 -d > "$KS"
+          {
+            echo "MUSHAFI_KEYSTORE_PATH=$KS"
+            echo "MUSHAFI_KEYSTORE_PASSWORD=$STORE_PASSWORD"
+            echo "MUSHAFI_KEY_ALIAS=$KEY_ALIAS"
+            echo "MUSHAFI_KEY_PASSWORD=$KEY_PASSWORD"
+          } >> "$GITHUB_ENV"
+
       - name: Make gradlew executable
         run: chmod +x ./gradlew
 
       - name: Build debug APK
         run: ./gradlew :app:assembleDebug --no-daemon --stacktrace
 
-      - name: Show APK
-        run: ls -l app/build/outputs/apk/debug/
+      - name: Show APK and its signing certificate
+        run: |
+          ls -l app/build/outputs/apk/debug/
+          APKSIGNER="${ANDROID_HOME:-/usr/local/lib/android/sdk}/build-tools/35.0.0/apksigner"
+          "$APKSIGNER" verify --print-certs app/build/outputs/apk/debug/app-debug.apk | grep -E "Signer #1 certificate (DN|SHA-256)"
 
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4

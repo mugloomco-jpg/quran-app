@@ -13,12 +13,29 @@ android {
         applicationId = "com.ahmed.quran"
         minSdk = 24
         targetSdk = 35
-        versionCode = 4
-        versionName = "1.0.3"
+        versionCode = 5
+        versionName = "1.0.4"
         vectorDrawables { useSupportLibrary = true }
     }
 
+    signingConfigs {
+        // CI passes a pinned keystore through the environment so every build is
+        // signed with the same key and later versions install over earlier ones.
+        val pinnedKeystore = System.getenv("MUSHAFI_KEYSTORE_PATH")
+        if (!pinnedKeystore.isNullOrBlank()) {
+            create("pinned") {
+                storeFile = file(pinnedKeystore)
+                storePassword = System.getenv("MUSHAFI_KEYSTORE_PASSWORD")
+                keyAlias = System.getenv("MUSHAFI_KEY_ALIAS")
+                keyPassword = System.getenv("MUSHAFI_KEY_PASSWORD")
+            }
+        }
+    }
+
     buildTypes {
+        getByName("debug") {
+            signingConfigs.findByName("pinned")?.let { signingConfig = it }
+        }
         release {
             isMinifyEnabled = false
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
