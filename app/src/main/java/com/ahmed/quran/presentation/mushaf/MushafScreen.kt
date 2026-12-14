@@ -431,7 +431,12 @@ fun MushafPageView(page: MushafPage, palette: PagePalette, surah: Surah?, juz: I
             if (opensSurah) add(null)
             content.forEach { add(it) }
         }
-        val textBottom = h * 0.925f
+        // The foot of the page is reserved before the rows are placed: the ornament
+        // and its clearance are subtracted from the text area, so the last line stops
+        // a fixed distance above the page number on every page, not only the dense ones.
+        val footerCy = h * 0.940f
+        val footerHalfH = pageNumberHalfHeight(measurer, page.number, w)
+        val textBottom = footerCy - footerHalfH - h * 0.012f
         val rowHeight = (textBottom - textTop) / rows.size
         val available = right - left
 
@@ -474,7 +479,7 @@ fun MushafPageView(page: MushafPage, palette: PagePalette, surah: Surah?, juz: I
             }
         }
 
-        drawPageNumber(measurer, palette, page.number, w / 2f, h * 0.940f, w)
+        drawPageNumber(measurer, palette, page.number, w / 2f, footerCy, w)
     }
 }
 
@@ -792,6 +797,15 @@ private fun DrawScope.drawCartoucheText(
             )
         )
     }
+}
+
+/** Half the height of the page-number ornament, measured the way it is drawn. */
+private fun pageNumberHalfHeight(measurer: TextMeasurer, page: Int, w: Float): Float {
+    val label = measurer.measure(
+        AnnotatedString(ArabicText.toArabicDigits(page)),
+        TextStyle(fontFamily = QuranFontFamily, fontSize = (w * 0.030f).sp, color = androidx.compose.ui.graphics.Color.Black)
+    )
+    return label.size.height * 0.30f + w * 0.004f
 }
 
 /** The page number inside its ornament, at the foot of the frame. */
