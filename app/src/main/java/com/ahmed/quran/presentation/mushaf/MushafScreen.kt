@@ -600,7 +600,7 @@ private fun DrawScope.drawSurahBand(
     )
     // Placed by its baseline: the font's own line box is far taller than the ink of
     // a short surah name, so centring the box drops the name below the bar.
-    val titleBaseline = top + height * 0.64f
+    val titleBaseline = top + height * 0.70f
     // Clipped to the bar as well: the font lifts the harakat well above the letters,
     // and a name must never spill over the edge of its band.
     clipRect(left = left, top = top, right = right, bottom = top + height) {
