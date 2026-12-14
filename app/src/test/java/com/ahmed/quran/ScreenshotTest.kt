@@ -461,4 +461,15 @@ class ScreenshotTest {
             }
         }
     }
+
+    /** A two digit page: the footer lozenge has to hold "٤٢" as well as "٥٨٥". */
+    @Test
+    fun reading_page_42_footer() {
+        val p = page(42)
+        render("18-reading-page-42") {
+            Box(Modifier.fillMaxSize().background(PagePalette.Gold.ground)) {
+                MushafPageView(page = p, palette = PagePalette.Gold, surah = surah(3, "سُورَةُ آل عِمْرَانَ"), juz = 3)
+            }
+        }
+    }
 }
