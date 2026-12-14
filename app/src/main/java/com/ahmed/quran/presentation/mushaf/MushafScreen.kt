@@ -586,17 +586,19 @@ private fun DrawScope.drawRosettes(
         val cx = (x0 + x1) / 2f
         val cy = baseline - radius * 1.05f
         drawRosette(Offset(cx, cy), radius, palette)
-        val em = radius * 1.05f
+        // Small enough to sit inside the mark's open centre: at a full em the digits
+        // overflowed the gold and ran into the words on either side.
+        val em = radius * 0.72f
         val label = measurer.measure(
             AnnotatedString(ArabicText.toArabicDigits(marker.number)),
             TextStyle(fontFamily = family, fontSize = em.sp, color = palette.ink)
         )
-        // Amiri's digits ride low in their line box: centre the glyphs on the baseline.
+        // Centred on its own measured box, so any side bearing in the font is even.
         drawText(
             textLayoutResult = label,
             topLeft = Offset(
                 cx - label.size.width / 2f,
-                cy + em * 0.30f - label.getLineBaseline(0)
+                cy - label.size.height / 2f
             )
         )
     }
