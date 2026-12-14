@@ -1,6 +1,10 @@
 package com.ahmed.quran.data.audio
 
+import android.content.ComponentName
 import android.content.Context
+import androidx.core.content.ContextCompat
+import androidx.media3.session.MediaController
+import androidx.media3.session.SessionToken
 import androidx.media3.common.AudioAttributes
 import androidx.media3.common.C
 import androidx.media3.common.MediaItem
@@ -26,6 +30,30 @@ import kotlinx.coroutines.launch
  * playing while the user moves around the app.
  */
 class QuranPlayer(context: Context) {
+
+    private val appContext: Context = context.applicationContext
+
+    /**
+     * A live connection to the playback service, made the first time something is
+     * played. Connecting is what creates the media session, and the session is what
+     * gives the recitation a media notification, the lock-screen controls and a
+     * foreground service that keeps playing when the app is in the background. It is
+     * made here rather than at startup so a screen that never plays anything never
+     * touches the service.
+     */
+    private var mediaController: MediaController? = null
+
+    private fun ensurePlaybackService() {
+        if (mediaController != null) return
+        runCatching {
+            val token = SessionToken(appContext, ComponentName(appContext, QuranPlaybackService::class.java))
+            val future = MediaController.Builder(appContext, token).buildAsync()
+            future.addListener(
+                { mediaController = runCatching { future.get() }.getOrNull() },
+                ContextCompat.getMainExecutor(appContext)
+            )
+        }
+    }
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
 
@@ -117,6 +145,7 @@ class QuranPlayer(context: Context) {
         pageOfAyah: List<Int> = emptyList()
     ) {
         if (files.isEmpty()) return
+        ensurePlaybackService()
         this.pageOfAyah = pageOfAyah
         this.reciter = reciter
         this.surahName = surahName
