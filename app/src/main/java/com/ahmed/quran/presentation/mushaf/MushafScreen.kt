@@ -509,7 +509,7 @@ private fun markedLine(line: MushafLine, sizePx: Float): MarkedLine {
                 // The number itself is drawn inside the rosette, not as text in the
                 // line, so its size and its gold are ours to control.
                 val start = builder.length
-                builder.append('\u00A0')
+                builder.append('\u2003')
                 markers.add(MarkedLine.Marker(start, builder.length, token.ayahNumber))
             }
         }
@@ -543,19 +543,23 @@ private fun DrawScope.drawLine(
     // stretched: a printed page does not pad its last line out to the margin.
     if (width < available * 0.62f) {
         val shift = left + (available - width) / 2f
-        drawRosettes(measurer, marked, layout, palette, shift, top, 1f, sizePx, family)
-        drawText(textLayoutResult = layout, topLeft = Offset(shift, top))
+        withTransform({ translate(shift, top) }) {
+            drawText(textLayoutResult = layout, topLeft = Offset.Zero)
+            drawRosettes(measurer, marked, layout, palette, sizePx, family)
+        }
         return
     }
     // Every other line is drawn whole and scaled sideways to meet both margins, so
     // the words stay evenly spaced instead of being pushed apart.
     val sx = (available / width).coerceIn(0.82f, 1.24f)
-    drawRosettes(measurer, marked, layout, palette, left, top, sx, sizePx, family)
     withTransform({
         translate(left, top)
         scale(sx, 1f, Offset.Zero)
     }) {
         drawText(textLayoutResult = layout, topLeft = Offset.Zero)
+        // Drawn after the words, so the number sits on top of the page instead of
+        // being painted over by the letters around it.
+        drawRosettes(measurer, marked, layout, palette, sizePx, family)
     }
 }
 
@@ -565,38 +569,34 @@ private fun DrawScope.drawRosettes(
     marked: MarkedLine,
     layout: androidx.compose.ui.text.TextLayoutResult,
     palette: PagePalette,
-    originX: Float,
-    originY: Float,
-    sx: Float,
     sizePx: Float,
     family: androidx.compose.ui.text.font.FontFamily
 ) {
     if (marked.markers.isEmpty()) return
     val baseline = layout.getLineBaseline(0)
-    // Sized from the line's own type, not from the page-fit factor: on a dense page
-    // that factor is small and the mark shrank with it until the number vanished.
     val typeHeight = layout.size.height.toFloat().coerceAtLeast(sizePx)
-    val radius = (typeHeight * 0.26f).coerceAtLeast(9f)
-    val scale = sx.coerceAtLeast(0.01f)
     marked.markers.forEach { marker ->
         val start = marker.start.coerceIn(0, layout.layoutInput.text.length)
+        val end = marker.end.coerceIn(0, layout.layoutInput.text.length)
         val x0 = layout.getHorizontalPosition(start, false)
-        // Clear the last letter of the ayah instead of sitting on top of it.
-        val cx = originX + (x0 + radius * 1.15f / scale) * scale
-        val cy = originY + baseline - radius * 1.05f
-        drawRosette(Offset(cx, cy), radius * scale, palette)
+        val x1 = layout.getHorizontalPosition(end, false)
+        val slot = (x1 - x0).coerceAtLeast(sizePx * 0.5f)
+        // The mark fills the gap the line reserved for it, so it never sits on a letter.
+        val radius = min(slot * 0.5f, typeHeight * 0.30f)
+        val cx = (x0 + x1) / 2f
+        val cy = baseline - radius * 1.05f
+        drawRosette(Offset(cx, cy), radius, palette)
         val em = radius * 1.05f
         val label = measurer.measure(
             AnnotatedString(ArabicText.toArabicDigits(marker.number)),
             TextStyle(fontFamily = family, fontSize = em.sp, color = palette.ink)
         )
-        // Amiri's digits ride low in the line box, so centre the glyphs on the
-        // baseline, not the box, or the number drops out of the rosette.
+        // Amiri's digits ride low in their line box: centre the glyphs on the baseline.
         drawText(
             textLayoutResult = label,
             topLeft = Offset(
                 cx - label.size.width / 2f,
-                cy + em * 0.32f - label.getLineBaseline(0)
+                cy + em * 0.30f - label.getLineBaseline(0)
             )
         )
     }
@@ -806,8 +806,8 @@ private fun DrawScope.drawPageNumber(
     )
     // The lozenge is built from the digits themselves, so one, two and three digit
     // numbers all sit inside it with the same margin instead of hanging below it.
-    val halfH = em * 0.62f
-    val halfW = kotlin.math.max(em * 0.40f * digits.length + w * 0.010f, halfH * 1.30f)
+    val halfH = label.size.height * 0.40f + w * 0.004f
+    val halfW = kotlin.math.max(label.size.width * 0.55f + w * 0.012f, halfH * 1.30f)
     val path = Path().apply {
         moveTo(cx, cy - halfH)
         lineTo(cx + halfW, cy)
@@ -822,7 +822,7 @@ private fun DrawScope.drawPageNumber(
         textLayoutResult = label,
         topLeft = Offset(
             cx - label.size.width / 2f,
-            cy + em * 0.32f - label.getLineBaseline(0)
+            cy + em * 0.30f - label.getLineBaseline(0)
         )
     )
 }
