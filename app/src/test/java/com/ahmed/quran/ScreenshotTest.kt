@@ -424,4 +424,41 @@ class ScreenshotTest {
         androidx.compose.ui.graphics.Color(0xD6FBF0DC),
         androidx.compose.ui.graphics.Color(0xFF8A5A0A)
     )
+
+    /** Sultanahmet pulled in close, cards translucent over it. */
+    @Test
+    fun home_sultanahmet_close() = renderHome(
+        "16-home-sultanahmet-close",
+        R.drawable.home_photo_sultanahmet_close,
+        androidx.compose.ui.graphics.Color(0xD6FBF3E6),
+        androidx.compose.ui.graphics.Color(0xFF7A4A1E)
+    )
+
+    /** Page 585: the densest page of ayah marks in the mushaf, 40 of them. */
+    @Test
+    fun reading_page_585_dense_rosettes() {
+        val p = page(585)
+        render("17-reading-page-585") {
+            Box(Modifier.fillMaxSize().background(PagePalette.Gold.ground)) {
+                MushafPageView(page = p, palette = PagePalette.Gold, surah = surah(80, "سُورَةُ عَبَسَ"), juz = 30)
+                Surface(
+                    color = MaterialTheme.colorScheme.surface.copy(alpha = 0.94f),
+                    modifier = Modifier.fillMaxWidth().align(Alignment.TopCenter)
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 10.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        Icon(Icons.AutoMirrored.Filled.ArrowBack, null, modifier = Modifier.size(20.dp))
+                        Text("صفحة ٥٨٥ · عبس", style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f))
+                        Icon(Icons.Filled.BookmarkBorder, null, modifier = Modifier.size(20.dp))
+                        Icon(Icons.Filled.FavoriteBorder, null, modifier = Modifier.size(20.dp))
+                        Icon(Icons.Filled.PlayArrow, null, modifier = Modifier.size(20.dp))
+                        Icon(Icons.AutoMirrored.Filled.List, null, modifier = Modifier.size(20.dp))
+                    }
+                }
+            }
+        }
+    }
 }
