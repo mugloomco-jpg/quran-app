@@ -485,7 +485,7 @@ private fun wordStyle(sizePx: Float, family: androidx.compose.ui.text.font.FontF
 
 /** A line ready to draw: its text plus where each ayah rosette sits in it. */
 private class MarkedLine(val text: AnnotatedString, val markers: List<Marker>) {
-    class Marker(val start: Int, val end: Int)
+    class Marker(val start: Int, val end: Int, val number: Int)
 }
 
 /**
@@ -505,12 +505,11 @@ private fun markedLine(line: MushafLine, sizePx: Float): MarkedLine {
             is MushafToken.AyahMarker -> {
                 // A no-break space keeps the rosette with the word before it, so it
                 // can never be left alone at the start of a line.
-                builder.append('\u00A0')
+                // The number itself is drawn inside the rosette, not as text in the
+                // line, so its size and its gold are ours to control.
                 val start = builder.length
-                builder.pushStyle(SpanStyle(fontSize = (sizePx * 0.60f).sp))
-                builder.append(ArabicText.toArabicDigits(token.ayahNumber))
-                builder.pop()
-                markers.add(MarkedLine.Marker(start, builder.length))
+                builder.append('\u00A0')
+                markers.add(MarkedLine.Marker(start, builder.length, token.ayahNumber))
             }
         }
     }
@@ -542,14 +541,14 @@ private fun DrawScope.drawLine(
     // stretched: a printed page does not pad its last line out to the margin.
     if (width < available * 0.62f) {
         val shift = left + (available - width) / 2f
-        drawRosettes(marked, layout, palette, shift, top, 1f, sizePx)
+        drawRosettes(measurer, marked, layout, palette, shift, top, 1f, sizePx)
         drawText(textLayoutResult = layout, topLeft = Offset(shift, top))
         return
     }
     // Every other line is drawn whole and scaled sideways to meet both margins, so
     // the words stay evenly spaced instead of being pushed apart.
     val sx = (available / width).coerceIn(0.82f, 1.24f)
-    drawRosettes(marked, layout, palette, left, top, sx, sizePx)
+    drawRosettes(measurer, marked, layout, palette, left, top, sx, sizePx)
     withTransform({
         translate(left, top)
         scale(sx, 1f, Offset.Zero)
@@ -560,6 +559,7 @@ private fun DrawScope.drawLine(
 
 /** The rosette that carries an ayah number, drawn behind the number itself. */
 private fun DrawScope.drawRosettes(
+    measurer: TextMeasurer,
     marked: MarkedLine,
     layout: androidx.compose.ui.text.TextLayoutResult,
     palette: PagePalette,
@@ -576,9 +576,24 @@ private fun DrawScope.drawRosettes(
         val x0 = layout.getHorizontalPosition(start, false)
         val x1 = layout.getHorizontalPosition(end, false)
         val cx = originX + (x0 + x1) / 2f * sx
-        val cy = originY + baseline - sizePx * 0.30f
-        val radius = ((x1 - x0) * 0.72f + sizePx * 0.05f) * sx
+        val cy = originY + baseline - sizePx * 0.26f
+        val radius = sizePx * 0.26f * sx
         drawRosette(Offset(cx, cy), radius, palette)
+        val label = measurer.measure(
+            AnnotatedString(ArabicText.toArabicDigits(marker.number)),
+            TextStyle(
+                fontFamily = QuranFontFamily,
+                fontSize = (sizePx * 0.30f).sp,
+                color = palette.ink
+            )
+        )
+        drawText(
+            textLayoutResult = label,
+            topLeft = Offset(
+                cx - label.size.width / 2f,
+                cy - label.size.height / 2f + sizePx * 0.02f
+            )
+        )
     }
 }
 
@@ -755,12 +770,15 @@ private fun DrawScope.drawCartoucheText(
             color = palette.bandInk
         )
     )
+    // Placed by its baseline: the font's line box is far taller than the ink of a
+    // short name, so centring the box drops the name out of its cartouche.
+    val baseline = rect.top + rect.height * 0.80f
     clipRect(left = rect.left, top = rect.top, right = rect.right, bottom = rect.bottom) {
         drawText(
             textLayoutResult = layout,
             topLeft = Offset(
                 rect.center.x - layout.size.width / 2f,
-                rect.center.y + bandHeight * 0.10f - layout.size.height / 2f
+                baseline - layout.firstBaseline
             )
         )
     }
@@ -787,7 +805,7 @@ private fun DrawScope.drawPageNumber(
     drawPath(path, palette.bandEdge, style = Stroke(w * 0.0018f))
     val label = measurer.measure(
         AnnotatedString(ArabicText.toArabicDigits(page)),
-        TextStyle(fontFamily = QuranFontFamily, fontSize = (w * 0.032f).sp, color = palette.bandInk)
+        TextStyle(fontFamily = QuranFontFamily, fontSize = (w * 0.030f).sp, color = palette.ink)
     )
     drawText(
         textLayoutResult = label,

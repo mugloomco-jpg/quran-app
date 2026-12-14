@@ -30,15 +30,15 @@ data class PagePalette(
             ground = Color(0xFFF8F0DE),
             groundGrain = Color(0xFFC8B288),
             ink = Color(0xFF2A2118),
-            frameOuter = Color(0xFF8A6520),
-            frameInner = Color(0xFFB8923F),
-            band = Color(0xFFE9D5AB),
-            bandEdge = Color(0xFF8A6520),
-            bandInk = Color(0xFF4A3310),
+            frameOuter = Color(0xFF6F5014),
+            frameInner = Color(0xFF9A7426),
+            band = Color(0xFFE2C894),
+            bandEdge = Color(0xFF6F5014),
+            bandInk = Color(0xFF3A2708),
             // One gold for the whole page: the ayah rosettes carry the same gold as
             // the frame and the cartouches, so the page reads as one design.
-            marker = Color(0xFFB8923F),
-            pageNumber = Color(0xFF5C4517)
+            marker = Color(0xFF8A6520),
+            pageNumber = Color(0xFF3A2708)
         )
 
         /** Plain cream paper with the app's teal band. */
