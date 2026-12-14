@@ -436,7 +436,14 @@ fun MushafPageView(page: MushafPage, palette: PagePalette, surah: Surah?, juz: I
         // a fixed distance above the page number on every page, not only the dense ones.
         val footerCy = h * 0.940f
         val footerHalfH = pageNumberHalfHeight(measurer, page.number, w)
-        val textBottom = footerCy - footerHalfH - h * 0.012f
+        val footerTop = footerCy - footerHalfH
+        val gap = h * 0.012f
+        // The last row's ink - its descenders and the foot of its rosette - hangs about
+        // a fifth of a row below the nominal bottom of the text area, so that much is
+        // taken off as well and the clearance is measured from the ink, not the grid.
+        val provisionalBottom = footerTop - gap
+        val provisionalRow = (provisionalBottom - textTop) / rows.size
+        val textBottom = provisionalBottom - provisionalRow * 0.22f
         val rowHeight = (textBottom - textTop) / rows.size
         val available = right - left
 
