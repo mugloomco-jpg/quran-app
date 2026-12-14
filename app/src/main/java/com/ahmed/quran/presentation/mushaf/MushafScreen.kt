@@ -468,7 +468,8 @@ fun MushafPageView(page: MushafPage, palette: PagePalette, surah: Surah?, juz: I
                     left = left,
                     right = right,
                     baseline = baseline,
-                    sizePx = sizePx
+                    sizePx = sizePx,
+                    family = mushafFont
                 )
             }
         }
@@ -527,7 +528,8 @@ private fun DrawScope.drawLine(
     left: Float,
     right: Float,
     baseline: Float,
-    sizePx: Float
+    sizePx: Float,
+    family: androidx.compose.ui.text.font.FontFamily
 ) {
     val available = right - left
     if (available <= 0f) return
@@ -541,14 +543,14 @@ private fun DrawScope.drawLine(
     // stretched: a printed page does not pad its last line out to the margin.
     if (width < available * 0.62f) {
         val shift = left + (available - width) / 2f
-        drawRosettes(measurer, marked, layout, palette, shift, top, 1f, sizePx)
+        drawRosettes(measurer, marked, layout, palette, shift, top, 1f, sizePx, family)
         drawText(textLayoutResult = layout, topLeft = Offset(shift, top))
         return
     }
     // Every other line is drawn whole and scaled sideways to meet both margins, so
     // the words stay evenly spaced instead of being pushed apart.
     val sx = (available / width).coerceIn(0.82f, 1.24f)
-    drawRosettes(measurer, marked, layout, palette, left, top, sx, sizePx)
+    drawRosettes(measurer, marked, layout, palette, left, top, sx, sizePx, family)
     withTransform({
         translate(left, top)
         scale(sx, 1f, Offset.Zero)
@@ -566,33 +568,40 @@ private fun DrawScope.drawRosettes(
     originX: Float,
     originY: Float,
     sx: Float,
-    sizePx: Float
+    sizePx: Float,
+    family: androidx.compose.ui.text.font.FontFamily
 ) {
     if (marked.markers.isEmpty()) return
     val baseline = layout.getLineBaseline(0)
+    // The mark and its number are sized from the line's own type height, never from
+    // the page-fit factor: on a dense page that factor is small, and the rosette used
+    // to shrink with it until the number inside it could no longer be seen.
+    val typeHeight = layout.size.height.toFloat().coerceAtLeast(sizePx)
+    val radius = (typeHeight * 0.20f).coerceAtLeast(7f)
+    val scale = sx.coerceAtLeast(0.01f)
     marked.markers.forEach { marker ->
         val start = marker.start.coerceIn(0, layout.layoutInput.text.length)
-        val end = marker.end.coerceIn(0, layout.layoutInput.text.length)
         val x0 = layout.getHorizontalPosition(start, false)
-        val x1 = layout.getHorizontalPosition(end, false)
-        val cx = originX + (x0 + x1) / 2f * sx
-        val cy = originY + baseline - sizePx * 0.28f
-        val radius = sizePx * 0.30f * sx
-        drawRosette(Offset(cx, cy), radius, palette)
-        val label = measurer.measure(
-            AnnotatedString(ArabicText.toArabicDigits(marker.number)),
-            TextStyle(
-                fontFamily = QuranFontFamily,
-                fontSize = (sizePx * 0.24f).sp,
-                color = palette.ink
-            )
+        val cx = originX + (x0 + radius / scale) * scale
+        val cy = originY + baseline - radius * 1.02f
+        drawRosette(Offset(cx, cy), radius * scale, palette)
+        val digits = ArabicText.toArabicDigits(marker.number)
+        var fontSize = radius * 1.15f
+        var label = measurer.measure(
+            AnnotatedString(digits),
+            TextStyle(fontFamily = family, fontSize = fontSize.sp, color = palette.ink)
         )
+        val limit = radius * 1.55f
+        if (label.size.width > limit && label.size.width > 0) {
+            fontSize *= limit / label.size.width
+            label = measurer.measure(
+                AnnotatedString(digits),
+                TextStyle(fontFamily = family, fontSize = fontSize.sp, color = palette.ink)
+            )
+        }
         drawText(
             textLayoutResult = label,
-            topLeft = Offset(
-                cx - label.size.width / 2f,
-                cy - label.size.height / 2f + sizePx * 0.02f
-            )
+            topLeft = Offset(cx - label.size.width / 2f, cy - label.size.height / 2f)
         )
     }
 }
@@ -611,8 +620,8 @@ private fun DrawScope.drawRosette(center: Offset, radius: Float, palette: PagePa
     }
     path.close()
     drawPath(path, palette.marker)
-    drawPath(path, palette.ink, style = Stroke(radius * 0.14f))
-    drawCircle(palette.ground, radius * 0.70f, center)
+    drawPath(path, palette.ink, style = Stroke(radius * 0.12f))
+    drawCircle(palette.ground, radius * 0.56f, center)
 }
 
 /** The basmala that opens a surah, printed once above its first ayah. */
