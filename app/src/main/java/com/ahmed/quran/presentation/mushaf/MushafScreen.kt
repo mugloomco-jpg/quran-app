@@ -597,11 +597,14 @@ private fun DrawScope.drawSurahBand(
             color = palette.bandInk
         )
     )
+    // Placed by its baseline: the font's own line box is far taller than the ink of
+    // a short surah name, so centring the box drops the name below the bar.
+    val titleBaseline = top + height / 2f + height * 0.12f
     drawText(
         textLayoutResult = title,
         topLeft = Offset(
             (left + right) / 2f - title.size.width / 2f,
-            top + height / 2f - title.size.height / 2f
+            titleBaseline - title.firstBaseline
         )
     )
     return top + height + w * 0.03f
