@@ -577,7 +577,7 @@ private fun DrawScope.drawSurahBand(
     top: Float,
     w: Float
 ): Float {
-    val height = w * 0.072f
+    val height = w * 0.085f
     drawRect(
         color = palette.band,
         topLeft = Offset(left, top),
@@ -593,7 +593,7 @@ private fun DrawScope.drawSurahBand(
         AnnotatedString(name),
         TextStyle(
             fontFamily = QuranFontFamily,
-            fontSize = (height * 0.52f).sp,
+            fontSize = (height * 0.34f).sp,
             color = palette.bandInk
         )
     )
