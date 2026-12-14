@@ -23,34 +23,27 @@ class QuranPlaybackService : MediaSessionService() {
         val quranPlayer = (application as QuranApp).serviceLocator.player
         val forwarding = object : ForwardingPlayer(quranPlayer.exoPlayer) {
 
-            private fun hasNextSurah(): Boolean =
-                AudioCatalog.BUNDLED_SURAHS.any { it > quranPlayer.surahInPlay }
+            // Next and previous mean the next and previous page of the mushaf, which is
+            // what a listener reading a page means. Past the last page they hand over to
+            // the next downloaded surah, and the command disappears when there is none.
+            override fun seekToNext() = quranPlayer.skipToNextPage()
 
-            override fun seekToNext() = quranPlayer.skipToNextSurah()
+            override fun seekToPrevious() = quranPlayer.skipToPreviousPage()
 
-            override fun seekToPrevious() = quranPlayer.skipToPreviousSurah()
+            override fun seekToNextMediaItem() = quranPlayer.skipToNextPage()
 
-            override fun seekToNextMediaItem() = quranPlayer.skipToNextSurah()
+            override fun seekToPreviousMediaItem() = quranPlayer.skipToPreviousPage()
 
-            override fun seekToPreviousMediaItem() = quranPlayer.skipToPreviousSurah()
+            override fun hasNextMediaItem(): Boolean = quranPlayer.hasNextPage()
 
-            override fun hasNextMediaItem(): Boolean = hasNextSurah()
+            override fun hasPreviousMediaItem(): Boolean = quranPlayer.hasPreviousPage()
 
             override fun isCommandAvailable(command: Int): Boolean = when (command) {
                 Player.COMMAND_SEEK_TO_NEXT,
-                Player.COMMAND_SEEK_TO_NEXT_MEDIA_ITEM -> hasNextSurah()
+                Player.COMMAND_SEEK_TO_NEXT_MEDIA_ITEM -> quranPlayer.hasNextPage()
                 Player.COMMAND_SEEK_TO_PREVIOUS,
-                Player.COMMAND_SEEK_TO_PREVIOUS_MEDIA_ITEM -> true
+                Player.COMMAND_SEEK_TO_PREVIOUS_MEDIA_ITEM -> quranPlayer.hasPreviousPage()
                 else -> super.isCommandAvailable(command)
-            }
-
-            override fun getAvailableCommands(): Player.Commands {
-                val builder = Player.Commands.Builder().addAll(super.getAvailableCommands())
-                if (!hasNextSurah()) {
-                    builder.remove(Player.COMMAND_SEEK_TO_NEXT)
-                    builder.remove(Player.COMMAND_SEEK_TO_NEXT_MEDIA_ITEM)
-                }
-                return builder.build()
             }
         }
         mediaSession = MediaSession.Builder(this, forwarding).build()

@@ -83,12 +83,16 @@ class ReaderViewModel(
                     " غير محمّلة. افتح شاشة التلاوات ونزّلها لتشغيلها بدون نت."
                 return@launch
             }
+            // The pages ride along with the queue so playback can roll from this page
+            // into the next one, and so the notification's next and previous move by page.
+            val pages = quranRepository.ayahsOfSurah(surahNumber).map { it.page }
             player.play(
                 reciter = reciter,
                 surahNumber = surahNumber,
                 surahName = _surah.value?.nameArabic ?: "سورة $surahNumber",
                 files = files,
-                startAyah = ayahNumber
+                startAyah = ayahNumber,
+                pageOfAyah = pages
             )
         }
     }

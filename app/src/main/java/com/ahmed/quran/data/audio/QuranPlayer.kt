@@ -31,6 +31,9 @@ class QuranPlayer(context: Context) {
 
     val exoPlayer: ExoPlayer = ExoPlayer.Builder(context).build().apply {
         setHandleAudioBecomingNoisy(true)
+        // Keeps the CPU awake while a local file plays, so the recitation carries on
+        // with the screen off instead of stalling once the device dozes.
+        setWakeMode(C.WAKE_MODE_LOCAL)
         // Take audio focus so an incoming call pauses the recitation and the app
         // does not talk over other audio.
         setAudioAttributes(
@@ -44,6 +47,9 @@ class QuranPlayer(context: Context) {
 
     /** Surah currently loaded, and the hook that carries playback into the next one. */
     private var currentSurah: Int = 0
+
+    /** The mushaf page of each queue item, so next and previous can move by page. */
+    private var pageOfAyah: List<Int> = emptyList()
 
     /**
      * Called when a surah's audio runs out. Whatever it does, it must either start
@@ -107,9 +113,11 @@ class QuranPlayer(context: Context) {
         surahNumber: Int,
         surahName: String,
         files: List<String>,
-        startAyah: Int = 1
+        startAyah: Int = 1,
+        pageOfAyah: List<Int> = emptyList()
     ) {
         if (files.isEmpty()) return
+        this.pageOfAyah = pageOfAyah
         this.reciter = reciter
         this.surahName = surahName
         this.currentSurah = surahNumber
@@ -157,6 +165,69 @@ class QuranPlayer(context: Context) {
             publish()
         }
     }
+
+    /** First queue index of the page the listener is on now. */
+    private fun firstIndexOfCurrentPage(): Int {
+        val current = exoPlayer.currentMediaItemIndex
+        val page = pageOfAyah.getOrNull(current) ?: return current
+        var i = current
+        while (i > 0 && pageOfAyah[i - 1] == page) i--
+        return i
+    }
+
+    /** The next queue item that belongs to a later page, or -1 when the queue is done. */
+    private fun nextPageIndex(): Int {
+        val current = exoPlayer.currentMediaItemIndex
+        val page = pageOfAyah.getOrNull(current) ?: return -1
+        for (i in current + 1 until pageOfAyah.size) {
+            if (pageOfAyah[i] != page) return i
+        }
+        return -1
+    }
+
+    /** The first item of the page before this one, or -1 at the start of the queue. */
+    private fun previousPageIndex(): Int {
+        val start = firstIndexOfCurrentPage()
+        if (start <= 0) return -1
+        val previousPage = pageOfAyah[start - 1]
+        return pageOfAyah.indexOf(previousPage)
+    }
+
+    /**
+     * Page-level skip for the notification and the lock screen: a listener means the
+     * next page of the mushaf, not the next ayah. Past the last page of the queue it
+     * falls through to the next surah that is downloaded.
+     */
+    fun skipToNextPage() {
+        val index = nextPageIndex()
+        if (index >= 0) {
+            exoPlayer.seekTo(index, 0L)
+            publish()
+        } else {
+            scope.launch { onNextSurah?.invoke() }
+        }
+    }
+
+    fun skipToPreviousPage() {
+        if (exoPlayer.currentPosition > RESTART_THRESHOLD_MS) {
+            exoPlayer.seekTo(0L)
+            publish()
+            return
+        }
+        val index = previousPageIndex()
+        if (index >= 0) {
+            exoPlayer.seekTo(index, 0L)
+            publish()
+        } else {
+            scope.launch { onPreviousSurah?.invoke() }
+        }
+    }
+
+    /** Whether there is anywhere for next to go: another page, or a downloaded surah. */
+    fun hasNextPage(): Boolean = nextPageIndex() >= 0 || exoPlayer.hasNextMediaItem()
+
+    fun hasPreviousPage(): Boolean =
+        previousPageIndex() >= 0 || exoPlayer.currentMediaItemIndex > 0
 
     /** Repeats the current ayah (or the single surah item). */
     fun setRepeatAyah(enabled: Boolean) {

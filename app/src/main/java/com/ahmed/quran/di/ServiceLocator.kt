@@ -19,6 +19,7 @@ import com.ahmed.quran.domain.repository.MushafPageRepository
 import com.ahmed.quran.domain.repository.PrayerRepository
 import com.ahmed.quran.domain.repository.QuranRepository
 import com.ahmed.quran.domain.repository.SettingsRepository
+import kotlinx.coroutines.flow.first
 
 /**
  * Small manual dependency container: one instance of each repository for the
@@ -69,31 +70,53 @@ class ServiceLocator(context: Context) {
 
     val player: QuranPlayer by lazy {
         QuranPlayer(appContext).apply {
-            // Nothing is bundled any more, so BUNDLED_SURAHS is empty and this
-            // advance path stays inactive: each surah plays from its own download.
-            onNextSurah = {
-                val current = surahInPlay
-                val next = AudioCatalog.BUNDLED_SURAHS.firstOrNull { it > current }
-                if (next == null) stopAndClear() else startBundledSurah(next)
-            }
-            onPreviousSurah = {
-                val current = surahInPlay
-                val previous = AudioCatalog.BUNDLED_SURAHS.lastOrNull { it < current } ?: current
-                startBundledSurah(previous)
-            }
+            // Nothing ships bundled, so rollover follows the downloads instead of the
+            // old bundled list: when a surah ends, the next one that is downloaded for
+            // the same reciter starts by itself, which is what carries the recitation
+            // from one page into the next without a tap.
             onSurahFinished = { finished ->
-                val next = AudioCatalog.BUNDLED_SURAHS.firstOrNull { it > finished }
+                val reciter = audioRepository.reciter(settingsRepository.settings.first().reciterId)
+                    ?: audioRepository.defaultReciter()
+                val next = ((finished + 1)..TOTAL_SURAHS).firstOrNull { number ->
+                    audioRepository.localFiles(reciter, number).isNotEmpty()
+                }
                 if (next == null) {
                     stopAndClear()
                 } else {
-                    val reciter = AudioCatalog.defaultReciter()
                     val files = audioRepository.localFiles(reciter, next)
-                    if (files.isEmpty()) {
-                        stopAndClear()
-                    } else {
-                        val name = quranRepository.getSurah(next)?.nameArabic ?: "سورة $next"
-                        play(reciter, next, name, files)
-                    }
+                    val name = quranRepository.getSurah(next)?.nameArabic ?: "سورة $next"
+                    val pages = quranRepository.ayahsOfSurah(next).map { it.page }
+                    play(reciter, next, name, files, pageOfAyah = pages)
+                }
+            }
+            onNextSurah = {
+                val current = surahInPlay
+                val reciter = audioRepository.reciter(settingsRepository.settings.first().reciterId)
+                    ?: audioRepository.defaultReciter()
+                val next = ((current + 1)..TOTAL_SURAHS).firstOrNull { number ->
+                    audioRepository.localFiles(reciter, number).isNotEmpty()
+                }
+                if (next != null) {
+                    val files = audioRepository.localFiles(reciter, next)
+                    val name = quranRepository.getSurah(next)?.nameArabic ?: "سورة $next"
+                    val pages = quranRepository.ayahsOfSurah(next).map { it.page }
+                    play(reciter, next, name, files, pageOfAyah = pages)
+                } else {
+                    stopAndClear()
+                }
+            }
+            onPreviousSurah = {
+                val current = surahInPlay
+                val reciter = audioRepository.reciter(settingsRepository.settings.first().reciterId)
+                    ?: audioRepository.defaultReciter()
+                val previous = (1 until current).reversed().firstOrNull { number ->
+                    audioRepository.localFiles(reciter, number).isNotEmpty()
+                }
+                if (previous != null) {
+                    val files = audioRepository.localFiles(reciter, previous)
+                    val name = quranRepository.getSurah(previous)?.nameArabic ?: "سورة $previous"
+                    val pages = quranRepository.ayahsOfSurah(previous).map { it.page }
+                    play(reciter, previous, name, files, pageOfAyah = pages)
                 }
             }
         }
@@ -115,4 +138,8 @@ class ServiceLocator(context: Context) {
     }
 
     val seeder: AssetSeeder by lazy { AssetSeeder(appContext, database) }
+
+    private companion object {
+        const val TOTAL_SURAHS = 114
+    }
 }

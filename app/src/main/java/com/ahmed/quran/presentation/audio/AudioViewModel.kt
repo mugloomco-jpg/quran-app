@@ -26,7 +26,7 @@ import kotlinx.coroutines.launch
 @OptIn(ExperimentalCoroutinesApi::class)
 class AudioViewModel(
     private val audioRepository: AudioRepository,
-    quranRepository: QuranRepository,
+    private val quranRepository: QuranRepository,
     private val settingsRepository: SettingsRepository,
     private val player: QuranPlayer
 ) : ViewModel() {
@@ -105,12 +105,14 @@ class AudioViewModel(
                 _message.value = "نزّل السورة أولاً لتشغيلها بدون إنترنت"
                 return@launch
             }
+            val pages = quranRepository.ayahsOfSurah(surah.number).map { it.page }
             player.play(
                 reciter = reciter,
                 surahNumber = surah.number,
                 surahName = surah.nameArabic,
                 files = files,
-                startAyah = fromAyah
+                startAyah = fromAyah,
+                pageOfAyah = pages
             )
         }
     }
