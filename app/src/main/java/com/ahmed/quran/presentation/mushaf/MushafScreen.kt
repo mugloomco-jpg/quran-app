@@ -597,8 +597,8 @@ private fun DrawScope.drawRosettes(
         drawText(
             textLayoutResult = label,
             topLeft = Offset(
-                cx - label.size.width / 2f,
-                cy - label.size.height / 2f - em * 0.26f
+                cx - label.size.width / 2f + em * 0.10f,
+                cy + em * 0.30f - label.getLineBaseline(0)
             )
         )
     }
