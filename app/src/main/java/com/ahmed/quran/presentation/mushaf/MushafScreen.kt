@@ -580,9 +580,9 @@ private fun DrawScope.drawRosettes(
         val end = marker.end.coerceIn(0, layout.layoutInput.text.length)
         val x0 = layout.getHorizontalPosition(start, false)
         val x1 = layout.getHorizontalPosition(end, false)
-        val slot = (x1 - x0).coerceAtLeast(sizePx * 0.5f)
-        // The mark fills the gap the line reserved for it, so it never sits on a letter.
-        val radius = min(slot * 0.5f, typeHeight * 0.30f)
+        // Sized from the line's own type, not from the gap the font gives the space:
+        // that gap is far narrower than the mark, and the number inside it vanished.
+        val radius = (typeHeight * 0.26f).coerceAtLeast(9f)
         val cx = (x0 + x1) / 2f
         val cy = baseline - radius * 1.05f
         drawRosette(Offset(cx, cy), radius, palette)
