@@ -589,15 +589,19 @@ private fun DrawScope.drawRosettes(
         // that gap is far narrower than the mark, and the number inside it vanished.
         val radius = (typeHeight * 0.26f).coerceAtLeast(9f)
         val cx = (x0 + x1) / 2f
-        val cy = baseline - radius * 1.05f
+        // Centred on the line's words, not above them: measured against the render, the
+        // marks sat 12 px high, which is 0.11 of the line box, so the centre is taken at
+        // 0.16 of the line box above the baseline instead of 0.273.
+        val cy = baseline - typeHeight * 0.16f
         drawRosette(Offset(cx, cy), radius, palette)
         // Small enough to sit inside the mark's open centre: at a full em the digits
         // overflowed the gold and ran into the words on either side.
         // Sized in real pixels (toSp converts through the density the measurer uses).
         // The font's digits are 0.64 em tall with their ink centred 0.225 em above the
-        // baseline, so an em of 1.30 radii fills the mark's open centre without touching
-        // the gold, and the baseline lands the ink on the mark's centre.
-        val em = radius * 1.30f
+        // baseline. An em of 0.95 radii makes the digit 0.61 of the mark's radius, just
+        // over half the open centre's diameter, so it reads clearly with clear space
+        // between it and the mark's inner edge.
+        val em = radius * 0.95f
         val label = measurer.measure(
             AnnotatedString(ArabicText.toArabicDigits(marker.number)),
             TextStyle(fontFamily = family, fontSize = em.toSp(), color = palette.ink)
