@@ -573,8 +573,8 @@ private fun DrawScope.drawRosettes(
     marked.markers.forEach { marker ->
         val start = marker.start.coerceIn(0, layout.layoutInput.text.length)
         val end = marker.end.coerceIn(0, layout.layoutInput.text.length)
-        val x0 = layout.getHorizontalPosition(start)
-        val x1 = layout.getHorizontalPosition(end)
+        val x0 = layout.getHorizontalPosition(start, false)
+        val x1 = layout.getHorizontalPosition(end, false)
         val cx = originX + (x0 + x1) / 2f * sx
         val cy = originY + baseline - sizePx * 0.30f
         val radius = ((x1 - x0) * 0.72f + sizePx * 0.05f) * sx
