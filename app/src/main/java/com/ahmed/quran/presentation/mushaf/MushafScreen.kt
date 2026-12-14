@@ -474,7 +474,7 @@ fun MushafPageView(page: MushafPage, palette: PagePalette, surah: Surah?, juz: I
             }
         }
 
-        drawPageNumber(measurer, palette, page.number, w / 2f, h * 0.947f, w)
+        drawPageNumber(measurer, palette, page.number, w / 2f, h * 0.940f, w)
     }
 }
 
@@ -811,7 +811,9 @@ private fun DrawScope.drawPageNumber(
     )
     // The lozenge is built from the digits themselves, so one, two and three digit
     // numbers all sit inside it with the same margin instead of hanging below it.
-    val halfH = label.size.height * 0.40f + w * 0.004f
+    // Fitted to the margin under the last line: at 0.40 of the line box the ornament
+    // hung past the frame's bottom rule on a full fifteen-line page.
+    val halfH = label.size.height * 0.30f + w * 0.004f
     val halfW = kotlin.math.max(label.size.width * 0.55f + w * 0.012f, halfH * 1.30f)
     val path = Path().apply {
         moveTo(cx, cy - halfH)
@@ -827,7 +829,7 @@ private fun DrawScope.drawPageNumber(
         textLayoutResult = label,
         topLeft = Offset(
             cx - label.size.width / 2f,
-            cy + em * 0.30f - label.getLineBaseline(0)
+            cy + label.size.height * 0.0918f - label.getLineBaseline(0)
         )
     )
 }
