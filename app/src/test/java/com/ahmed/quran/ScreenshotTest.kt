@@ -33,6 +33,7 @@ import androidx.compose.ui.unit.sp
 import com.ahmed.quran.core.DefaultAppDispatchers
 import com.ahmed.quran.data.mushaf.MushafPageRepositoryImpl
 import com.ahmed.quran.domain.model.Ayah
+import com.ahmed.quran.domain.model.LastRead
 import com.ahmed.quran.domain.model.MushafPage
 import com.ahmed.quran.domain.model.Surah
 import com.ahmed.quran.domain.prayer.CalculationMethod
@@ -40,6 +41,7 @@ import com.ahmed.quran.domain.prayer.Prayer
 import com.ahmed.quran.domain.prayer.PrayerTimesCalculator
 import com.ahmed.quran.presentation.components.AyahRow
 import com.ahmed.quran.presentation.components.BasmalaLine
+import com.ahmed.quran.presentation.home.HomeContent
 import com.ahmed.quran.presentation.mushaf.MushafPageView
 import com.ahmed.quran.presentation.prayer.PrayerTimeRow
 import com.ahmed.quran.presentation.reader.AyahActionSheetContent
@@ -276,6 +278,62 @@ class ScreenshotTest {
                         onToggleFavourite = {},
                         onPlay = {}
                     )
+                }
+            }
+        }
+    }
+
+    private fun renderHome(name: String, background: Int) {
+        render(name) {
+            HomeContent(
+                lastRead = LastRead(surahNumber = 2, ayahNumber = 5, page = 3, updatedAt = 0L),
+                surahs = listOf(surah(2, "سُورَةُ البَقَرَةِ")),
+                nextPrayer = "العصر ٣:٤٧ م",
+                bundledAudioEmpty = true,
+                backgroundRes = background,
+                onOpenMushaf = {},
+                onOpenSearch = {},
+                onOpenPrayer = {},
+                onOpenQibla = {},
+                onOpenAudio = {},
+                onOpenBookmarks = {},
+                onOpenFavourites = {},
+                onOpenSettings = {},
+                onOpenAdhkar = {},
+                onOpenSurah = { _, _ -> }
+            )
+        }
+    }
+
+    @Test
+    fun home_screen_flat() = renderHome("8-home-flat", R.drawable.home_bg_mosque)
+
+    @Test
+    fun home_screen_rich() = renderHome("9-home-rich", R.drawable.home_bg_mosque_rich)
+
+    /** Page 3 at the phone's own resolution, with the reader's header over it. */
+    @Test
+    fun mushaf_page_three_phone() {
+        val p = page(3)
+        render("10-mushaf-page-3-phone") {
+            Box(Modifier.fillMaxSize().background(PagePalette.Gold.ground)) {
+                MushafPageView(page = p, palette = PagePalette.Gold, surah = surah(2, "سُورَةُ البَقَرَةِ"), juz = 1)
+                Surface(
+                    color = MaterialTheme.colorScheme.surface.copy(alpha = 0.94f),
+                    modifier = Modifier.fillMaxWidth().align(Alignment.TopCenter)
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 10.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        Icon(Icons.AutoMirrored.Filled.ArrowBack, null, modifier = Modifier.size(20.dp))
+                        Text("صفحة ٣", style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f))
+                        Icon(Icons.Filled.BookmarkBorder, null, modifier = Modifier.size(20.dp))
+                        Icon(Icons.Filled.FavoriteBorder, null, modifier = Modifier.size(20.dp))
+                        Icon(Icons.Filled.PlayArrow, null, modifier = Modifier.size(20.dp))
+                        Icon(Icons.AutoMirrored.Filled.List, null, modifier = Modifier.size(20.dp))
+                    }
                 }
             }
         }
