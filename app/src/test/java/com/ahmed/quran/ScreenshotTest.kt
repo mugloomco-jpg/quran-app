@@ -16,6 +16,11 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.List
+import androidx.compose.material.icons.filled.Bookmark
+import androidx.compose.material.icons.filled.Favorite
+import androidx.compose.material.icons.filled.Headphones
+import androidx.compose.material.icons.filled.Home
+import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.BookmarkBorder
 import androidx.compose.material.icons.filled.FavoriteBorder
 import androidx.compose.material.icons.filled.PlayArrow
@@ -283,7 +288,12 @@ class ScreenshotTest {
         }
     }
 
-    private fun renderHome(name: String, background: Int) {
+    private fun renderHome(
+        name: String,
+        background: Int,
+        cardTint: androidx.compose.ui.graphics.Color = androidx.compose.ui.graphics.Color(0xF2FBF3E6),
+        accent: androidx.compose.ui.graphics.Color = androidx.compose.ui.graphics.Color(0xFF6F5014)
+    ) {
         render(name) {
             HomeContent(
                 lastRead = LastRead(surahNumber = 2, ayahNumber = 5, page = 3, updatedAt = 0L),
@@ -291,6 +301,8 @@ class ScreenshotTest {
                 nextPrayer = "العصر ٣:٤٧ م",
                 bundledAudioEmpty = true,
                 backgroundRes = background,
+                cardTint = cardTint,
+                accent = accent,
                 onOpenMushaf = {},
                 onOpenSearch = {},
                 onOpenPrayer = {},
@@ -333,6 +345,71 @@ class ScreenshotTest {
                         Icon(Icons.Filled.FavoriteBorder, null, modifier = Modifier.size(20.dp))
                         Icon(Icons.Filled.PlayArrow, null, modifier = Modifier.size(20.dp))
                         Icon(Icons.AutoMirrored.Filled.List, null, modifier = Modifier.size(20.dp))
+                    }
+                }
+            }
+        }
+    }
+
+    @Test
+    fun home_photo_koutoubia() = renderHome(
+        "11-home-koutoubia",
+        R.drawable.home_photo_koutoubia,
+        androidx.compose.ui.graphics.Color(0xFFF6EBDD),
+        androidx.compose.ui.graphics.Color(0xFF7A4A1E)
+    )
+
+    @Test
+    fun home_photo_kampung() = renderHome(
+        "12-home-kampung",
+        R.drawable.home_photo_kampung,
+        androidx.compose.ui.graphics.Color(0xFFFBF0DC),
+        androidx.compose.ui.graphics.Color(0xFF8A5A0A)
+    )
+
+    @Test
+    fun home_photo_shahizinda() = renderHome(
+        "13-home-shahizinda",
+        R.drawable.home_photo_shahizinda,
+        androidx.compose.ui.graphics.Color(0xFFF4F1EA),
+        androidx.compose.ui.graphics.Color(0xFF5A5A50)
+    )
+
+    /** DESIGN ONLY, not a build: the proposed bottom bar over a full page. */
+    @Test
+    fun reading_screen_bottom_bar_design() {
+        val p = page(3)
+        val palette = PagePalette.Gold
+        render("14-reading-design-bottombar") {
+            Box(Modifier.fillMaxSize().background(palette.ground)) {
+                MushafPageView(page = p, palette = palette, surah = surah(2, "سُورَةُ البَقَرَةِ"), juz = 1)
+                Surface(
+                    color = palette.band,
+                    shape = androidx.compose.foundation.shape.RoundedCornerShape(26.dp),
+                    modifier = Modifier
+                        .align(Alignment.BottomCenter)
+                        .padding(bottom = 26.dp)
+                        .padding(horizontal = 22.dp)
+                ) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 20.dp, vertical = 12.dp),
+                        horizontalArrangement = Arrangement.spacedBy(26.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        listOf(
+                            Icons.Filled.Search,
+                            Icons.Filled.Headphones,
+                            Icons.Filled.Favorite,
+                            Icons.Filled.Bookmark,
+                            Icons.Filled.Home
+                        ).forEach { icon ->
+                            Icon(
+                                imageVector = icon,
+                                contentDescription = null,
+                                tint = palette.bandInk,
+                                modifier = Modifier.size(26.dp)
+                            )
+                        }
                     }
                 }
             }

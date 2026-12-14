@@ -133,6 +133,8 @@ fun HomeContent(
     nextPrayer: String,
     bundledAudioEmpty: Boolean,
     backgroundRes: Int,
+    cardTint: Color = CardCream,
+    accent: Color = GoldInk,
     onOpenMushaf: () -> Unit,
     onOpenSearch: () -> Unit,
     onOpenPrayer: () -> Unit,
@@ -183,7 +185,7 @@ fun HomeContent(
                             .padding(top = 12.dp)
                             .clickable { onOpenSurah(position.surahNumber, position.ayahNumber) },
                         colors = CardDefaults.cardColors(
-                            containerColor = CardCream,
+                            containerColor = cardTint,
                             contentColor = InkWarm
                         ),
                         shape = RoundedCornerShape(24.dp)
@@ -194,11 +196,11 @@ fun HomeContent(
                                 .padding(16.dp),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Surface(shape = RoundedCornerShape(50), color = ChipCream) {
+                            Surface(shape = RoundedCornerShape(50), color = accent.copy(alpha = 0.18f)) {
                                 Icon(
                                     Icons.Filled.PlayArrow,
                                     contentDescription = null,
-                                    tint = GoldInk,
+                                    tint = accent,
                                     modifier = Modifier
                                         .padding(12.dp)
                                         .size(28.dp)
@@ -212,7 +214,7 @@ fun HomeContent(
                                 Text(
                                     "متابعة القراءة",
                                     style = MaterialTheme.typography.labelMedium,
-                                    color = GoldInk
+                                    color = accent
                                 )
                                 Text(
                                     "$surahName · الآية ${ArabicText.toArabicDigits(position.ayahNumber)}",
@@ -236,7 +238,7 @@ fun HomeContent(
                             horizontalArrangement = Arrangement.spacedBy(12.dp)
                         ) {
                             for (card in row) {
-                                FunctionCard(card, Modifier.weight(1f))
+                                FunctionCard(card, Modifier.weight(1f), cardTint, accent)
                             }
                         }
                         Box(Modifier.height(12.dp))
@@ -282,13 +284,18 @@ private fun HomeHeader() {
 }
 
 @Composable
-private fun FunctionCard(card: HomeCard, modifier: Modifier = Modifier) {
+private fun FunctionCard(
+    card: HomeCard,
+    modifier: Modifier = Modifier,
+    cardTint: Color = CardCream,
+    accent: Color = GoldInk
+) {
     val enabled = card.state != CardState.NEXT
-    val container = if (enabled) CardCream else CardCream.copy(alpha = 0.55f)
+    val container = if (enabled) cardTint else cardTint.copy(alpha = 0.55f)
     val titleColor = if (enabled) InkWarm else InkSoft
     val tint = when (card.state) {
-        CardState.BUILT -> ChipCream
-        CardState.THIS_RELEASE -> ChipCream.copy(alpha = 0.75f)
+        CardState.BUILT -> accent.copy(alpha = 0.18f)
+        CardState.THIS_RELEASE -> accent.copy(alpha = 0.12f)
         CardState.NEXT -> Color.Transparent
     }
     Card(
@@ -303,7 +310,7 @@ private fun FunctionCard(card: HomeCard, modifier: Modifier = Modifier) {
                 Icon(
                     card.icon,
                     contentDescription = null,
-                    tint = if (enabled) GoldInk else InkSoft,
+                    tint = if (enabled) accent else InkSoft,
                     modifier = Modifier
                         .padding(10.dp)
                         .size(24.dp)
