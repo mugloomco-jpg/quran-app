@@ -802,22 +802,45 @@ private fun DrawScope.drawPageNumber(
     cy: Float,
     w: Float
 ) {
-    val radius = w * 0.024f
+    val digits = ArabicText.toArabicDigits(page)
+    val label = measurer.measure(
+        AnnotatedString(digits),
+        TextStyle(fontFamily = QuranFontFamily, fontSize = (w * 0.030f).sp, color = palette.ink)
+    )
+    // The ornament is built around the digits' own ink, so a one, two or three digit
+    // number all sit inside it with the same margin instead of hanging below it.
+    var ink = Rect(Float.MAX_VALUE, Float.MAX_VALUE, -Float.MAX_VALUE, -Float.MAX_VALUE)
+    if (label.lineCount > 0) {
+        for (i in digits.indices) {
+            val b = label.getBoundingBox(i)
+            ink = Rect(
+                min(ink.left, b.left),
+                min(ink.top, b.top),
+                kotlin.math.max(ink.right, b.right),
+                kotlin.math.max(ink.bottom, b.bottom)
+            )
+        }
+    }
+    if (ink.width <= 0f || ink.height <= 0f) {
+        ink = Rect(0f, 0f, label.size.width.toFloat(), label.size.height.toFloat())
+    }
+    val halfH = ink.height * 0.5f + w * 0.012f
+    val halfW = kotlin.math.max(ink.width * 0.5f + w * 0.020f, halfH * 1.32f)
     val path = Path().apply {
-        moveTo(cx, cy - radius)
-        lineTo(cx + radius * 1.7f, cy)
-        lineTo(cx, cy + radius)
-        lineTo(cx - radius * 1.7f, cy)
+        moveTo(cx, cy - halfH)
+        lineTo(cx + halfW, cy)
+        lineTo(cx, cy + halfH)
+        lineTo(cx - halfW, cy)
         close()
     }
     drawPath(path, palette.band)
     drawPath(path, palette.bandEdge, style = Stroke(w * 0.0018f))
-    val label = measurer.measure(
-        AnnotatedString(ArabicText.toArabicDigits(page)),
-        TextStyle(fontFamily = QuranFontFamily, fontSize = (w * 0.030f).sp, color = palette.ink)
-    )
+    // Centre the ink, not the font's tall line box, inside the lozenge.
     drawText(
         textLayoutResult = label,
-        topLeft = Offset(cx - label.size.width / 2f, cy - label.size.height / 2f)
+        topLeft = Offset(
+            cx - (ink.left + ink.right) / 2f,
+            cy - (ink.top + ink.bottom) / 2f
+        )
     )
 }
