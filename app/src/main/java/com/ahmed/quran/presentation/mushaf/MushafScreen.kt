@@ -62,7 +62,11 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.text.TextMeasurer
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.drawText
@@ -391,39 +395,56 @@ fun MushafPageView(page: MushafPage, palette: PagePalette, surah: Surah?) {
 
         val content = page.lines.filter { it.tokens.isNotEmpty() }
         if (content.isEmpty()) return@Canvas
-        val textBottom = h * 0.925f
-        val lineHeight = (textBottom - textTop) / content.size
 
-        // One size for the whole page, shrunk until the longest line fits.
-        var sizePx = min(lineHeight / 1.75f, w * 0.062f)
+        // A page whose first line opens a surah prints the basmala on a line of its
+        // own above the first ayah; it belongs to no ayah there, so it is its own row.
+        val opensSurah = content.firstOrNull()?.tokens.orEmpty()
+            .filterIsInstance<MushafToken.AyahMarker>()
+            .any { it.ayahNumber == 1 && it.surahNumber != 1 && it.surahNumber != 9 }
+        val rows: List<MushafLine?> = buildList {
+            if (opensSurah) add(null)
+            content.forEach { add(it) }
+        }
+        val textBottom = h * 0.925f
+        val rowHeight = (textBottom - textTop) / rows.size
         val available = right - left
-        var guard = 0
-        while (guard++ < 24) {
-            val style = wordStyle(sizePx, mushafFont)
-            val widest = content.maxOf { line -> lineWidth(measurer, line, style, sizePx) }
-            if (widest <= available || sizePx < 8f) break
-            sizePx *= 0.96f
+
+        // One size for the whole page. The median line is set to the full measure and
+        // each line is then scaled sideways on its own so it meets both margins. A line
+        // is always drawn as one string, so scaling changes its width only: the words
+        // keep the spacing the font gives them and nothing is pushed apart.
+        val probe = min(rowHeight / 1.75f, w * 0.062f)
+        val probeStyle = wordStyle(probe, mushafFont)
+        val probeWidths = content.map { lineWidth(measurer, it, probeStyle, probe) }.sorted()
+        val median = probeWidths.getOrElse(probeWidths.size / 2) { 0f }
+        var sizePx = if (median > 0f) probe * (available / median) else probe
+        val widestAtProbe = probeWidths.lastOrNull() ?: 0f
+        if (widestAtProbe > 0f) {
+            val widestNow = widestAtProbe * (sizePx / probe)
+            // The widest line may compress a little, never more than this.
+            if (widestNow > available && available / widestNow < 0.82f) {
+                sizePx *= (available / widestNow) / 0.82f
+            }
         }
-        // Belt and braces: whatever the measurer and the drawing disagree about, the
-        // page is scaled so its longest line can never leave the frame.
-        val widestNow = content.maxOf { line -> lineWidth(measurer, line, wordStyle(sizePx, mushafFont), sizePx) }
-        if (widestNow > available && widestNow > 0f) {
-            sizePx *= available / widestNow
-        }
+        sizePx = min(sizePx, rowHeight / 1.35f)
         val style = wordStyle(sizePx, mushafFont)
 
-        content.forEachIndexed { index, line ->
-            val baseline = textTop + index * lineHeight + lineHeight * 0.78f
-            drawLine(
-                measurer = measurer,
-                line = line,
-                style = style,
-                palette = palette,
-                left = left,
-                right = right,
-                baseline = baseline,
-                sizePx = sizePx
-            )
+        rows.forEachIndexed { index, line ->
+            val baseline = textTop + index * rowHeight + rowHeight * 0.78f
+            if (line == null) {
+                drawBasmala(measurer, palette, mushafFont, left, right, baseline, sizePx)
+            } else {
+                drawLine(
+                    measurer = measurer,
+                    line = line,
+                    style = style,
+                    palette = palette,
+                    left = left,
+                    right = right,
+                    baseline = baseline,
+                    sizePx = sizePx
+                )
+            }
         }
 
         drawPageNumber(measurer, palette, page.number, w / 2f, h * 0.955f, w)
@@ -436,16 +457,34 @@ private fun wordStyle(sizePx: Float, family: androidx.compose.ui.text.font.FontF
     color = Color.Unspecified
 )
 
-private fun lineWidth(measurer: TextMeasurer, line: MushafLine, style: TextStyle, sizePx: Float): Float {
-    var total = 0f
-    line.tokens.forEach { token ->
-        total += when (token) {
-            is MushafToken.Word -> measurer.measure(AnnotatedString(token.text), style).size.width.toFloat()
-            is MushafToken.AyahMarker -> sizePx * 0.86f
+/**
+ * One printed line as a single string, so the font decides the spacing between the
+ * words. The ayah rosette rides at the end of the line it belongs to.
+ */
+private fun lineText(line: MushafLine, markerColor: Color, sizePx: Float): AnnotatedString =
+    buildAnnotatedString {
+        line.tokens.forEach { token ->
+            when (token) {
+                is MushafToken.Word -> {
+                    if (length > 0) append(' ')
+                    append(token.text)
+                }
+                is MushafToken.AyahMarker -> {
+                    // A no-break space keeps the rosette with the word before it, so it
+                    // can never be left alone at the start of a line.
+                    append('\u00A0')
+                    withStyle(SpanStyle(color = markerColor, fontSize = (sizePx * 0.8f).sp)) {
+                        append('\uFD3F')
+                        append(ArabicText.toArabicDigits(token.ayahNumber))
+                        append('\uFD3E')
+                    }
+                }
+            }
         }
     }
-    return total
-}
+
+private fun lineWidth(measurer: TextMeasurer, line: MushafLine, style: TextStyle, sizePx: Float): Float =
+    measurer.measure(lineText(line, Color.Black, sizePx), style).size.width.toFloat()
 
 private fun DrawScope.drawLine(
     measurer: TextMeasurer,
@@ -458,77 +497,48 @@ private fun DrawScope.drawLine(
     sizePx: Float
 ) {
     val available = right - left
-    val widths = line.tokens.map { token ->
-        when (token) {
-            is MushafToken.Word -> measurer.measure(AnnotatedString(token.text), style).size.width.toFloat()
-            is MushafToken.AyahMarker -> sizePx * 0.86f
-        }
-    }
-    val total = widths.sum()
-    val centered = total < available * 0.62f
-    val gap = if (centered || line.tokens.size <= 1) 0f
-    else ((available - total) / (line.tokens.size - 1)).coerceIn(2f, sizePx * 0.9f)
-    var x = if (centered) right - (available - total) / 2f else right
+    if (available <= 0f) return
+    val layout = measurer.measure(lineText(line, palette.marker, sizePx), style.copy(color = palette.ink))
+    val width = layout.size.width.toFloat()
+    if (width <= 0f) return
+    val top = baseline - layout.firstBaseline
 
-    line.tokens.forEachIndexed { i, token ->
-        val tokenWidth = widths[i]
-        when (token) {
-            is MushafToken.Word -> {
-                val layout = measurer.measure(
-                    AnnotatedString(token.text),
-                    style.copy(color = palette.ink)
-                )
-                drawText(
-                    textLayoutResult = layout,
-                    topLeft = Offset(x - tokenWidth, baseline - layout.firstBaseline)
-                )
-            }
-            is MushafToken.AyahMarker -> {
-                val cx = x - tokenWidth / 2f
-                val cy = baseline - sizePx * 0.30f
-                drawAyahMarker(
-                    measurer = measurer,
-                    palette = palette,
-                    cx = cx,
-                    cy = cy,
-                    radius = sizePx * 0.36f,
-                    number = token.ayahNumber,
-                    sizePx = sizePx
-                )
-            }
-        }
-        x -= tokenWidth + gap
+    // A short line - the closing line of a page or a surah - is centred and never
+    // stretched: a printed page does not pad its last line out to the margin.
+    if (width < available * 0.62f) {
+        drawText(textLayoutResult = layout, topLeft = Offset(left + (available - width) / 2f, top))
+        return
+    }
+    // Every other line is drawn whole and scaled sideways to meet both margins, so
+    // the words stay evenly spaced instead of being pushed apart.
+    val sx = (available / width).coerceIn(0.82f, 1.24f)
+    withTransform({
+        translate(left, top)
+        scale(sx, 1f, Offset.Zero)
+    }) {
+        drawText(textLayoutResult = layout, topLeft = Offset.Zero)
     }
 }
 
-private fun DrawScope.drawAyahMarker(
+/** The basmala that opens a surah, printed once above its first ayah. */
+private fun DrawScope.drawBasmala(
     measurer: TextMeasurer,
     palette: PagePalette,
-    cx: Float,
-    cy: Float,
-    radius: Float,
-    number: Int,
+    family: androidx.compose.ui.text.font.FontFamily,
+    left: Float,
+    right: Float,
+    baseline: Float,
     sizePx: Float
 ) {
-    drawCircle(color = palette.marker, radius = radius, center = Offset(cx, cy), style = Stroke(1.6f))
-    for (i in 0 until 8) {
-        val angle = (Math.PI * 2 * i / 8).toFloat()
-        drawLine(
-            color = palette.marker,
-            start = Offset(cx + cos(angle) * radius, cy + sin(angle) * radius),
-            end = Offset(cx + cos(angle) * radius * 1.28f, cy + sin(angle) * radius * 1.28f),
-            strokeWidth = 1.6f
-        )
-    }
-    val digits = measurer.measure(
-        AnnotatedString(ArabicText.toArabicDigits(number)),
-        TextStyle(fontFamily = QuranFontFamily, fontSize = (sizePx * 0.42f).sp, color = palette.marker)
+    val layout = measurer.measure(
+        AnnotatedString("\u0628\u0650\u0633\u0645\u0650 \u0671\u0644\u0644\u064E\u0651\u0647\u0650 \u0671\u0644\u0631\u064E\u0651\u062D\u0645\u064E\u0670\u0646\u0650 \u0671\u0644\u0631\u064E\u0651\u062D\u0650\u064A\u0645\u0650"),
+        TextStyle(fontFamily = family, fontSize = (sizePx * 0.92f).sp, color = palette.marker)
     )
     drawText(
-        textLayoutResult = digits,
+        textLayoutResult = layout,
         topLeft = Offset(
-            cx - digits.size.width / 2f,
-            cy - digits.size.height / 2f + digits.size.height * 0.02f
+            (left + right) / 2f - layout.size.width / 2f,
+            baseline - layout.firstBaseline
         )
     )
 }

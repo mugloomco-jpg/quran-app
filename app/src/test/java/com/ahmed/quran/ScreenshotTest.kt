@@ -34,6 +34,7 @@ import com.ahmed.quran.core.DefaultAppDispatchers
 import com.ahmed.quran.data.mushaf.MushafPageRepositoryImpl
 import com.ahmed.quran.domain.model.Ayah
 import com.ahmed.quran.domain.model.MushafPage
+import com.ahmed.quran.domain.model.Surah
 import com.ahmed.quran.domain.prayer.CalculationMethod
 import com.ahmed.quran.domain.prayer.Prayer
 import com.ahmed.quran.domain.prayer.PrayerTimesCalculator
@@ -152,10 +153,40 @@ class ScreenshotTest {
         }
     }
 
+    private fun surah(number: Int, nameArabic: String) = Surah(
+        number = number,
+        nameArabic = nameArabic,
+        nameEnglish = "",
+        englishTranslation = "",
+        revelationType = "Meccan",
+        ayahCount = 0,
+        startPage = 0
+    )
+
     @Test
     fun mushaf_page_two() {
         val p = page(2)
         render("1-mushaf-page-2") {
+            Box(Modifier.fillMaxSize().background(PagePalette.Gold.ground)) {
+                MushafPageView(page = p, palette = PagePalette.Gold, surah = surah(2, "سُورَةُ البَقَرَةِ"))
+            }
+        }
+    }
+
+    @Test
+    fun mushaf_page_one() {
+        val p = page(1)
+        render("6-mushaf-page-1") {
+            Box(Modifier.fillMaxSize().background(PagePalette.Gold.ground)) {
+                MushafPageView(page = p, palette = PagePalette.Gold, surah = surah(1, "سُورَةُ الفَاتِحَةِ"))
+            }
+        }
+    }
+
+    @Test
+    fun mushaf_page_three() {
+        val p = page(3)
+        render("7-mushaf-page-3") {
             Box(Modifier.fillMaxSize().background(PagePalette.Gold.ground)) {
                 MushafPageView(page = p, palette = PagePalette.Gold, surah = null)
             }
