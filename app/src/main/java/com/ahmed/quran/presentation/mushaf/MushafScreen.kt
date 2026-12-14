@@ -473,7 +473,7 @@ fun MushafPageView(page: MushafPage, palette: PagePalette, surah: Surah?, juz: I
             }
         }
 
-        drawPageNumber(measurer, palette, page.number, w / 2f, h * 0.955f, w)
+        drawPageNumber(measurer, palette, page.number, w / 2f, h * 0.947f, w)
     }
 }
 
@@ -576,14 +576,14 @@ private fun DrawScope.drawRosettes(
         val x0 = layout.getHorizontalPosition(start, false)
         val x1 = layout.getHorizontalPosition(end, false)
         val cx = originX + (x0 + x1) / 2f * sx
-        val cy = originY + baseline - sizePx * 0.26f
-        val radius = sizePx * 0.26f * sx
+        val cy = originY + baseline - sizePx * 0.28f
+        val radius = sizePx * 0.30f * sx
         drawRosette(Offset(cx, cy), radius, palette)
         val label = measurer.measure(
             AnnotatedString(ArabicText.toArabicDigits(marker.number)),
             TextStyle(
                 fontFamily = QuranFontFamily,
-                fontSize = (sizePx * 0.30f).sp,
+                fontSize = (sizePx * 0.24f).sp,
                 color = palette.ink
             )
         )
@@ -612,7 +612,7 @@ private fun DrawScope.drawRosette(center: Offset, radius: Float, palette: PagePa
     path.close()
     drawPath(path, palette.marker)
     drawPath(path, palette.ink, style = Stroke(radius * 0.14f))
-    drawCircle(palette.ground, radius * 0.52f, center)
+    drawCircle(palette.ground, radius * 0.70f, center)
 }
 
 /** The basmala that opens a surah, printed once above its first ayah. */
@@ -709,7 +709,7 @@ private fun DrawScope.drawHeaderBand(
     drawRect(palette.bandEdge, Offset(left, top), Size(width, height), style = Stroke(w * 0.002f))
 
     val pad = width * 0.012f
-    val cartWidth = width * 0.30f
+    val cartWidth = width * 0.37f
     val cartTop = top + height * 0.16f
     val cartHeight = height * 0.68f
     val rightCart = Rect(right - pad - cartWidth, cartTop, right - pad, cartTop + cartHeight)
@@ -766,7 +766,7 @@ private fun DrawScope.drawCartoucheText(
         AnnotatedString(text),
         TextStyle(
             fontFamily = QuranFontFamily,
-            fontSize = (bandHeight * 0.34f).sp,
+            fontSize = (bandHeight * 0.26f).sp,
             color = palette.bandInk
         )
     )
