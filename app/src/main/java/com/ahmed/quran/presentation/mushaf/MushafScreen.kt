@@ -588,17 +588,20 @@ private fun DrawScope.drawRosettes(
         drawRosette(Offset(cx, cy), radius, palette)
         // Small enough to sit inside the mark's open centre: at a full em the digits
         // overflowed the gold and ran into the words on either side.
-        val em = radius * 0.72f
+        // Sized in real pixels (toSp converts through the density the measurer uses).
+        // The font's digits are 0.64 em tall with their ink centred 0.225 em above the
+        // baseline, so an em of 1.30 radii fills the mark's open centre without touching
+        // the gold, and the baseline lands the ink on the mark's centre.
+        val em = radius * 1.30f
         val label = measurer.measure(
             AnnotatedString(ArabicText.toArabicDigits(marker.number)),
-            TextStyle(fontFamily = family, fontSize = em.sp, color = palette.ink)
+            TextStyle(fontFamily = family, fontSize = em.toSp(), color = palette.ink)
         )
-        // Centred on its own measured box, so any side bearing in the font is even.
         drawText(
             textLayoutResult = label,
             topLeft = Offset(
-                cx - label.size.width / 2f + em * 0.10f,
-                cy + em * 0.30f - label.getLineBaseline(0)
+                cx - label.size.width / 2f,
+                cy + em * 0.225f - label.getLineBaseline(0)
             )
         )
     }
