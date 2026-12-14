@@ -352,27 +352,27 @@ class ScreenshotTest {
     }
 
     @Test
-    fun home_photo_koutoubia() = renderHome(
-        "11-home-koutoubia",
-        R.drawable.home_photo_koutoubia,
+    fun home_photo_sultanahmet() = renderHome(
+        "11-home-sultanahmet",
+        R.drawable.home_photo_sultanahmet,
         androidx.compose.ui.graphics.Color(0xFFF6EBDD),
         androidx.compose.ui.graphics.Color(0xFF7A4A1E)
     )
 
     @Test
-    fun home_photo_kampung() = renderHome(
-        "12-home-kampung",
-        R.drawable.home_photo_kampung,
+    fun home_photo_putra() = renderHome(
+        "12-home-putra",
+        R.drawable.home_photo_putra,
         androidx.compose.ui.graphics.Color(0xFFFBF0DC),
         androidx.compose.ui.graphics.Color(0xFF8A5A0A)
     )
 
     @Test
-    fun home_photo_shahizinda() = renderHome(
-        "13-home-shahizinda",
-        R.drawable.home_photo_shahizinda,
-        androidx.compose.ui.graphics.Color(0xFFF4F1EA),
-        androidx.compose.ui.graphics.Color(0xFF5A5A50)
+    fun home_photo_badshahi() = renderHome(
+        "13-home-badshahi",
+        R.drawable.home_photo_badshahi,
+        androidx.compose.ui.graphics.Color(0xFFF4EFEA),
+        androidx.compose.ui.graphics.Color(0xFF6B3A2A)
     )
 
     /** DESIGN ONLY, not a build: the proposed bottom bar over a full page. */

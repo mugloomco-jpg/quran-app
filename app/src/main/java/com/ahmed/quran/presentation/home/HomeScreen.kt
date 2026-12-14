@@ -300,27 +300,27 @@ private fun FunctionCard(
     }
     Card(
         modifier = modifier
-            .height(168.dp)
+            .height(150.dp)
             .clickable(enabled = enabled, onClick = card.onClick),
         colors = CardDefaults.cardColors(containerColor = container),
         shape = RoundedCornerShape(24.dp)
     ) {
-        Column(Modifier.padding(14.dp)) {
+        Column(Modifier.padding(12.dp)) {
             Surface(shape = RoundedCornerShape(16.dp), color = tint) {
                 Icon(
                     card.icon,
                     contentDescription = null,
                     tint = if (enabled) accent else InkSoft,
                     modifier = Modifier
-                        .padding(10.dp)
-                        .size(24.dp)
+                        .padding(9.dp)
+                        .size(22.dp)
                 )
             }
             Text(
                 card.title,
                 style = MaterialTheme.typography.titleMedium,
                 color = titleColor,
-                modifier = Modifier.padding(top = 10.dp)
+                modifier = Modifier.padding(top = 8.dp)
             )
             Text(
                 card.subtitle,
