@@ -115,7 +115,7 @@ fun HomeScreen(
 }
 
 /** Warm paper for the cards, so the menus sit on the dusk scene as one design. */
-private val CardCream = Color(0xF2FBF3E6)
+private val CardCream = Color(0xD6FBF3E6)
 private val InkWarm = Color(0xFF2E2114)
 private val InkSoft = Color(0xFF6B5636)
 private val GoldInk = Color(0xFF6F5014)
@@ -188,7 +188,8 @@ fun HomeContent(
                             containerColor = cardTint,
                             contentColor = InkWarm
                         ),
-                        shape = RoundedCornerShape(24.dp)
+                        shape = RoundedCornerShape(24.dp),
+                        border = androidx.compose.foundation.BorderStroke(1.dp, Color(0x40FFFFFF))
                     ) {
                         Row(
                             modifier = Modifier
@@ -303,7 +304,8 @@ private fun FunctionCard(
             .height(150.dp)
             .clickable(enabled = enabled, onClick = card.onClick),
         colors = CardDefaults.cardColors(containerColor = container),
-        shape = RoundedCornerShape(24.dp)
+        shape = RoundedCornerShape(24.dp),
+        border = androidx.compose.foundation.BorderStroke(1.dp, Color(0x40FFFFFF))
     ) {
         Column(Modifier.padding(12.dp)) {
             Surface(shape = RoundedCornerShape(16.dp), color = tint) {

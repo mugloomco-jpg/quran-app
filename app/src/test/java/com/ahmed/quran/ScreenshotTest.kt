@@ -415,4 +415,13 @@ class ScreenshotTest {
             }
         }
     }
+
+    /** Putra pulled back, with the cards translucent over the photo. */
+    @Test
+    fun home_putra_wide_translucent() = renderHome(
+        "15-home-putra-wide",
+        R.drawable.home_photo_putra_wide,
+        androidx.compose.ui.graphics.Color(0xD6FBF0DC),
+        androidx.compose.ui.graphics.Color(0xFF8A5A0A)
+    )
 }
