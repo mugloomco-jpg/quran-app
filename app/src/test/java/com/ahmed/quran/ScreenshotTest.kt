@@ -292,7 +292,9 @@ class ScreenshotTest {
         name: String,
         background: Int,
         cardTint: androidx.compose.ui.graphics.Color = androidx.compose.ui.graphics.Color(0xF2FBF3E6),
-        accent: androidx.compose.ui.graphics.Color = androidx.compose.ui.graphics.Color(0xFF6F5014)
+        accent: androidx.compose.ui.graphics.Color = androidx.compose.ui.graphics.Color(0xFF6F5014),
+        ink: androidx.compose.ui.graphics.Color = androidx.compose.ui.graphics.Color(0xFF2E2114),
+        inkSoft: androidx.compose.ui.graphics.Color = androidx.compose.ui.graphics.Color(0xFF6B5636)
     ) {
         render(name) {
             HomeContent(
@@ -303,6 +305,8 @@ class ScreenshotTest {
                 backgroundRes = background,
                 cardTint = cardTint,
                 accent = accent,
+                ink = ink,
+                inkSoft = inkSoft,
                 onOpenMushaf = {},
                 onOpenSearch = {},
                 onOpenPrayer = {},
@@ -472,4 +476,55 @@ class ScreenshotTest {
             }
         }
     }
+
+    /** Five card palettes over the mosque prayer hall, so he can pick by number. */
+    @Test
+    fun palette_1_green_gold() = renderHome(
+        "19-home-palette-1-green-gold",
+        R.drawable.home_photo_mosque_hall,
+        androidx.compose.ui.graphics.Color(0xF20F3D2E),
+        androidx.compose.ui.graphics.Color(0xFFE8C87A),
+        androidx.compose.ui.graphics.Color(0xFFEBD49A),
+        androidx.compose.ui.graphics.Color(0xFFC8B487)
+    )
+
+    @Test
+    fun palette_2_navy_cream() = renderHome(
+        "20-home-palette-2-navy-cream",
+        R.drawable.home_photo_mosque_hall,
+        androidx.compose.ui.graphics.Color(0xF210233D),
+        androidx.compose.ui.graphics.Color(0xFFE4C88A),
+        androidx.compose.ui.graphics.Color(0xFFF6EEDC),
+        androidx.compose.ui.graphics.Color(0xFFC9C0AE)
+    )
+
+    @Test
+    fun palette_3_ivory_brown() = renderHome(
+        "21-home-palette-3-ivory-brown",
+        R.drawable.home_photo_mosque_hall,
+        androidx.compose.ui.graphics.Color(0xF5F3E9D4),
+        androidx.compose.ui.graphics.Color(0xFF8A5A0A),
+        androidx.compose.ui.graphics.Color(0xFF3A2A18),
+        androidx.compose.ui.graphics.Color(0xFF6B573C)
+    )
+
+    @Test
+    fun palette_4_charcoal_gold() = renderHome(
+        "22-home-palette-4-charcoal-gold",
+        R.drawable.home_photo_mosque_hall,
+        androidx.compose.ui.graphics.Color(0xF21C1C1A),
+        androidx.compose.ui.graphics.Color(0xFFD9B86A),
+        androidx.compose.ui.graphics.Color(0xFFE3C27E),
+        androidx.compose.ui.graphics.Color(0xFFB9A98A)
+    )
+
+    @Test
+    fun palette_5_teal_cream() = renderHome(
+        "23-home-palette-5-teal-cream",
+        R.drawable.home_photo_mosque_hall,
+        androidx.compose.ui.graphics.Color(0xF210453F),
+        androidx.compose.ui.graphics.Color(0xFFD8BE85),
+        androidx.compose.ui.graphics.Color(0xFFF2E9D6),
+        androidx.compose.ui.graphics.Color(0xFFBFB49B)
+    )
 }

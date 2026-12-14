@@ -135,6 +135,8 @@ fun HomeContent(
     backgroundRes: Int,
     cardTint: Color = CardCream,
     accent: Color = GoldInk,
+    ink: Color = InkWarm,
+    inkSoft: Color = InkSoft,
     onOpenMushaf: () -> Unit,
     onOpenSearch: () -> Unit,
     onOpenPrayer: () -> Unit,
@@ -186,7 +188,7 @@ fun HomeContent(
                             .clickable { onOpenSurah(position.surahNumber, position.ayahNumber) },
                         colors = CardDefaults.cardColors(
                             containerColor = cardTint,
-                            contentColor = InkWarm
+                            contentColor = ink
                         ),
                         shape = RoundedCornerShape(24.dp),
                         border = androidx.compose.foundation.BorderStroke(1.dp, Color(0x40FFFFFF))
@@ -220,12 +222,12 @@ fun HomeContent(
                                 Text(
                                     "$surahName · الآية ${ArabicText.toArabicDigits(position.ayahNumber)}",
                                     style = MaterialTheme.typography.titleMedium,
-                                    color = InkWarm
+                                    color = ink
                                 )
                                 Text(
                                     "صفحة ${ArabicText.toArabicDigits(position.page)} من ٦٠٤",
                                     style = MaterialTheme.typography.labelMedium,
-                                    color = InkSoft
+                                    color = inkSoft
                                 )
                             }
                         }
@@ -239,7 +241,7 @@ fun HomeContent(
                             horizontalArrangement = Arrangement.spacedBy(12.dp)
                         ) {
                             for (card in row) {
-                                FunctionCard(card, Modifier.weight(1f), cardTint, accent)
+                                FunctionCard(card, Modifier.weight(1f), cardTint, accent, ink, inkSoft)
                             }
                         }
                         Box(Modifier.height(12.dp))
@@ -289,11 +291,13 @@ private fun FunctionCard(
     card: HomeCard,
     modifier: Modifier = Modifier,
     cardTint: Color = CardCream,
-    accent: Color = GoldInk
+    accent: Color = GoldInk,
+    ink: Color = InkWarm,
+    inkSoft: Color = InkSoft
 ) {
     val enabled = card.state != CardState.NEXT
     val container = if (enabled) cardTint else cardTint.copy(alpha = 0.55f)
-    val titleColor = if (enabled) InkWarm else InkSoft
+    val titleColor = if (enabled) ink else inkSoft
     val tint = when (card.state) {
         CardState.BUILT -> accent.copy(alpha = 0.18f)
         CardState.THIS_RELEASE -> accent.copy(alpha = 0.12f)
@@ -312,7 +316,7 @@ private fun FunctionCard(
                 Icon(
                     card.icon,
                     contentDescription = null,
-                    tint = if (enabled) accent else InkSoft,
+                    tint = if (enabled) accent else inkSoft,
                     modifier = Modifier
                         .padding(9.dp)
                         .size(22.dp)
@@ -327,14 +331,14 @@ private fun FunctionCard(
             Text(
                 card.subtitle,
                 style = MaterialTheme.typography.labelMedium,
-                color = InkSoft,
+                color = inkSoft,
                 modifier = Modifier.padding(top = 2.dp)
             )
             if (!enabled) {
                 Text(
                     "قريباً",
                     style = MaterialTheme.typography.labelMedium,
-                    color = InkSoft,
+                    color = inkSoft,
                     modifier = Modifier.padding(top = 6.dp)
                 )
             }
