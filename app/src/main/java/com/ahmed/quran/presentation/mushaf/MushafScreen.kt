@@ -573,35 +573,31 @@ private fun DrawScope.drawRosettes(
 ) {
     if (marked.markers.isEmpty()) return
     val baseline = layout.getLineBaseline(0)
-    // The mark and its number are sized from the line's own type height, never from
-    // the page-fit factor: on a dense page that factor is small, and the rosette used
-    // to shrink with it until the number inside it could no longer be seen.
+    // Sized from the line's own type, not from the page-fit factor: on a dense page
+    // that factor is small and the mark shrank with it until the number vanished.
     val typeHeight = layout.size.height.toFloat().coerceAtLeast(sizePx)
-    val radius = (typeHeight * 0.20f).coerceAtLeast(7f)
+    val radius = (typeHeight * 0.26f).coerceAtLeast(9f)
     val scale = sx.coerceAtLeast(0.01f)
     marked.markers.forEach { marker ->
         val start = marker.start.coerceIn(0, layout.layoutInput.text.length)
         val x0 = layout.getHorizontalPosition(start, false)
-        val cx = originX + (x0 + radius / scale) * scale
-        val cy = originY + baseline - radius * 1.02f
+        // Clear the last letter of the ayah instead of sitting on top of it.
+        val cx = originX + (x0 + radius * 1.15f / scale) * scale
+        val cy = originY + baseline - radius * 1.05f
         drawRosette(Offset(cx, cy), radius * scale, palette)
-        val digits = ArabicText.toArabicDigits(marker.number)
-        var fontSize = radius * 1.15f
-        var label = measurer.measure(
-            AnnotatedString(digits),
-            TextStyle(fontFamily = family, fontSize = fontSize.sp, color = palette.ink)
+        val em = radius * 1.05f
+        val label = measurer.measure(
+            AnnotatedString(ArabicText.toArabicDigits(marker.number)),
+            TextStyle(fontFamily = family, fontSize = em.sp, color = palette.ink)
         )
-        val limit = radius * 1.55f
-        if (label.size.width > limit && label.size.width > 0) {
-            fontSize *= limit / label.size.width
-            label = measurer.measure(
-                AnnotatedString(digits),
-                TextStyle(fontFamily = family, fontSize = fontSize.sp, color = palette.ink)
-            )
-        }
+        // Amiri's digits ride low in the line box, so centre the glyphs on the
+        // baseline, not the box, or the number drops out of the rosette.
         drawText(
             textLayoutResult = label,
-            topLeft = Offset(cx - label.size.width / 2f, cy - label.size.height / 2f)
+            topLeft = Offset(
+                cx - label.size.width / 2f,
+                cy + em * 0.32f - label.getLineBaseline(0)
+            )
         )
     }
 }
@@ -803,29 +799,15 @@ private fun DrawScope.drawPageNumber(
     w: Float
 ) {
     val digits = ArabicText.toArabicDigits(page)
+    val em = w * 0.030f
     val label = measurer.measure(
         AnnotatedString(digits),
-        TextStyle(fontFamily = QuranFontFamily, fontSize = (w * 0.030f).sp, color = palette.ink)
+        TextStyle(fontFamily = QuranFontFamily, fontSize = em.sp, color = palette.ink)
     )
-    // The ornament is built around the digits' own ink, so a one, two or three digit
-    // number all sit inside it with the same margin instead of hanging below it.
-    var ink = Rect(Float.MAX_VALUE, Float.MAX_VALUE, -Float.MAX_VALUE, -Float.MAX_VALUE)
-    if (label.lineCount > 0) {
-        for (i in digits.indices) {
-            val b = label.getBoundingBox(i)
-            ink = Rect(
-                min(ink.left, b.left),
-                min(ink.top, b.top),
-                kotlin.math.max(ink.right, b.right),
-                kotlin.math.max(ink.bottom, b.bottom)
-            )
-        }
-    }
-    if (ink.width <= 0f || ink.height <= 0f) {
-        ink = Rect(0f, 0f, label.size.width.toFloat(), label.size.height.toFloat())
-    }
-    val halfH = ink.height * 0.5f + w * 0.012f
-    val halfW = kotlin.math.max(ink.width * 0.5f + w * 0.020f, halfH * 1.32f)
+    // The lozenge is built from the digits themselves, so one, two and three digit
+    // numbers all sit inside it with the same margin instead of hanging below it.
+    val halfH = em * 0.62f
+    val halfW = kotlin.math.max(em * 0.40f * digits.length + w * 0.010f, halfH * 1.30f)
     val path = Path().apply {
         moveTo(cx, cy - halfH)
         lineTo(cx + halfW, cy)
@@ -835,12 +817,12 @@ private fun DrawScope.drawPageNumber(
     }
     drawPath(path, palette.band)
     drawPath(path, palette.bandEdge, style = Stroke(w * 0.0018f))
-    // Centre the ink, not the font's tall line box, inside the lozenge.
+    // Centre the glyphs, not the font's tall line box: Amiri's digits ride low.
     drawText(
         textLayoutResult = label,
         topLeft = Offset(
-            cx - (ink.left + ink.right) / 2f,
-            cy - (ink.top + ink.bottom) / 2f
+            cx - label.size.width / 2f,
+            cy + em * 0.32f - label.getLineBaseline(0)
         )
     )
 }
