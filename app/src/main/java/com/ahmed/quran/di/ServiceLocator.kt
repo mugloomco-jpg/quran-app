@@ -77,8 +77,14 @@ class ServiceLocator(context: Context) {
             onSurahFinished = { finished ->
                 val reciter = audioRepository.reciter(settingsRepository.settings.first().reciterId)
                     ?: audioRepository.defaultReciter()
-                val next = ((finished + 1)..TOTAL_SURAHS).firstOrNull { number ->
-                    audioRepository.localFiles(reciter, number).isNotEmpty()
+                var next: Int? = null
+                var number = finished + 1
+                while (number <= TOTAL_SURAHS) {
+                    if (audioRepository.localFiles(reciter, number).isNotEmpty()) {
+                        next = number
+                        break
+                    }
+                    number++
                 }
                 if (next == null) {
                     stopAndClear()
@@ -93,8 +99,14 @@ class ServiceLocator(context: Context) {
                 val current = surahInPlay
                 val reciter = audioRepository.reciter(settingsRepository.settings.first().reciterId)
                     ?: audioRepository.defaultReciter()
-                val next = ((current + 1)..TOTAL_SURAHS).firstOrNull { number ->
-                    audioRepository.localFiles(reciter, number).isNotEmpty()
+                var next: Int? = null
+                var number = current + 1
+                while (number <= TOTAL_SURAHS) {
+                    if (audioRepository.localFiles(reciter, number).isNotEmpty()) {
+                        next = number
+                        break
+                    }
+                    number++
                 }
                 if (next != null) {
                     val files = audioRepository.localFiles(reciter, next)
@@ -109,8 +121,14 @@ class ServiceLocator(context: Context) {
                 val current = surahInPlay
                 val reciter = audioRepository.reciter(settingsRepository.settings.first().reciterId)
                     ?: audioRepository.defaultReciter()
-                val previous = (1 until current).reversed().firstOrNull { number ->
-                    audioRepository.localFiles(reciter, number).isNotEmpty()
+                var previous: Int? = null
+                var number = current - 1
+                while (number >= 1) {
+                    if (audioRepository.localFiles(reciter, number).isNotEmpty()) {
+                        previous = number
+                        break
+                    }
+                    number--
                 }
                 if (previous != null) {
                     val files = audioRepository.localFiles(reciter, previous)
