@@ -62,6 +62,7 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.SpanStyle
@@ -593,20 +594,24 @@ private fun DrawScope.drawSurahBand(
         AnnotatedString(name),
         TextStyle(
             fontFamily = QuranFontFamily,
-            fontSize = (height * 0.34f).sp,
+            fontSize = (height * 0.30f).sp,
             color = palette.bandInk
         )
     )
     // Placed by its baseline: the font's own line box is far taller than the ink of
     // a short surah name, so centring the box drops the name below the bar.
-    val titleBaseline = top + height / 2f + height * 0.12f
-    drawText(
-        textLayoutResult = title,
-        topLeft = Offset(
-            (left + right) / 2f - title.size.width / 2f,
-            titleBaseline - title.firstBaseline
+    val titleBaseline = top + height * 0.64f
+    // Clipped to the bar as well: the font lifts the harakat well above the letters,
+    // and a name must never spill over the edge of its band.
+    clipRect(left = left, top = top, right = right, bottom = top + height) {
+        drawText(
+            textLayoutResult = title,
+            topLeft = Offset(
+                (left + right) / 2f - title.size.width / 2f,
+                titleBaseline - title.firstBaseline
+            )
         )
-    )
+    }
     return top + height + w * 0.03f
 }
 
