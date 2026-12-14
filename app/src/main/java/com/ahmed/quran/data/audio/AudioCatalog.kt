@@ -20,8 +20,11 @@ object AudioCatalog {
 
     const val BUNDLED_RECITER_ID = "minshawi"
 
-    /** Surahs shipped in assets/audio/samples so playback works with no network. */
-    val BUNDLED_SURAHS: List<Int> = listOf(1, 2)
+    /**
+     * No recitation ships inside the APK. A surah is fetched from the reciter's
+     * own source when the listener asks for it, then plays offline from app storage.
+     */
+    val BUNDLED_SURAHS: List<Int> = emptyList<Int>()
 
     private const val EVERYAYAH = "https://everyayah.com/data/"
     private const val MP3QURAN = "https://cdn.mp3quran.net/audio/"
@@ -43,8 +46,7 @@ object AudioCatalog {
             origin = ReciterOrigin.EGYPT,
             granularity = AudioGranularity.PER_AYAH,
             baseUrl = EVERYAYAH + "Minshawy_Murattal_128kbps/",
-            bitrateKbps = 128,
-            bundledSurahs = BUNDLED_SURAHS
+            bitrateKbps = 128
         ),
         Reciter(
             id = "husary",

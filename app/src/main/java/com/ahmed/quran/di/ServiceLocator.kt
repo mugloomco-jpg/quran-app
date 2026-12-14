@@ -69,8 +69,8 @@ class ServiceLocator(context: Context) {
 
     val player: QuranPlayer by lazy {
         QuranPlayer(appContext).apply {
-            // Only the bundled surahs have audio, so this advances inside that set
-            // and stops cleanly when it runs out. Nothing is fetched from the network.
+            // Nothing is bundled any more, so BUNDLED_SURAHS is empty and this
+            // advance path stays inactive: each surah plays from its own download.
             onNextSurah = {
                 val current = surahInPlay
                 val next = AudioCatalog.BUNDLED_SURAHS.firstOrNull { it > current }

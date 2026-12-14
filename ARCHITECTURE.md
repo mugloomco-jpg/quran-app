@@ -39,9 +39,9 @@ com.ahmed.quran
   reschedules after reboot; each fired alarm schedules the next one.
 - **Platform LocationManager, not Play Services**, so the app has no Google Play Services
   dependency and reads the last known fix offline.
-- **Bundled audio**: Al-Fatiha and Al-Baqarah, Minshawy (everyayah per-ayah source),
-  re-encoded to mono 48 kbps / 32 kHz mp3 so ~2 hours of recitation costs about 49 MB in the APK.
-  Ayah-level files are kept so repeat-one-ayah still works on the bundled surahs.
+- **No bundled audio (since 1.0.3)**: 1.0.2 shipped Al-Fatiha and Al-Baqarah as 49 MB of mp3
+  assets. They are gone; every surah, those two included, is downloaded from its reciter's
+  source on request into `filesDir/audio/` and plays from there. The APK carries text only.
 - **Audio comes in two shapes.** Reciters hosted by everyayah.com publish one mp3 per ayah,
   which is what makes ayah repeat and ayah-level playback possible. The two reciters it does
   not host (Muhammad Rifaat, Saad Al-Ghamdi) come from mp3quran.net as one file per surah;
@@ -51,7 +51,7 @@ com.ahmed.quran
   stores the bare letters plus the modern spellings the Uthmani script hides (ـوة → ـاة,
   superscript alef → alif, standalone hamza dropped), so "الصلاة" finds "ٱلصَّلَوٰة".
 - **Downloads** go to `filesDir/audio/<reciter>/<surah>/` with progress rows in Room; playback
-  resolves downloaded files first, then bundled assets (`asset:///audio/samples/...`).
+  resolves downloaded files; nothing is read from APK assets any more.
 - One ExoPlayer instance shared by the UI and the MediaSessionService keeps recitation playing
   while the user moves around the app.
 
