@@ -168,7 +168,7 @@ class ScreenshotTest {
         val p = page(2)
         render("1-mushaf-page-2") {
             Box(Modifier.fillMaxSize().background(PagePalette.Gold.ground)) {
-                MushafPageView(page = p, palette = PagePalette.Gold, surah = surah(2, "سُورَةُ البَقَرَةِ"))
+                MushafPageView(page = p, palette = PagePalette.Gold, surah = surah(2, "سُورَةُ البَقَرَةِ"), juz = 1)
             }
         }
     }
@@ -178,7 +178,7 @@ class ScreenshotTest {
         val p = page(1)
         render("6-mushaf-page-1") {
             Box(Modifier.fillMaxSize().background(PagePalette.Gold.ground)) {
-                MushafPageView(page = p, palette = PagePalette.Gold, surah = surah(1, "سُورَةُ الفَاتِحَةِ"))
+                MushafPageView(page = p, palette = PagePalette.Gold, surah = surah(1, "سُورَةُ الفَاتِحَةِ"), juz = 1)
             }
         }
     }
@@ -188,7 +188,7 @@ class ScreenshotTest {
         val p = page(3)
         render("7-mushaf-page-3") {
             Box(Modifier.fillMaxSize().background(PagePalette.Gold.ground)) {
-                MushafPageView(page = p, palette = PagePalette.Gold, surah = null)
+                MushafPageView(page = p, palette = PagePalette.Gold, surah = surah(2, "سُورَةُ البَقَرَةِ"), juz = 1)
             }
         }
     }

@@ -51,6 +51,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
@@ -58,8 +59,10 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.clipRect
@@ -178,10 +181,24 @@ fun MushafScreen(startWithIndex: Boolean = false, onBack: () -> Unit) {
                 }
         ) { index ->
             val page = state.pages[index]
+            // The printed page always names its surah and its juz', not only on the
+            // page where the surah opens, so the band is filled for every page.
+            val pageSurah = remember(page, state.surahs) {
+                val number = page.startingSurahs.firstOrNull()
+                    ?: page.lines.asSequence()
+                        .flatMap { it.tokens.asSequence() }
+                        .filterIsInstance<MushafToken.AyahMarker>()
+                        .firstOrNull()?.surahNumber
+                state.surahs.firstOrNull { it.number == number }
+            }
+            val juz by produceState<Int?>(initialValue = null, page.number) {
+                value = viewModel.juzOfPage(page.number)
+            }
             MushafPageView(
                 page = page,
                 palette = palette,
-                surah = state.surahStartingOn(page.number)
+                surah = pageSurah,
+                juz = juz
             )
         }
 
@@ -369,7 +386,7 @@ private fun SurahIndexSheet(
  * short line, which is centred the way a printed page centres it.
  */
 @Composable
-fun MushafPageView(page: MushafPage, palette: PagePalette, surah: Surah?) {
+fun MushafPageView(page: MushafPage, palette: PagePalette, surah: Surah?, juz: Int? = null) {
     val measurer = rememberTextMeasurer()
     val context = LocalContext.current
     // A synchronous typeface: the bundled font through FontFamily(Font(resId))
@@ -390,9 +407,17 @@ fun MushafPageView(page: MushafPage, palette: PagePalette, surah: Surah?) {
         val bandTop = h * 0.045f
         var textTop = h * 0.075f
 
-        if (surah != null) {
-            textTop = drawSurahBand(measurer, palette, surah.nameArabic, left, right, bandTop, w)
-        }
+        val juzLabel = juz?.let { "الجزء ${ArabicText.toArabicDigits(it)}" }
+        textTop = drawHeaderBand(
+            measurer = measurer,
+            palette = palette,
+            juzLabel = juzLabel,
+            surahName = surah?.nameArabic,
+            left = left,
+            right = right,
+            top = bandTop,
+            w = w
+        )
 
         val content = page.lines.filter { it.tokens.isNotEmpty() }
         if (content.isEmpty()) return@Canvas
@@ -458,34 +483,42 @@ private fun wordStyle(sizePx: Float, family: androidx.compose.ui.text.font.FontF
     color = Color.Unspecified
 )
 
+/** A line ready to draw: its text plus where each ayah rosette sits in it. */
+private class MarkedLine(val text: AnnotatedString, val markers: List<Marker>) {
+    class Marker(val start: Int, val end: Int)
+}
+
 /**
  * One printed line as a single string, so the font decides the spacing between the
- * words. The ayah rosette rides at the end of the line it belongs to.
+ * words. The ayah number rides at the end of the line it belongs to; its rosette is
+ * drawn behind the number, not printed as a glyph.
  */
-private fun lineText(line: MushafLine, markerColor: Color, sizePx: Float): AnnotatedString =
-    buildAnnotatedString {
-        line.tokens.forEach { token ->
-            when (token) {
-                is MushafToken.Word -> {
-                    if (length > 0) append(' ')
-                    append(token.text)
-                }
-                is MushafToken.AyahMarker -> {
-                    // A no-break space keeps the rosette with the word before it, so it
-                    // can never be left alone at the start of a line.
-                    append('\u00A0')
-                    withStyle(SpanStyle(color = markerColor, fontSize = (sizePx * 0.8f).sp)) {
-                        append('\uFD3F')
-                        append(ArabicText.toArabicDigits(token.ayahNumber))
-                        append('\uFD3E')
-                    }
-                }
+private fun markedLine(line: MushafLine, sizePx: Float): MarkedLine {
+    val builder = AnnotatedString.Builder()
+    val markers = mutableListOf<MarkedLine.Marker>()
+    line.tokens.forEach { token ->
+        when (token) {
+            is MushafToken.Word -> {
+                if (builder.length > 0) builder.append(' ')
+                builder.append(token.text)
+            }
+            is MushafToken.AyahMarker -> {
+                // A no-break space keeps the rosette with the word before it, so it
+                // can never be left alone at the start of a line.
+                builder.append('\u00A0')
+                val start = builder.length
+                builder.pushStyle(SpanStyle(fontSize = (sizePx * 0.60f).sp))
+                builder.append(ArabicText.toArabicDigits(token.ayahNumber))
+                builder.pop()
+                markers.add(MarkedLine.Marker(start, builder.length))
             }
         }
     }
+    return MarkedLine(builder.toAnnotatedString(), markers)
+}
 
 private fun lineWidth(measurer: TextMeasurer, line: MushafLine, style: TextStyle, sizePx: Float): Float =
-    measurer.measure(lineText(line, Color.Black, sizePx), style).size.width.toFloat()
+    measurer.measure(markedLine(line, sizePx).text, style).size.width.toFloat()
 
 private fun DrawScope.drawLine(
     measurer: TextMeasurer,
@@ -499,7 +532,8 @@ private fun DrawScope.drawLine(
 ) {
     val available = right - left
     if (available <= 0f) return
-    val layout = measurer.measure(lineText(line, palette.marker, sizePx), style.copy(color = palette.ink))
+    val marked = markedLine(line, sizePx)
+    val layout = measurer.measure(marked.text, style.copy(color = palette.ink))
     val width = layout.size.width.toFloat()
     if (width <= 0f) return
     val top = baseline - layout.firstBaseline
@@ -507,18 +541,63 @@ private fun DrawScope.drawLine(
     // A short line - the closing line of a page or a surah - is centred and never
     // stretched: a printed page does not pad its last line out to the margin.
     if (width < available * 0.62f) {
-        drawText(textLayoutResult = layout, topLeft = Offset(left + (available - width) / 2f, top))
+        val shift = left + (available - width) / 2f
+        drawRosettes(marked, layout, palette, shift, top, 1f, sizePx)
+        drawText(textLayoutResult = layout, topLeft = Offset(shift, top))
         return
     }
     // Every other line is drawn whole and scaled sideways to meet both margins, so
     // the words stay evenly spaced instead of being pushed apart.
     val sx = (available / width).coerceIn(0.82f, 1.24f)
+    drawRosettes(marked, layout, palette, left, top, sx, sizePx)
     withTransform({
         translate(left, top)
         scale(sx, 1f, Offset.Zero)
     }) {
         drawText(textLayoutResult = layout, topLeft = Offset.Zero)
     }
+}
+
+/** The rosette that carries an ayah number, drawn behind the number itself. */
+private fun DrawScope.drawRosettes(
+    marked: MarkedLine,
+    layout: androidx.compose.ui.text.TextLayoutResult,
+    palette: PagePalette,
+    originX: Float,
+    originY: Float,
+    sx: Float,
+    sizePx: Float
+) {
+    if (marked.markers.isEmpty()) return
+    val baseline = layout.getLineBaseline(0)
+    marked.markers.forEach { marker ->
+        val start = marker.start.coerceIn(0, layout.layoutInput.text.length)
+        val end = marker.end.coerceIn(0, layout.layoutInput.text.length)
+        val x0 = layout.getHorizontalPosition(start)
+        val x1 = layout.getHorizontalPosition(end)
+        val cx = originX + (x0 + x1) / 2f * sx
+        val cy = originY + baseline - sizePx * 0.30f
+        val radius = ((x1 - x0) * 0.72f + sizePx * 0.05f) * sx
+        drawRosette(Offset(cx, cy), radius, palette)
+    }
+}
+
+/** A small eight-petal rosette: the ayah mark of the printed page. */
+private fun DrawScope.drawRosette(center: Offset, radius: Float, palette: PagePalette) {
+    if (radius <= 0f) return
+    val petals = 8
+    val path = Path()
+    for (i in 0 until petals * 2) {
+        val angle = Math.PI * i / petals
+        val r = if (i % 2 == 0) radius else radius * 0.74f
+        val x = center.x + (cos(angle) * r).toFloat()
+        val y = center.y + (sin(angle) * r).toFloat()
+        if (i == 0) path.moveTo(x, y) else path.lineTo(x, y)
+    }
+    path.close()
+    drawPath(path, palette.marker)
+    drawPath(path, palette.ink, style = Stroke(radius * 0.14f))
+    drawCircle(palette.ground, radius * 0.52f, center)
 }
 
 /** The basmala that opens a surah, printed once above its first ayah. */
@@ -544,77 +623,150 @@ private fun DrawScope.drawBasmala(
     )
 }
 
+/**
+ * The page frame of the printed mushaf: an interlaced band between double rules,
+ * a rosette in each corner, and a chain of small medallions running along it.
+ */
 private fun DrawScope.drawFrame(palette: PagePalette, w: Float, h: Float) {
-    val inset = w * 0.022f
-    val stroke = w * 0.0035f
-    drawRect(
-        color = palette.frameOuter,
-        topLeft = Offset(inset, inset),
-        size = Size(w - inset * 2, h - inset * 2),
-        style = Stroke(stroke)
+    val inset = w * 0.018f
+    val band = w * 0.028f
+    val outerRule = w * 0.0035f
+    val inner = inset + w * 0.005f
+
+    // The band field, drawn as four strips so the corners stay square.
+    drawRect(palette.band.copy(alpha = 0.55f), Offset(inner, inner), Size(w - inner * 2, band))
+    drawRect(palette.band.copy(alpha = 0.55f), Offset(inner, h - inner - band), Size(w - inner * 2, band))
+    drawRect(palette.band.copy(alpha = 0.55f), Offset(inner, inner), Size(band, h - inner * 2))
+    drawRect(palette.band.copy(alpha = 0.55f), Offset(w - inner - band, inner), Size(band, h - inner * 2))
+
+    // The chain of medallions along the middle of the band.
+    val step = band * 1.25f
+    val radius = band * 0.30f
+    val midY = inner + band / 2f
+    val midX = inner + band / 2f
+    var x = inner + band + step / 2f
+    while (x < w - inner - band) {
+        drawRosette(Offset(x, midY), radius, palette)
+        drawRosette(Offset(x, h - midY), radius, palette)
+        x += step
+    }
+    var y = inner + band + step / 2f
+    while (y < h - inner - band) {
+        drawRosette(Offset(midX, y), radius, palette)
+        drawRosette(Offset(w - midX, y), radius, palette)
+        y += step
+    }
+
+    // Rules: one outside the band, two inside it.
+    drawRect(palette.frameOuter, Offset(inset, inset), Size(w - inset * 2, h - inset * 2), style = Stroke(outerRule))
+    val in0 = inner + band
+    drawRect(palette.frameOuter, Offset(in0, in0), Size(w - in0 * 2, h - in0 * 2), style = Stroke(outerRule))
+    val in1 = in0 + w * 0.006f
+    drawRect(palette.frameInner, Offset(in1, in1), Size(w - in1 * 2, h - in1 * 2), style = Stroke(outerRule * 0.5f))
+
+    // Corner medallions, on the band's own centre line.
+    val corners = listOf(
+        Offset(midX, midY),
+        Offset(w - midX, midY),
+        Offset(midX, h - midY),
+        Offset(w - midX, h - midY)
     )
-    val inset2 = inset + w * 0.011f
-    drawRect(
-        color = palette.frameInner,
-        topLeft = Offset(inset2, inset2),
-        size = Size(w - inset2 * 2, h - inset2 * 2),
-        style = Stroke(stroke * 0.5f)
-    )
-    val inset3 = inset2 + w * 0.008f
-    drawRect(
-        color = palette.frameOuter,
-        topLeft = Offset(inset3, inset3),
-        size = Size(w - inset3 * 2, h - inset3 * 2),
-        style = Stroke(stroke * 0.8f)
-    )
+    corners.forEach { drawRosette(it, band * 0.95f, palette) }
 }
 
-private fun DrawScope.drawSurahBand(
+/**
+ * The header band of the printed page: the juz' in its cartouche on the right,
+ * the surah name in its cartouche on the left, and an ornament between them.
+ */
+private fun DrawScope.drawHeaderBand(
     measurer: TextMeasurer,
     palette: PagePalette,
-    name: String,
+    juzLabel: String?,
+    surahName: String?,
     left: Float,
     right: Float,
     top: Float,
     w: Float
 ): Float {
-    val height = w * 0.085f
-    drawRect(
-        color = palette.band,
-        topLeft = Offset(left, top),
-        size = Size(right - left, height)
+    val height = w * 0.088f
+    val width = right - left
+    drawRect(palette.band, Offset(left, top), Size(width, height))
+    drawRect(palette.bandEdge, Offset(left, top), Size(width, height), style = Stroke(w * 0.002f))
+
+    val pad = width * 0.012f
+    val cartWidth = width * 0.30f
+    val cartTop = top + height * 0.16f
+    val cartHeight = height * 0.68f
+    val rightCart = Rect(right - pad - cartWidth, cartTop, right - pad, cartTop + cartHeight)
+    val leftCart = Rect(left + pad, cartTop, left + pad + cartWidth, cartTop + cartHeight)
+
+    drawCartouche(rightCart, palette, w)
+    drawCartouche(leftCart, palette, w)
+    juzLabel?.let { drawCartoucheText(measurer, it, rightCart, palette, height) }
+    surahName?.let { drawCartoucheText(measurer, it, leftCart, palette, height) }
+
+    drawRosette(Offset((left + right) / 2f, top + height / 2f), height * 0.24f, palette)
+    return top + height + w * 0.030f
+}
+
+/** A cartouche: a rounded plate with a pointed end at each side. */
+private fun DrawScope.drawCartouche(rect: Rect, palette: PagePalette, w: Float) {
+    val radius = rect.height * 0.5f
+    drawRoundRect(
+        color = palette.ground,
+        topLeft = Offset(rect.left, rect.top),
+        size = Size(rect.width, rect.height),
+        cornerRadius = androidx.compose.ui.geometry.CornerRadius(radius, radius)
     )
-    drawRect(
+    drawRoundRect(
         color = palette.bandEdge,
-        topLeft = Offset(left, top),
-        size = Size(right - left, height),
-        style = Stroke(w * 0.002f)
+        topLeft = Offset(rect.left, rect.top),
+        size = Size(rect.width, rect.height),
+        cornerRadius = androidx.compose.ui.geometry.CornerRadius(radius, radius),
+        style = Stroke(w * 0.0022f)
     )
-    val title = measurer.measure(
-        AnnotatedString(name),
+    val tip = rect.height * 0.30f
+    listOf(
+        Offset(rect.left, rect.center.y) to -1f,
+        Offset(rect.right, rect.center.y) to 1f
+    ).forEach { (point, direction) ->
+        val path = Path().apply {
+            moveTo(point.x, point.y)
+            lineTo(point.x + direction * tip, rect.top + rect.height * 0.18f)
+            lineTo(point.x + direction * tip, rect.bottom - rect.height * 0.18f)
+            close()
+        }
+        drawPath(path, palette.bandEdge)
+    }
+}
+
+private fun DrawScope.drawCartoucheText(
+    measurer: TextMeasurer,
+    text: String,
+    rect: Rect,
+    palette: PagePalette,
+    bandHeight: Float
+) {
+    val layout = measurer.measure(
+        AnnotatedString(text),
         TextStyle(
             fontFamily = QuranFontFamily,
-            fontSize = (height * 0.30f).sp,
+            fontSize = (bandHeight * 0.34f).sp,
             color = palette.bandInk
         )
     )
-    // Placed by its baseline: the font's own line box is far taller than the ink of
-    // a short surah name, so centring the box drops the name below the bar.
-    val titleBaseline = top + height * 0.70f
-    // Clipped to the bar as well: the font lifts the harakat well above the letters,
-    // and a name must never spill over the edge of its band.
-    clipRect(left = left, top = top, right = right, bottom = top + height) {
+    clipRect(left = rect.left, top = rect.top, right = rect.right, bottom = rect.bottom) {
         drawText(
-            textLayoutResult = title,
+            textLayoutResult = layout,
             topLeft = Offset(
-                (left + right) / 2f - title.size.width / 2f,
-                titleBaseline - title.firstBaseline
+                rect.center.x - layout.size.width / 2f,
+                rect.center.y + bandHeight * 0.10f - layout.size.height / 2f
             )
         )
     }
-    return top + height + w * 0.03f
 }
 
+/** The page number inside its ornament, at the foot of the frame. */
 private fun DrawScope.drawPageNumber(
     measurer: TextMeasurer,
     palette: PagePalette,
@@ -623,9 +775,19 @@ private fun DrawScope.drawPageNumber(
     cy: Float,
     w: Float
 ) {
+    val radius = w * 0.024f
+    val path = Path().apply {
+        moveTo(cx, cy - radius)
+        lineTo(cx + radius * 1.7f, cy)
+        lineTo(cx, cy + radius)
+        lineTo(cx - radius * 1.7f, cy)
+        close()
+    }
+    drawPath(path, palette.band)
+    drawPath(path, palette.bandEdge, style = Stroke(w * 0.0018f))
     val label = measurer.measure(
         AnnotatedString(ArabicText.toArabicDigits(page)),
-        TextStyle(fontFamily = QuranFontFamily, fontSize = (w * 0.036f).sp, color = palette.pageNumber)
+        TextStyle(fontFamily = QuranFontFamily, fontSize = (w * 0.032f).sp, color = palette.bandInk)
     )
     drawText(
         textLayoutResult = label,

@@ -75,6 +75,10 @@ class MushafViewModel(
         }
     }
 
+    /** The juz' the page belongs to, read from the page's first ayah. */
+    suspend fun juzOfPage(pageNumber: Int): Int? =
+        quran.observePageAyahs(pageNumber).first().firstOrNull()?.juz
+
     fun setZoom(zoom: Float) {
         viewModelScope.launch { settings.setMushafZoom(zoom) }
     }
