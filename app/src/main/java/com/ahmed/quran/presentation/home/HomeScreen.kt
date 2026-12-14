@@ -1,6 +1,7 @@
 package com.ahmed.quran.presentation.home
 
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -36,6 +37,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
@@ -115,12 +117,15 @@ fun HomeScreen(
 }
 
 /** Warm paper for the cards, so the menus sit on the dusk scene as one design. */
+// The chosen home palette: deep green cards with gold type, over the mosque hall.
+private val CardGreen = Color(0xF20F3D2E)
+private val GoldInk = Color(0xFFE8C87A)
+private val GoldText = Color(0xFFEBD49A)
+private val GoldSoft = Color(0xFFC8B487)
 private val CardCream = Color(0xD6FBF3E6)
 private val InkWarm = Color(0xFF2E2114)
 private val InkSoft = Color(0xFF6B5636)
-private val GoldInk = Color(0xFF6F5014)
 private val ChipCream = Color(0xFFEADBBE)
-private val HeaderVeil = Color(0x4D1B1220)
 
 /**
  * The home screen's content, drawn over the mosque scene. It takes its data as
@@ -133,10 +138,10 @@ fun HomeContent(
     nextPrayer: String,
     bundledAudioEmpty: Boolean,
     backgroundRes: Int,
-    cardTint: Color = CardCream,
+    cardTint: Color = CardGreen,
     accent: Color = GoldInk,
-    ink: Color = InkWarm,
-    inkSoft: Color = InkSoft,
+    ink: Color = GoldText,
+    inkSoft: Color = GoldSoft,
     onOpenMushaf: () -> Unit,
     onOpenSearch: () -> Unit,
     onOpenPrayer: () -> Unit,
@@ -263,9 +268,20 @@ fun HomeContent(
 
 @Composable
 private fun HomeHeader() {
-    Surface(
-        color = HeaderVeil,
-        shape = RoundedCornerShape(bottomStart = 28.dp, bottomEnd = 28.dp)
+    // A dark gradient, strongest at the very top: the title sits on bright brick in
+    // every photograph, and a flat veil either washes the photo out or leaves the
+    // title short of contrast.
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .background(
+                Brush.verticalGradient(
+                    0.0f to Color(0xE6100D12),
+                    0.55f to Color(0xA6100D12),
+                    1.0f to Color(0x00100D12)
+                ),
+                RoundedCornerShape(bottomStart = 28.dp, bottomEnd = 28.dp)
+            )
     ) {
         Column(
             modifier = Modifier

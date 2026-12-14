@@ -527,4 +527,28 @@ class ScreenshotTest {
         androidx.compose.ui.graphics.Color(0xFFF2E9D6),
         androidx.compose.ui.graphics.Color(0xFFBFB49B)
     )
+
+    /** The shipped home screen: green cards, gold type, header scrim over the photo. */
+    @Test
+    fun home_final_green_gold() {
+        render("24-home-final-green-gold") {
+            HomeContent(
+                lastRead = LastRead(surahNumber = 2, ayahNumber = 5, page = 3, updatedAt = 0L),
+                surahs = listOf(surah(2, "سُورَةُ البَقَرَةِ")),
+                nextPrayer = "العصر ٣:٤٧ م",
+                bundledAudioEmpty = true,
+                backgroundRes = R.drawable.home_photo_mosque_hall,
+                onOpenMushaf = {},
+                onOpenSearch = {},
+                onOpenPrayer = {},
+                onOpenQibla = {},
+                onOpenAudio = {},
+                onOpenBookmarks = {},
+                onOpenFavourites = {},
+                onOpenSettings = {},
+                onOpenAdhkar = {},
+                onOpenSurah = { _, _ -> }
+            )
+        }
+    }
 }
