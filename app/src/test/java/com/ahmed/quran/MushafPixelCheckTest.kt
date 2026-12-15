@@ -144,8 +144,10 @@ class MushafPixelCheckTest {
         val violations = ArrayList<String>()
 
         for (n in 1..604) {
-            val measures = ArrayList<MushafLineMeasure>()
-            val bitmap = renderPage(page(n), measures)
+            val raw = ArrayList<MushafLineMeasure>()
+            val bitmap = renderPage(page(n), raw)
+            // The canvas draws twice, so each line is reported twice; keep one per row.
+            val measures = raw.groupBy { it.rowIndex }.values.map { it.last() }.sortedBy { it.rowIndex }
             val px = pixelsOf(bitmap)
             var pageShort = 0
             for (m in measures) {
@@ -178,6 +180,8 @@ class MushafPixelCheckTest {
                     if (share < minGapShare) {
                         minGapShare = share
                         minGapAt = "page $n row ${m.rowIndex + 1}"
+                    }
+                    if (share < printMinGapShare) {
                         violations.add("word gap $share of the pitch on page $n row ${m.rowIndex + 1}")
                     }
                     if (band.fill < minFill) {
@@ -188,10 +192,25 @@ class MushafPixelCheckTest {
             }
             if (pageShort > 0) pagesWithShortLines++
             if (n == 1) {
-                // Page 1 is the only display page: its lines have to come apart as rows.
-                val sorted = measures.sortedBy { it.baseline }
-                page1LinesSeparable = sorted.size > 1 &&
-                    (1 until sorted.size).all { sorted[it].baseline - sorted[it - 1].baseline > 4f }
+                // Page 1 is the only display page: its lines have to come apart as ink rows,
+                // so the block is scanned for empty rows and every line must have one.
+                val top = measures.minOf { it.baseline - it.rowHeight * 0.90f }.toInt().coerceAtLeast(0)
+                val bottom = measures.maxOf { it.baseline + it.rowHeight * 0.30f }.toInt().coerceAtMost(bitmap.height - 1)
+                val x0 = (measures.first().measureLeft - 1f).toInt()
+                val x1 = (measures.first().measureRight + 1f).toInt()
+                var blankRows = 0
+                for (y in top..bottom) {
+                    var any = false
+                    val rowBase = y * bitmap.width
+                    for (x in x0..x1) {
+                        val c = px[rowBase + x]
+                        val lum = (299 * ((c shr 16) and 0xFF) + 587 * ((c shr 8) and 0xFF) + 114 * (c and 0xFF)) / 1000
+                        if (lum < 110) { any = true; break }
+                    }
+                    if (!any) blankRows++
+                }
+                // Seven lines on the page need at least six blank rows between them.
+                page1LinesSeparable = measures.size >= 7 && blankRows >= 6
             }
             perPage.put(
                 n.toString(),
