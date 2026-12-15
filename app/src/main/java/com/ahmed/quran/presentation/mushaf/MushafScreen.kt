@@ -491,10 +491,12 @@ fun MushafPageView(
         drawFrame(palette, w, h)
 
         // The measure is taken from the frame's own inner opening, not from the print's
-        // share of the page: the frame's rule sits at 0.051 of the width, and a line's ink
-        // must clear it, so the measure starts 0.008 of the width inside it. A justified
-        // line is then correct against both the measure and the frame.
-        val frameOpening = w * 0.051f
+        // share of the page. The frame draws three rules, at 0.018, 0.051 and 0.057 of the
+        // width, and the opening is the INNERMOST one, 0.057: measuring from the middle
+        // rule left the text only 2.75px clear of the edge it is meant to clear, which is
+        // the ink-outside-the-frame he saw. The measure starts 0.008 of the width inside
+        // the opening, so a justified line is correct against both measure and frame.
+        val frameOpening = w * 0.057f
         val measureMargin = w * 0.008f
         val left = frameOpening + measureMargin
         val right = w - left
@@ -743,7 +745,7 @@ private fun lineWords(line: MushafLine): List<LineWord> {
  * held by MushafTypographyTest: if the font, the data or the measure changes, the test
  * fails and the share is measured again rather than drifting.
  */
-internal const val MUSHAF_SIZE_RATIO = 0.03880f
+internal const val MUSHAF_SIZE_RATIO = 0.03815f
 
 /**
  * The bounds a word actually inks at [sizePx], measured with the same typeface the page

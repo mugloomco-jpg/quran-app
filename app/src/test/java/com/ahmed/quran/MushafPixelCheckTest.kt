@@ -144,7 +144,9 @@ class MushafPixelCheckTest {
             var dark = 0
             var y = 0
             while (y < h && dark < need) {
-                if (lumOf(px[y * w + x]) < 110) dark++
+                // The frame's inner rule is gold, not black, so "dark" here means "not the
+                // page's ground": a rule is a rule whatever colour it is drawn in.
+                if (lumOf(px[y * w + x]) < 205) dark++
                 y++
             }
             out[x] = dark >= need
@@ -175,7 +177,7 @@ class MushafPixelCheckTest {
             var x = 0
             val row = y * w
             while (x < w && dark < need) {
-                if (lumOf(px[row + x]) < 110) dark++
+                if (lumOf(px[row + x]) < 205) dark++
                 x++
             }
             out[y] = dark >= need
