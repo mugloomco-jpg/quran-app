@@ -920,10 +920,14 @@ private fun DrawScope.drawCartoucheText(
         )
     }
     val baseline = rect.top + rect.height * 0.72f
+    // An Arabic name set as one string overhangs its advance box on the left: the final
+    // letter's tail runs past the width the layout reports. The box is therefore shifted
+    // right by a share of the cartouche so the ink, not the box, ends up centred.
+    val overhang = rect.width * 0.07f
     drawText(
         textLayoutResult = layout,
         topLeft = Offset(
-            rect.center.x - layout.size.width / 2f,
+            rect.center.x - layout.size.width / 2f + overhang,
             baseline - layout.firstBaseline
         )
     )
