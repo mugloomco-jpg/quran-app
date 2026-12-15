@@ -64,3 +64,12 @@ jobs:
             adb pull /sdcard/home.png release-home.png
             adb logcat -d | grep -E "FATAL EXCEPTION|AndroidRuntime.*com.ahmed.quran" > crash.txt || true
             if [ -s crash.txt ]; then cat crash.txt; exit 1; else echo "release build launched with no crash"; fi
+
+      - name: Upload the screenshot and the crash check
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: release-smoke
+          path: |
+            release-home.png
+            crash.txt
