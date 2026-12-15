@@ -849,7 +849,7 @@ private fun DrawScope.drawBasmala(
 ) {
     val layout = measurer.measure(
         AnnotatedString("\u0628\u0650\u0633\u0645\u0650 \u0671\u0644\u0644\u064E\u0651\u0647\u0650 \u0671\u0644\u0631\u064E\u0651\u062D\u0645\u064E\u0670\u0646\u0650 \u0671\u0644\u0631\u064E\u0651\u062D\u0650\u064A\u0645\u0650"),
-        TextStyle(fontFamily = family, fontSize = sizePx.sp, color = palette.marker)
+        TextStyle(fontFamily = family, fontSize = sizePx.toSp(), color = palette.marker)
     )
     drawText(
         textLayoutResult = layout,
@@ -997,13 +997,13 @@ private fun DrawScope.drawCartoucheText(
     var size = rect.height * 0.80f
     var layout = measurer.measure(
         AnnotatedString(text),
-        TextStyle(fontFamily = family, fontSize = size.sp, color = palette.bandInk)
+        TextStyle(fontFamily = family, fontSize = size.toSp(), color = palette.bandInk)
     )
     if (layout.size.width > allowed && layout.size.width > 0) {
         size *= allowed / layout.size.width.toFloat()
         layout = measurer.measure(
             AnnotatedString(text),
-            TextStyle(fontFamily = family, fontSize = size.sp, color = palette.bandInk)
+            TextStyle(fontFamily = family, fontSize = size.toSp(), color = palette.bandInk)
         )
     }
     // An Arabic name set as one string overhangs its advance box on the left: the final
@@ -1024,7 +1024,7 @@ private fun DrawScope.drawCartoucheText(
 private fun pageNumberHalfHeight(measurer: TextMeasurer, page: Int, w: Float): Float {
     val label = measurer.measure(
         AnnotatedString(ArabicText.toArabicDigits(page)),
-        TextStyle(fontFamily = QuranFontFamily, fontSize = (w * 0.030f).sp, color = androidx.compose.ui.graphics.Color.Black)
+        TextStyle(fontFamily = QuranFontFamily, fontSize = (w * 0.030f).toSp(), color = androidx.compose.ui.graphics.Color.Black)
     )
     return label.size.height * 0.30f + w * 0.004f
 }
@@ -1042,7 +1042,7 @@ private fun DrawScope.drawPageNumber(
     val em = w * 0.030f
     val label = measurer.measure(
         AnnotatedString(digits),
-        TextStyle(fontFamily = QuranFontFamily, fontSize = em.sp, color = palette.ink)
+        TextStyle(fontFamily = QuranFontFamily, fontSize = em.toSp(), color = palette.ink)
     )
     // The lozenge is built from the digits themselves, so one, two and three digit
     // numbers all sit inside it with the same margin instead of hanging below it.
