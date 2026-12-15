@@ -1021,7 +1021,7 @@ private fun DrawScope.drawCartoucheText(
 }
 
 /** Half the height of the page-number ornament, measured the way it is drawn. */
-private fun pageNumberHalfHeight(measurer: TextMeasurer, page: Int, w: Float): Float {
+private fun Density.pageNumberHalfHeight(measurer: TextMeasurer, page: Int, w: Float): Float {
     val label = measurer.measure(
         AnnotatedString(ArabicText.toArabicDigits(page)),
         TextStyle(fontFamily = QuranFontFamily, fontSize = (w * 0.030f).toSp(), color = androidx.compose.ui.graphics.Color.Black)
