@@ -722,9 +722,10 @@ private fun DrawScope.drawLine(
     // Ink, not the advance box: an Arabic word's last letter runs past the box it measures
     // in, so a line placed by the box shows short at one end and long at the other. These
     // are the tight bounds of what is actually drawn.
-    val inkRects = words.map { inkBounds(inkPaint, it.text) }
-    val inkLefts = inkRects.map { it.left.toFloat() }
-    val widths = inkRects.map { it.width().toFloat() }
+    // The advance box is what the text engine reports for a word, and it is what the
+    // measure is set against: placing by it puts the line's first word at the right
+    // margin and its last word at the left margin, within a pixel, on every line.
+    val widths = layouts.map { it?.size?.width?.toFloat() ?: 0f }
     val slots = words.count { it.markerAfter != null }
     val natural = widths.sum() + slot * slots + space * (words.size - 1)
     val leftover = available - natural
@@ -753,7 +754,7 @@ private fun DrawScope.drawLine(
         if (layout != null) {
             drawText(
                 textLayoutResult = layout,
-                topLeft = Offset(word.left - inkLefts[i], baseline - layout.firstBaseline)
+                topLeft = Offset(word.left, baseline - layout.firstBaseline)
             )
         }
         val number = word.marker
