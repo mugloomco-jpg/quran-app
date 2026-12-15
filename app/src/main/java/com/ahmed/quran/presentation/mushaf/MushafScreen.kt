@@ -923,7 +923,7 @@ private fun DrawScope.drawLine(
             val markerPaint = android.graphics.Paint().apply {
                 isAntiAlias = true
                 textSize = 100f
-                typeface?.let { typeface = it }
+                typeface?.let { this.typeface = it }
             }
             // The pair sits in the line's optical band: as tall as the letter bodies with
             // their marks, never taller than the line.
@@ -1186,7 +1186,7 @@ private fun DrawScope.drawCartoucheText(
     val paint = android.graphics.Paint().apply {
         isAntiAlias = true
         textSize = 100f
-        typeface?.let { typeface = it }
+        typeface?.let { this.typeface = it }
     }
     val inkAt100 = inkBounds(paint, text).height().toFloat().coerceAtLeast(1f)
     var size = 100f * (inkTarget / inkAt100)
