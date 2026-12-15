@@ -58,6 +58,28 @@ class AudioDeviceTest {
         val download = DownloadSurahUseCase(locator().audioRepository)
         download(reciter, 1)
         download(reciter, 2)
+        awaitDownload(1)
+        awaitDownload(2)
+    }
+
+    /** The repository starts the download in the background, so wait for the files. */
+    private fun awaitDownload(surah: Int) {
+        val started = System.currentTimeMillis()
+        var lastLogged = 0
+        while (System.currentTimeMillis() - started < 300_000) {
+            val files = filesOf(surah)
+            if (files.isNotEmpty()) {
+                println("DOWNLOAD surah $surah ready after ${(System.currentTimeMillis() - started) / 1000}s: ${files.size} files")
+                return
+            }
+            val elapsed = ((System.currentTimeMillis() - started) / 1000).toInt()
+            if (elapsed >= lastLogged + 15) {
+                lastLogged = elapsed
+                println("DOWNLOAD surah $surah still running at ${elapsed}s")
+            }
+            Thread.sleep(2_000)
+        }
+        throw AssertionError("surah $surah did not download within five minutes")
     }
 
     private fun shell(command: String) {
