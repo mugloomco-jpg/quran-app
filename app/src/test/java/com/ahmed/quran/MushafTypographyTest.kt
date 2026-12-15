@@ -102,7 +102,7 @@ class MushafTypographyTest {
         // The printed page's leading: fifteen lines at 0.049 of the page height.
         val rowHeight = heightPx * 0.049f
         val available = right - left
-        val slot = rowHeight * 0.52f
+        val slot = rowHeight * 0.245f * 2f + 2f * rowHeight * 0.06f
 
         // The face is settled: KFGQPC Uthmanic Hafs gave a 0.217 ink share of the pitch at
         // its own largest size, Amiri Quran gives 0.238 at a larger size (45.7px against

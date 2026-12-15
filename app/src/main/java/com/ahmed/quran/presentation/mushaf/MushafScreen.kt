@@ -568,7 +568,20 @@ fun MushafPageView(
         // share of the page width, so the same setting holds on any screen. The share is
         // measured by MushafTypographyTest, which fails if it stops being the largest size
         // that fits every page.
-        val sizePx = w * MUSHAF_SIZE_RATIO
+        var sizePx = w * MUSHAF_SIZE_RATIO
+        // Page 1 is a display page in the print: its letter body measures 0.84 of its own
+        // line pitch against 0.50 on page 120 and 0.40 on page 144, so the Fatiha is set
+        // much larger than the body of the book. It takes the largest size its own widest
+        // line allows, up to 1.75 times the body size, and never more.
+        if (page.number == 1) {
+            val probe = wordStyle(sizePx, mushafFont)
+            val probeSpace = spaceWidth(measurer, probe)
+            val widest = content.maxOf { lineNaturalWidth(measurer, it, probe, rowHeight, probeSpace) }
+            if (widest > 0f) {
+                val fit = sizePx * (available / widest)
+                sizePx = minOf(sizePx * 1.75f, maxOf(sizePx, fit))
+            }
+        }
         val style = wordStyle(sizePx, mushafFont)
         val inkPaint = android.graphics.Paint().apply {
             isAntiAlias = true
@@ -678,8 +691,15 @@ private fun inkBounds(paint: android.graphics.Paint, text: String): android.grap
 /** Half the rosette's diameter: 0.45 of the line pitch across, the way the print draws it. */
 private fun rosetteRadius(rowHeight: Float): Float = rowHeight * 0.245f
 
-/** The width a rosette takes on its line, ring plus clearance on both sides. */
-private fun rosetteSlot(rowHeight: Float): Float = rowHeight * 0.56f
+/**
+ * The width a rosette takes on its line: its diameter plus clear space on both sides, the
+ * same floor the gap between two words must keep. A marker that touches the word beside it
+ * reads as a defect, so the clearance is part of the slot, not a hope.
+ */
+internal const val WORD_GAP_FLOOR = 0.06f
+
+private fun rosetteSlot(rowHeight: Float): Float =
+    rosetteRadius(rowHeight) * 2f + 2f * rowHeight * WORD_GAP_FLOOR
 
 /** The width a line needs at a given size: its words, its rosettes and its gaps. */
 private fun lineNaturalWidth(
@@ -739,7 +759,11 @@ private fun DrawScope.drawLine(
         return if (w > 0f) w else measurer.measure(AnnotatedString(t), inkStyle).size.width.toFloat()
     }
 
-    val texts = words.map { it.text }.toMutableList()
+    // ۞ is the rub' al-hizb mark: the print draws it as an ornament, and the face we use
+    // draws it as a bare asterisk in the middle of a line. It is lifted out of the text and
+    // drawn as a small medallion before its word instead.
+    val hizbBefore = words.map { it.text.startsWith("\u06DE") }
+    val texts = words.map { if (it.text.startsWith("\u06DE")) it.text.drop(1).trimStart() else it.text }.toMutableList()
     val widths = texts.map { inkWidthOf(it) }.toMutableList()
     val room = available - slot * markers
 
@@ -748,13 +772,16 @@ private fun DrawScope.drawLine(
     // drawn and thrown away; the page data is never touched.
     if (justify) {
         val tatweel = inkWidthOf(KASHIDA.toString()).coerceAtLeast(1f)
-        var deficit = room - widths.sum()
+        // The elongation may fill the line only down to the floor a word gap must keep:
+        // kashida that eats the space between words runs them together.
+        val floorTotal = rowHeight * WORD_GAP_FLOOR * (texts.size - 1)
+        var deficit = room - widths.sum() - floorTotal
         if (deficit > tatweel * 0.5f) {
             for (i in texts.indices.sortedByDescending { texts[it].length }) {
                 if (deficit <= tatweel * 0.5f) break
                 val sites = kashidaSites(texts[i])
                 if (sites.isEmpty()) continue
-                val want = (deficit / tatweel).toInt().coerceIn(1, sites.size)
+                val want = (deficit / tatweel).toInt().coerceIn(1, sites.size * 3)
                 val before = widths[i]
                 texts[i] = withKashida(texts[i], sites, want)
                 widths[i] = inkWidthOf(texts[i])
@@ -785,6 +812,10 @@ private fun DrawScope.drawLine(
                 textLayoutResult = layout,
                 topLeft = Offset(word.left - inkLefts[i], baseline - layout.firstBaseline)
             )
+        }
+        if (hizbBefore[i]) {
+            val hy = baseline - sizePx * 0.34f
+            drawRosette(Offset(word.right + radius * 0.55f, hy), radius * 0.42f, palette)
         }
         val number = word.marker
         if (number != null) {
