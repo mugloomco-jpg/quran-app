@@ -551,27 +551,12 @@ fun MushafPageView(
         val rowHeight = (textBottom - textTop) / usedRows
         val available = right - left
 
-        // One size for the whole page. It is set so the page's typical line fills the
-        // measure with its own words, and the widest line is allowed to take slightly
-        // tighter gaps rather than shrinking the whole page: a page of few words to the
-        // line, like Al-Fatiha, then comes out in a larger script, the way the print
-        // sets it, instead of in wide gaps.
-        val probe = min(rowHeight / 1.75f, w * 0.062f)
-        val probeStyle = wordStyle(probe, mushafFont)
-        val probeSpace = spaceWidth(measurer, probeStyle)
-        val probeWidths = content.map { lineNaturalWidth(measurer, it, probeStyle, probe, probeSpace) }.sorted()
-        val median = probeWidths.getOrElse(probeWidths.size / 2) { 0f }
-        val widest = probeWidths.lastOrNull() ?: 0f
-        // A layout reports slightly less width than the type actually draws, so every
-        // measured width is taken with a slack of this much before a size is chosen.
-        val slack = 1.17f
-        var sizePx = if (median > 0f) probe * (available / (median * slack)) else probe
-        if (widest > 0f) {
-            // The widest line may take its gaps down to 0.85 of their natural width, which
-            // lets the page's type grow past the widest line's natural fit.
-            sizePx = min(sizePx, probe * (available / (widest * slack * 0.85f)))
-        }
-        sizePx = min(sizePx, rowHeight / 1.35f)
+        // One glyph size for the whole mushaf, not one size per page: the largest size at
+        // which the heaviest line of all 604 pages still fits the measure. It is held as a
+        // share of the page width, so the same setting holds on any screen. The share is
+        // measured by MushafTypographyTest, which fails if it stops being the largest size
+        // that fits every page.
+        val sizePx = w * MUSHAF_SIZE_RATIO
         val style = wordStyle(sizePx, mushafFont)
         val space = spaceWidth(measurer, style)
 
@@ -605,6 +590,7 @@ fun MushafPageView(
                     right = right,
                     baseline = baseline,
                     sizePx = sizePx,
+                    rowHeight = rowHeight,
                     family = mushafFont,
                     space = space,
                     justify = !endsSurah
@@ -646,19 +632,31 @@ private fun lineWords(line: MushafLine): List<LineWord> {
 }
 
 /** Sized from the page's own type, so every rosette on the page is the same size. */
-private fun rosetteRadius(sizePx: Float): Float = (sizePx * 0.38f).coerceAtLeast(10f)
+/**
+ * The one glyph size of the whole mushaf, as a share of the page width. Measured as the
+ * largest size at which the heaviest line of all 604 pages still fits the measure, and
+ * held by MushafTypographyTest: if the font, the data or the measure changes, the test
+ * fails and the share is measured again rather than drifting.
+ */
+internal const val MUSHAF_SIZE_RATIO = 0.0340f
+
+/** Half the rosette's diameter: 0.45 of the line pitch across, the way the print draws it. */
+private fun rosetteRadius(rowHeight: Float): Float = rowHeight * 0.225f
+
+/** The width a rosette takes on its line, ring plus clearance on both sides. */
+private fun rosetteSlot(rowHeight: Float): Float = rowHeight * 0.52f
 
 /** The width a line needs at a given size: its words, its rosettes and its gaps. */
 private fun lineNaturalWidth(
     measurer: TextMeasurer,
     line: MushafLine,
     style: TextStyle,
-    sizePx: Float,
+    rowHeight: Float,
     space: Float
 ): Float {
     val words = lineWords(line)
     if (words.isEmpty()) return 0f
-    val slot = rosetteRadius(sizePx) * 2f
+    val slot = rosetteSlot(rowHeight)
     var total = 0f
     words.forEach { w ->
         if (w.text.isNotEmpty()) {
@@ -684,6 +682,7 @@ private fun DrawScope.drawLine(
     right: Float,
     baseline: Float,
     sizePx: Float,
+    rowHeight: Float,
     family: androidx.compose.ui.text.font.FontFamily,
     space: Float,
     justify: Boolean
@@ -693,8 +692,8 @@ private fun DrawScope.drawLine(
     val available = right - left
     if (available <= 0f) return
 
-    val radius = rosetteRadius(sizePx)
-    val slot = radius * 2f
+    val radius = rosetteRadius(rowHeight)
+    val slot = rosetteSlot(rowHeight)
     val layouts = words.map {
         if (it.text.isEmpty()) null else measurer.measure(AnnotatedString(it.text), style.copy(color = palette.ink))
     }
@@ -955,8 +954,11 @@ private fun DrawScope.drawCartoucheText(
     // A name is set inside its cartouche with a margin at each end, then centred on the
     // width it actually draws at. Nothing is clipped, so a name can never be cut, and the
     // margin is wide enough to absorb the measuring error a headless render carries.
-    val allowed = rect.width * 0.80f
-    var size = bandHeight * 0.24f
+    val allowed = rect.width * 0.86f
+    // The name is set to fill most of the cartouche's height, so it reads as the title of
+    // the band rather than as a small label floating in a wide box; only a name too wide
+    // for the cartouche is taken down a step, and never below what the height asks for.
+    var size = rect.height * 0.80f
     var layout = measurer.measure(
         AnnotatedString(text),
         TextStyle(fontFamily = family, fontSize = size.sp, color = palette.bandInk)
@@ -968,16 +970,16 @@ private fun DrawScope.drawCartoucheText(
             TextStyle(fontFamily = family, fontSize = size.sp, color = palette.bandInk)
         )
     }
-    val baseline = rect.top + rect.height * 0.72f
     // An Arabic name set as one string overhangs its advance box on the left: the final
     // letter's tail runs past the width the layout reports. The box is therefore shifted
-    // right by a share of the cartouche so the ink, not the box, ends up centred.
-    val overhang = rect.width * 0.07f
+    // right by a share of its own width so the ink, not the box, ends up centred, and it
+    // is centred vertically on the cartouche.
+    val overhang = layout.size.width * 0.05f
     drawText(
         textLayoutResult = layout,
         topLeft = Offset(
             rect.center.x - layout.size.width / 2f + overhang,
-            baseline - layout.firstBaseline
+            rect.center.y - layout.size.height / 2f
         )
     )
 }

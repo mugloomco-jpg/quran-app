@@ -34,11 +34,14 @@ internal fun placeLine(
     val markers = words.count { it.second != null }
     val natural = widths.sum() + slot * markers + space * (words.size - 1)
     val leftover = available - natural
-    val wanted = if (words.size > 1) (space + leftover / (words.size - 1)) / space else 1f
-    val spread = justify && words.size > 1 && wanted <= 1.35f && wanted >= 0.85f
-    val gap = if (spread) space * wanted else space
+    // Every line is set to the measure: the gaps between its words take up whatever the
+    // words and the rosettes leave, so the first word starts at the right margin and the
+    // last ends at the left, on every line of every page. A line of one word has no gap
+    // to give, so it alone is centred.
+    val spread = justify && words.size > 1
+    val gap = if (spread) (available - (natural - space * (words.size - 1))) / (words.size - 1) else space
     // x is the right edge of the space still free; it moves leftwards as words are set.
-    var x = if (spread) right else right - (available - natural) / 2f
+    var x = if (spread || words.size == 1) right else right - (available - natural) / 2f
     val out = ArrayList<PlacedWord>(words.size)
     for (i in words.indices) {
         x -= widths[i]

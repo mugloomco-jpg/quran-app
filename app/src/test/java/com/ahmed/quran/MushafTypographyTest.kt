@@ -1,0 +1,154 @@
+package com.ahmed.quran
+
+import android.view.View
+import androidx.activity.ComponentActivity
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.ComposeView
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.TextMeasurer
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.Typeface
+import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.ui.unit.sp
+import androidx.core.content.res.ResourcesCompat
+import com.ahmed.quran.presentation.mushaf.MUSHAF_SIZE_RATIO
+import org.json.JSONObject
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.Robolectric
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
+import org.robolectric.shadows.ShadowLooper
+import java.io.File
+import kotlin.math.abs
+
+/**
+ * The one glyph size of the mushaf, measured rather than guessed.
+ *
+ * The pages are set in a single size, so that size must be the largest one at which the
+ * heaviest line of all 604 pages still fits the measure. This measures every word of every
+ * line with the app's own font and reports the optimum, then holds the constant in the app
+ * to it: if the font, the page data or the measure ever changes, this fails and the size is
+ * measured again instead of drifting smaller or overflowing.
+ */
+@RunWith(RobolectricTestRunner::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+@Config(sdk = [34], qualifiers = "ar-rEG-w411dp-h891dp-xxhdpi")
+class MushafTypographyTest {
+
+    private val widthPx = 1233f
+    private val heightPx = 2673f
+    private val left = widthPx * 0.085f
+    private val right = widthPx * 0.915f
+    private val referenceSizePx = 100f
+
+    private fun pages(): List<Pair<Int, List<List<String>>>> {
+        val root = JSONObject(File("src/main/assets/quran/pages.json").readText())
+        val arr = root.getJSONArray("pages")
+        return (0 until arr.length()).map { i ->
+            val page = arr.getJSONObject(i)
+            val lines = page.getJSONArray("l")
+            page.getInt("p") to (0 until lines.length()).map { li ->
+                val line = lines.getJSONArray(li)
+                (0 until line.length()).map { ti -> line.getString(ti) }
+            }
+        }
+    }
+
+    @Test
+    fun oneSizeForTheWholeMushafIsTheLargestThatFitsEveryLine() {
+        val all = pages()
+        var measurer: TextMeasurer? = null
+        var font: FontFamily? = null
+        var density = 1f
+
+        val activity = Robolectric.buildActivity(ComponentActivity::class.java).setup().get()
+        val view = ComposeView(activity).apply {
+            setContent {
+                val m = rememberTextMeasurer()
+                val ctx = androidx.compose.ui.platform.LocalContext.current
+                val family = androidx.compose.ui.text.font.FontFamily(
+                    Typeface(ResourcesCompat.getFont(ctx, R.font.amiri_quran)!!)
+                )
+                val d = LocalDensity.current.density
+                measurer = m
+                font = family
+                density = d
+                Box(Modifier.fillMaxSize())
+            }
+        }
+        activity.setContentView(view)
+        ShadowLooper.idleMainLooper()
+        view.measure(
+            View.MeasureSpec.makeMeasureSpec(widthPx.toInt(), View.MeasureSpec.EXACTLY),
+            View.MeasureSpec.makeMeasureSpec(heightPx.toInt(), View.MeasureSpec.EXACTLY)
+        )
+        view.layout(0, 0, widthPx.toInt(), heightPx.toInt())
+        ShadowLooper.idleMainLooper()
+
+        val m = measurer ?: error("no text measurer")
+        val family = font ?: error("no font")
+        val sp = (referenceSizePx / density).sp
+        val style = TextStyle(fontFamily = family, fontSize = sp)
+        val spaceUnit = m.measure(AnnotatedString(" "), style).size.width.toFloat() / referenceSizePx
+
+        // The geometry the page uses: fifteen rows between the header band and the page number.
+        val textTop = heightPx * 0.045f + widthPx * 0.088f + widthPx * 0.030f
+        val footerTop = heightPx * 0.940f - widthPx * 0.035f
+        val provisionalBottom = footerTop - heightPx * 0.012f
+        val provisionalRow = (provisionalBottom - textTop) / 15f
+        val textBottom = provisionalBottom - provisionalRow * 0.22f
+        val rowHeight = (textBottom - textTop) / 15f
+        val available = right - left
+        val slot = rowHeight * 0.52f
+
+        var best = Float.MAX_VALUE
+        var binding = ""
+        var lines = 0
+        var words = 0
+        for ((pageNumber, pageLines) in all) {
+            for ((lineIndex, tokens) in pageLines.withIndex()) {
+                val texts = tokens.filter { !it.startsWith("#") }
+                if (texts.isEmpty()) continue
+                lines++
+                words += texts.size
+                val markers = tokens.count { it.startsWith("#") }
+                var unit = 0f
+                for (t in texts) {
+                    unit += m.measure(AnnotatedString(t), style).size.width.toFloat() / referenceSizePx
+                }
+                val gaps = (texts.size - 1).toFloat()
+                val denominator = unit + spaceUnit * gaps
+                if (denominator <= 0f) continue
+                val sMax = (available - slot * markers) / denominator
+                if (sMax < best) {
+                    best = sMax
+                    binding = "page $pageNumber line ${lineIndex + 1}"
+                }
+            }
+        }
+
+        val optimumRatio = best / widthPx
+        println(
+            "mushaf typography: pages=${all.size} lines=$lines words=$words " +
+                "rowHeight=${"%.1f".format(rowHeight)} slot=${"%.1f".format(slot)} " +
+                "available=${"%.1f".format(available)} " +
+                "maxSizePx=${"%.2f".format(best)} ratio=${"%.5f".format(optimumRatio)} " +
+                "binding=$binding constant=${"%.5f".format(MUSHAF_SIZE_RATIO)}"
+        )
+
+        val drift = abs(MUSHAF_SIZE_RATIO - optimumRatio) / optimumRatio
+        assertTrue(
+            "the constant $MUSHAF_SIZE_RATIO is not the largest size that fits ($optimumRatio, " +
+                "binding $binding); drift ${"%.2f".format(drift * 100)}%",
+            drift < 0.005f
+        )
+    }
+}
