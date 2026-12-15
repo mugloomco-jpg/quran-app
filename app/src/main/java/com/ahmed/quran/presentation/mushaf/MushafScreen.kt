@@ -495,7 +495,9 @@ fun MushafPageView(
         // 0.894 of the width. Thinning the frame is what would buy the rest.
         val left = w * 0.053f
         val right = w * 0.947f
-        val bandTop = h * 0.045f
+        // The print's display page sets its surah band 0.306 of the way down the page and
+        // centres the whole page under it; a normal page carries its band at the top.
+        val bandTop = if (page.number == 1) h * 0.306f else h * 0.045f
         var textTop = h * 0.075f
 
         val juzLabel = juz?.let { "الجزء ${ArabicText.toArabicDigits(it)}" }
@@ -581,7 +583,7 @@ fun MushafPageView(
         // the target to land the ink where the print has it.
         val firstContentRowIndex = page.lines.indexOfFirst { it.tokens.isNotEmpty() }
         val blockTop = if (page.number == 1) {
-            h * 0.306f - firstContentRowIndex.coerceAtLeast(0) * rowHeight - rowHeight * 0.02f
+            h * 0.378f - firstContentRowIndex.coerceAtLeast(0) * rowHeight - rowHeight * 0.02f
         } else textTop
         val available = right - left
 
@@ -668,10 +670,12 @@ fun MushafPageView(
                     space = if (displayBasmala) bodySpace else space,
                     // Page 1's first line is the Fatiha's basmala, which the print
                     // centres at its natural width instead of setting it to the measure.
-                    justify = !displayBasmala,
+                    // The print centres every line of its display page: the widest of them
+                    // is 0.83 of the measure, so none of them is ever set to it.
+                    justify = page.number != 1 && !displayBasmala,
                     pageNumber = page.number,
                     rowIndex = index,
-                    centred = displayBasmala
+                    centred = displayBasmala || page.number == 1
                 )?.let { measure -> onLineMeasured?.invoke(measure) }
             }
         }
