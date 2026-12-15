@@ -530,16 +530,22 @@ fun MushafPageView(
         val rowHeight = (textBottom - textTop) / rows.size
         val available = right - left
 
-        // One size for the whole page, chosen so the widest line fits the measure.
-        // Nothing is scaled per line afterwards: every line is drawn at this size,
-        // first line to last, and each line is then set to the full measure by
-        // spreading its own word gaps. A line is never squeezed sideways, which is
-        // what made the foot of a page look thin, and never shrunk to fit.
+        // One size for the whole page. It is set so the page's typical line fills the
+        // measure with its own words, and the widest line is allowed to take slightly
+        // tighter gaps rather than shrinking the whole page: a page of few words to the
+        // line, like Al-Fatiha, then comes out in a larger script, the way the print
+        // sets it, instead of in wide gaps.
         val probe = min(rowHeight / 1.75f, w * 0.062f)
         val probeStyle = wordStyle(probe, mushafFont)
         val probeSpace = spaceWidth(measurer, probeStyle)
-        val widest = content.maxOfOrNull { lineNaturalWidth(measurer, it, probeStyle, probe, probeSpace) } ?: 0f
-        var sizePx = if (widest > 0f) probe * (available / widest) else probe
+        val probeWidths = content.map { lineNaturalWidth(measurer, it, probeStyle, probe, probeSpace) }.sorted()
+        val median = probeWidths.getOrElse(probeWidths.size / 2) { 0f }
+        val widest = probeWidths.lastOrNull() ?: 0f
+        var sizePx = if (median > 0f) probe * (available / median) else probe
+        if (widest > 0f) {
+            // The widest line may take its gaps down to this share of their natural width.
+            sizePx = min(sizePx, probe * (available / (widest * 0.88f)))
+        }
         sizePx = min(sizePx, rowHeight / 1.35f)
         val style = wordStyle(sizePx, mushafFont)
         val space = spaceWidth(measurer, style)
@@ -685,10 +691,12 @@ private fun DrawScope.drawLine(
     val natural = widths.sum() + slot * slots + space * (words.size - 1)
     val leftover = available - natural
     // Every line is set to the full measure, even a short surah's, so the page keeps one
-    // column width. Only the line that carries a surah's last ayah is centred, the way a
-    // printed page centres the closing line of a surah.
-    val spread = justify && words.size > 1
-    val gap = if (spread) space + leftover / (words.size - 1) else space
+    // column width. The gaps may stretch to 1.35 of their natural width and no further;
+    // a line that would need more than that, or a line carrying a surah's last ayah, is
+    // centred at its own width instead of being pulled apart.
+    val wanted = if (words.size > 1) (space + leftover / (words.size - 1)) / space else 1f
+    val spread = justify && words.size > 1 && wanted <= 1.35f && wanted >= 0.60f
+    val gap = if (spread) space * wanted else space
 
     var x = if (spread) left else left + (available - natural) / 2f
     words.forEachIndexed { i, word ->
