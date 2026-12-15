@@ -102,7 +102,9 @@ fun HomeScreen(
         surahs = surahs,
         nextPrayer = nextPrayer,
         bundledAudioEmpty = bundledAudio.isEmpty(),
-        backgroundRes = R.drawable.home_bg_mosque,
+        // The approved mosque-interior photo. The screen used to point at the older
+        // dusk scene, which is why the app did not match the render he approved.
+        backgroundRes = R.drawable.home_photo_mosque_hall,
         onOpenMushaf = onOpenMushaf,
         onOpenSearch = onOpenSearch,
         onOpenPrayer = onOpenPrayer,
