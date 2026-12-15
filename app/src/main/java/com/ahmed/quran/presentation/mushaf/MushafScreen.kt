@@ -702,16 +702,20 @@ private fun DrawScope.drawLine(
     val spread = justify && words.size > 1 && wanted <= 1.35f && wanted >= 0.85f
     val gap = if (spread) space * wanted else space
 
-    var x = if (spread) left else left + (available - natural) / 2f
+    // Arabic sets right to left. `x` is the right edge of the space still free, and the
+    // line is laid out by walking the words in order and moving that edge leftwards, so
+    // the line's first word sits at the right margin and its last word at the left. A
+    // verse marker follows its word to the left, as it does in the print.
+    var x = if (spread) right else right - (available - natural) / 2f
     words.forEachIndexed { i, word ->
         val layout = layouts[i]
         if (layout != null) {
+            x -= widths[i]
             drawText(textLayoutResult = layout, topLeft = Offset(x, baseline - layout.firstBaseline))
-            x += widths[i]
         }
         val number = word.markerAfter
         if (number != null) {
-            val cx = x + slot / 2f
+            val cx = x - slot / 2f
             val typeHeight = layout?.size?.height?.toFloat() ?: (sizePx * 1.2f)
             val cy = baseline - typeHeight * 0.16f
             drawRosette(Offset(cx, cy), radius, palette)
@@ -727,9 +731,9 @@ private fun DrawScope.drawLine(
                     cy + em * 0.225f - label.getLineBaseline(0)
                 )
             )
-            x += slot
+            x -= slot
         }
-        if (i < words.size - 1) x += gap
+        if (i < words.size - 1) x -= gap
     }
 }
 
