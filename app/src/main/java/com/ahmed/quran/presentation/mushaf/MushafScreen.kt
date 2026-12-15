@@ -575,9 +575,14 @@ fun MushafPageView(
         // keeps the print's leading instead of stretching to whatever room is left.
         val area = textBottom - textTop
         val rowHeight = minOf(h * 0.049f, area / usedRows)
-        // The print's display page starts its Fatiha block 0.306 of the way down the page;
-        // a normal page starts at the top of the text area.
-        val blockTop = if (page.number == 1) h * 0.306f else textTop
+        // The print's display page puts the top of its first line's ink 0.306 of the way
+        // down the page; a normal page starts at the top of the text area. Page 1 opens on
+        // a blank row, and a row's ink starts just inside its box, so both are taken off
+        // the target to land the ink where the print has it.
+        val firstContentRowIndex = page.lines.indexOfFirst { it.tokens.isNotEmpty() }
+        val blockTop = if (page.number == 1) {
+            h * 0.306f - firstContentRowIndex.coerceAtLeast(0) * rowHeight - rowHeight * 0.02f
+        } else textTop
         val available = right - left
 
         // One glyph size for the whole mushaf, not one size per page: the largest size at
