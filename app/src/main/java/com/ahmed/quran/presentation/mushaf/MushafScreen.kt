@@ -779,11 +779,12 @@ private fun rosetteRadius(rowHeight: Float): Float = rowHeight * 0.245f
 internal const val WORD_GAP_FLOOR = 0.09f
 
 private fun rosetteSlot(rowHeight: Float): Float =
-    // The marker is the Uthmani ornate pair now, not the star: the pair and a two-digit
-    // number between its arcs measure 2.6 em across, so its slot is set from that rather
-    // than from a circle's diameter. One slot width for every line keeps the placement and
-    // the line-width measurement in step.
-    rowHeight * 1.02f
+    // Measured on the print itself, pages 120 and 144 of the Madani reference: a medallion
+    // is 52px across on a 106.5px line pitch, so 0.49 of the pitch, and the pale field the
+    // number sits in is 37px, 0.35 of it. The slot is that share of the pitch, not the 1.02
+    // it had grown to: a slot is the room a marker takes out of a line, and taking twice
+    // the print's share is what pushed lines through the frame.
+    rowHeight * 0.49f
 
 /** The width a line needs at a given size: its words, its rosettes and its gaps. */
 private fun lineNaturalWidth(
@@ -949,20 +950,36 @@ private fun DrawScope.drawLine(
             // between the two arcs as one run, so it is centred in the pair by construction
             // and the pair's own inner height sets its size.
             val digits = ArabicText.toArabicDigits(number)
+            val inkPaintMark = android.graphics.Paint().apply {
+                isAntiAlias = true
+                typeface?.let { this.typeface = it }
+            }
+            fun inkRectOf(text: String, em: Float): android.graphics.Rect {
+                inkPaintMark.textSize = em
+                return inkBounds(inkPaintMark, text)
+            }
             markerCount++
-            val markerOffset = (baseline - sizePx * 0.30f) - rowInkCentre
-            if (abs(markerOffset) > abs(markerWorstOffset)) markerWorstOffset = markerOffset
             // The three parts are drawn separately and placed by hand. As one string the
             // bidi algorithm reorders the arcs and the number depending on the text around
             // them, which put the number outside its arcs on some lines; placed by hand the
             // number is always between them and centred.
-            val opticalCentre = baseline - sizePx * 0.30f
+            // The pair sits on the row's own ink centre. It used to hang at a fixed share
+            // of the type size above the baseline, which put it half a row above its words
+            // and read as a marker floating between two rows.
+            val opticalCentre = rowInkCentre
             val arcInk = 1.163f    // the ornate pair's ink height, in em, in this face
             val digitInk = 0.662f  // an Arabic-Indic digit's ink height, in em
-            val emArc = sizePx / arcInk
+            // The pair is sized from the slot, which is the print's own share of the pitch,
+            // rather than from the type size: the size that makes the pair's ink fill the
+            // slot is measured here at a reference size and scaled.
+            val roomInSlot = (slot - 2f * rowHeight * WORD_GAP_FLOOR).coerceAtLeast(rowHeight * 0.1f)
+            val refEm = 100f
+            val refDigitEm = (arcInk * refEm * 0.50f) / digitInk
+            val refArc = inkRectOf("\uFD3E", refEm)
+            val refDigit = inkRectOf(digits, refDigitEm)
+            val refWidth = refArc.width() + refArc.width() + refDigit.width()
+            val emArc = (refEm * roomInSlot / refWidth.coerceAtLeast(1f)).coerceAtMost(sizePx)
             val pairHeight = arcInk * emArc
-            // The number is set from the pair's inner height, which is about half the
-            // pair's outer height, and never wider than the space between the arcs.
             val emDigit = (pairHeight * 0.50f) / digitInk
             val arcLayout = measurer.measure(
                 AnnotatedString("\uFD3E"),
@@ -979,16 +996,16 @@ private fun DrawScope.drawLine(
             // centre and pushed it to one side. At the end of a line, where the pair stands
             // against the frame with nothing after it, that read as the number having left
             // its arcs. Centring the ink on the ink is what the print does.
-            val inkPaintMark = android.graphics.Paint().apply {
-                isAntiAlias = true
-                typeface?.let { this.typeface = it }
-            }
-            fun inkRectOf(text: String, em: Float): android.graphics.Rect {
-                inkPaintMark.textSize = em
-                return inkBounds(inkPaintMark, text)
-            }
             val arcInkRect = inkRectOf("\uFD3E", emArc)
             val arcInkRectEnd = inkRectOf("\uFD3F", emArc)
+            // How far the pair's ink reaches past the ink of the words on its own row: the
+            // measure of whether a marker sits on its line or floats between two of them.
+            val pairInkH = maxOf(arcInkRect.height(), arcInkRectEnd.height()).toFloat()
+            val stickOut = maxOf(
+                (baseline + rowInkTop) - (opticalCentre - pairInkH / 2f),
+                (opticalCentre + pairInkH / 2f) - (baseline + rowInkBottom)
+            )
+            if (stickOut > markerWorstOffset) markerWorstOffset = stickOut
             var digitEm = emDigit
             var digitInkRect = inkRectOf(digits, digitEm)
             // The pair may not run into its neighbours: it is held inside its own slot.
