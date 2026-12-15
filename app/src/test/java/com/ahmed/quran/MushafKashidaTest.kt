@@ -49,7 +49,11 @@ class MushafKashidaTest {
                 words++
                 val sites = kashidaSites(w)
                 sitesTotal += sites.size
-                for (count in 1..maxOf(1, sites.size)) {
+                if (sites.isEmpty()) {
+                    assertEquals("page $page: a word with no site must be drawn as it is", w, withKashida(w, sites, 1))
+                    continue
+                }
+                for (count in 1..sites.size) {
                     val drawn = withKashida(w, sites, count)
                     // The Uthmani text itself carries tatweel in words such as ٱلرَّحْمَـٰنِ,
                     // so both sides are compared with every tatweel removed: what the check
