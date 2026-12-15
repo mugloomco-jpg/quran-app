@@ -817,10 +817,18 @@ private fun DrawScope.drawLine(
     val widths = texts.map { inkWidthOf(it) }.toMutableList()
     val room = available - slot * markers
 
+    // A line the print leaves short - the last line of a surah, which is the last line of
+    // the page when a surah ends there - is centred at its natural width instead of being
+    // spread across the measure. A full line always comes within 0.80 of the measure at
+    // the word-gap floor, so the test cannot catch one by accident.
+    val naturalAtFloor = widths.sum() + slot * markers + rowHeight * WORD_GAP_FLOOR * (texts.size - 1)
+    val leaveShort = justify && naturalAtFloor < available * 0.80f
+    val spread = justify && !leaveShort
+
     // Kashida first: the print fills a line by elongating inside its long words, not by
     // pulling the words apart. The elongation exists only in these strings, which are
     // drawn and thrown away; the page data is never touched.
-    if (justify) {
+    if (spread) {
         val tatweel = inkWidthOf(KASHIDA.toString()).coerceAtLeast(1f)
         // The elongation may fill the line only down to the floor a word gap must keep:
         // kashida that eats the space between words runs them together.
@@ -853,13 +861,13 @@ private fun DrawScope.drawLine(
         space = space,
         left = left,
         right = right,
-        justify = justify,
+        justify = spread,
         minGap = rowHeight * WORD_GAP_FLOOR
     )
     // A centred line keeps its natural width and takes half of what it leaves on each
     // side. The print sets the Fatiha's basmala that way on the display page, and only
     // that line: every other line of page 1, and every line elsewhere, fills the measure.
-    val shift = if (centred) {
+    val shift = if (centred || leaveShort) {
         val minLeft = placed.minOfOrNull { it.left } ?: left
         (minLeft - left) / 2f
     } else 0f
