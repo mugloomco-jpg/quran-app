@@ -461,8 +461,11 @@ fun MushafPageView(
     // A synchronous typeface: the bundled font through FontFamily(Font(resId))
     // resolves asynchronously, and until it does every measurement comes back
     // zero, which lets the page overflow its frame on the first frame.
-    val mushafFont = remember(context) {
+    val mushafTypeface = remember(context) {
         androidx.core.content.res.ResourcesCompat.getFont(context, R.font.amiri_quran)
+    }
+    val mushafFont = remember(mushafTypeface) {
+        mushafTypeface
             ?.let { androidx.compose.ui.text.font.FontFamily(androidx.compose.ui.text.font.Typeface(it)) }
             ?: QuranFontFamily
     }
@@ -558,6 +561,11 @@ fun MushafPageView(
         // that fits every page.
         val sizePx = w * MUSHAF_SIZE_RATIO
         val style = wordStyle(sizePx, mushafFont)
+        val inkPaint = android.graphics.Paint().apply {
+            isAntiAlias = true
+            textSize = sizePx
+            mushafTypeface?.let { typeface = it }
+        }
         val space = spaceWidth(measurer, style)
 
         rows.forEachIndexed { index, line ->
@@ -592,6 +600,7 @@ fun MushafPageView(
                     sizePx = sizePx,
                     rowHeight = rowHeight,
                     family = mushafFont,
+                    inkPaint = inkPaint,
                     space = space,
                     justify = !endsSurah
                 )
@@ -640,6 +649,18 @@ private fun lineWords(line: MushafLine): List<LineWord> {
  */
 internal const val MUSHAF_SIZE_RATIO = 0.03180f
 
+/**
+ * The bounds a word actually inks at [sizePx], measured with the same typeface the page
+ * draws with. An Arabic word's final letter overhangs the box the text engine reports, so
+ * a line placed by that box ends short at one margin and past it at the other; placing by
+ * the ink is what puts every line exactly on the measure.
+ */
+private fun inkBounds(paint: android.graphics.Paint, text: String): android.graphics.Rect {
+    val rect = android.graphics.Rect()
+    paint.getTextBounds(text, 0, text.length, rect)
+    return rect
+}
+
 /** Half the rosette's diameter: 0.45 of the line pitch across, the way the print draws it. */
 private fun rosetteRadius(rowHeight: Float): Float = rowHeight * 0.225f
 
@@ -684,6 +705,7 @@ private fun DrawScope.drawLine(
     sizePx: Float,
     rowHeight: Float,
     family: androidx.compose.ui.text.font.FontFamily,
+    inkPaint: android.graphics.Paint,
     space: Float,
     justify: Boolean
 ) {
@@ -700,8 +722,9 @@ private fun DrawScope.drawLine(
     // Ink, not the advance box: an Arabic word's last letter runs past the box it measures
     // in, so a line placed by the box shows short at one end and long at the other. These
     // are the tight bounds of what is actually drawn.
-    val inkLefts = layouts.map { it?.getBoundingBox(0)?.left ?: 0f }
-    val widths = layouts.map { l -> l?.getBoundingBox(0)?.let { it.right - it.left } ?: 0f }
+    val inkRects = words.map { inkBounds(inkPaint, it.text) }
+    val inkLefts = inkRects.map { it.left.toFloat() }
+    val widths = inkRects.map { it.width().toFloat() }
     val slots = words.count { it.markerAfter != null }
     val natural = widths.sum() + slot * slots + space * (words.size - 1)
     val leftover = available - natural

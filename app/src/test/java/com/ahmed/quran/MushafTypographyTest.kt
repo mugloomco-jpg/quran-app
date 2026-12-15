@@ -14,7 +14,6 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.Typeface
 import androidx.compose.ui.text.rememberTextMeasurer
-import androidx.compose.ui.unit.sp
 import androidx.core.content.res.ResourcesCompat
 import com.ahmed.quran.presentation.mushaf.MUSHAF_SIZE_RATIO
 import org.json.JSONObject
@@ -23,6 +22,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.Robolectric
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 import org.robolectric.shadows.ShadowLooper
@@ -96,8 +96,11 @@ class MushafTypographyTest {
 
         val m = measurer ?: error("no text measurer")
         val family = font ?: error("no font")
-        val sp = (referenceSizePx / density).sp
-        val style = TextStyle(fontFamily = family, fontSize = sp)
+        val inkPaint = android.graphics.Paint().apply {
+            isAntiAlias = true
+            textSize = referenceSizePx
+            typeface = ResourcesCompat.getFont(RuntimeEnvironment.getApplication(), R.font.amiri_quran)
+        }
         // The geometry the page uses: fifteen rows between the header band and the page number.
         val textTop = heightPx * 0.045f + widthPx * 0.088f + widthPx * 0.030f
         val footerTop = heightPx * 0.940f - widthPx * 0.035f
@@ -123,8 +126,9 @@ class MushafTypographyTest {
                 // words actually draw, so the size must be measured the same way.
                 var unit = 0f
                 for (t in texts) {
-                    val box = m.measure(AnnotatedString(t), style).getBoundingBox(0)
-                    unit += (box.right - box.left) / referenceSizePx
+                    val box = android.graphics.Rect()
+                    inkPaint.getTextBounds(t, 0, t.length, box)
+                    unit += box.width().toFloat() / referenceSizePx
                 }
                 val denominator = unit
                 if (denominator <= 0f) continue
