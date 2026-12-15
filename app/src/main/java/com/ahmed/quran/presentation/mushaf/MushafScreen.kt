@@ -848,7 +848,7 @@ private fun DrawScope.drawHeaderBand(
     drawRect(palette.bandEdge, Offset(left, top), Size(width, height), style = Stroke(w * 0.002f))
 
     val pad = width * 0.012f
-    val cartWidth = width * 0.37f
+    val cartWidth = width * 0.42f
     val cartTop = top + height * 0.16f
     val cartHeight = height * 0.68f
     val rightCart = Rect(right - pad - cartWidth, cartTop, right - pad, cartTop + cartHeight)
@@ -908,7 +908,7 @@ private fun DrawScope.drawCartoucheText(
         TextStyle(fontFamily = family, fontSize = size.sp, color = palette.bandInk)
     )
     // A long name is set to its cartouche rather than clipped by it.
-    val room = rect.width - rect.width * 0.06f
+    val room = rect.width * 0.80f
     if (layout.size.width > room && layout.size.width > 0) {
         size *= room / layout.size.width.toFloat()
         layout = measurer.measure(
