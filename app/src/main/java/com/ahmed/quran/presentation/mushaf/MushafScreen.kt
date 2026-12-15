@@ -650,7 +650,10 @@ fun MushafPageView(
         val style = wordStyle(sizePx, mushafFont)
         val inkPaint = android.graphics.Paint().apply {
             isAntiAlias = true
-            textSize = sizePx
+            // Measure at the size Compose will actually draw, not at the size we asked for:
+            // the type size goes through sp, and the round trip is what made every word
+            // measure a fraction of a percent narrow and every line draw that much too wide.
+            textSize = with(density) { sizePx.toSp().toPx() }
             mushafTypeface?.let { typeface = it }
         }
         val space = spaceWidth(measurer, style)
@@ -661,7 +664,7 @@ fun MushafPageView(
         val bodySpace = spaceWidth(measurer, bodyStyle)
         val bodyInkPaint = android.graphics.Paint().apply {
             isAntiAlias = true
-            textSize = bodySizePx
+            textSize = with(density) { bodySizePx.toSp().toPx() }
             mushafTypeface?.let { typeface = it }
         }
 
