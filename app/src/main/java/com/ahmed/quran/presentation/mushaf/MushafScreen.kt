@@ -582,6 +582,7 @@ fun MushafPageView(
         // a blank row, and a row's ink starts just inside its box, so both are taken off
         // the target to land the ink where the print has it.
         val firstContentRowIndex = page.lines.indexOfFirst { it.tokens.isNotEmpty() }
+        val lastContentRowIndex = page.lines.indexOfLast { it.tokens.isNotEmpty() }
         val blockTop = if (page.number == 1) {
             h * 0.378f - firstContentRowIndex.coerceAtLeast(0) * rowHeight - rowHeight * 0.02f
         } else textTop
@@ -675,7 +676,8 @@ fun MushafPageView(
                     justify = page.number != 1 && !displayBasmala,
                     pageNumber = page.number,
                     rowIndex = index,
-                    centred = displayBasmala || page.number == 1
+                    centred = displayBasmala || page.number == 1,
+                    allowCentredShort = index == lastContentRowIndex
                 )?.let { measure -> onLineMeasured?.invoke(measure) }
             }
         }
@@ -795,7 +797,8 @@ private fun DrawScope.drawLine(
     justify: Boolean,
     pageNumber: Int,
     rowIndex: Int,
-    centred: Boolean = false
+    centred: Boolean = false,
+    allowCentredShort: Boolean = false
 ): MushafLineMeasure? {
     val words = lineWords(line)
     if (words.isEmpty()) return null
@@ -825,8 +828,11 @@ private fun DrawScope.drawLine(
     // the page when a surah ends there - is centred at its natural width instead of being
     // spread across the measure. A full line always comes within 0.80 of the measure at
     // the word-gap floor, so the test cannot catch one by accident.
+    // Only the row the table ends the page's text on can be centred this way, so a full
+    // canonical row is never centred by accident, and it is centred at the natural word
+    // spacing: no kashida is added to a line that is not set to the measure.
     val naturalAtFloor = widths.sum() + slot * markers + rowHeight * WORD_GAP_FLOOR * (texts.size - 1)
-    val leaveShort = justify && naturalAtFloor < available * 0.80f
+    val leaveShort = justify && allowCentredShort && naturalAtFloor < available * 0.80f
     val spread = justify && !leaveShort
 
     // Kashida first: the print fills a line by elongating inside its long words, not by
