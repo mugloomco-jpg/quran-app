@@ -668,10 +668,10 @@ private fun inkBounds(paint: android.graphics.Paint, text: String): android.grap
 }
 
 /** Half the rosette's diameter: 0.45 of the line pitch across, the way the print draws it. */
-private fun rosetteRadius(rowHeight: Float): Float = rowHeight * 0.225f
+private fun rosetteRadius(rowHeight: Float): Float = rowHeight * 0.245f
 
 /** The width a rosette takes on its line, ring plus clearance on both sides. */
-private fun rosetteSlot(rowHeight: Float): Float = rowHeight * 0.52f
+private fun rosetteSlot(rowHeight: Float): Float = rowHeight * 0.56f
 
 /** The width a line needs at a given size: its words, its rosettes and its gaps. */
 private fun lineNaturalWidth(
