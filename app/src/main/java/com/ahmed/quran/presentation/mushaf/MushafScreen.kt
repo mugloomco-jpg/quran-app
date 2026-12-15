@@ -629,7 +629,10 @@ fun MushafPageView(
                     family = mushafFont,
                     inkPaint = inkPaint,
                     space = space,
-                    justify = true
+                    // Page 1's first line is the Fatiha's basmala, which the print
+                    // centres at its natural width instead of setting it to the measure.
+                    justify = !(page.number == 1 && index == 0),
+                    centred = page.number == 1 && index == 0
                 )
             }
         }
@@ -746,7 +749,8 @@ private fun DrawScope.drawLine(
     family: androidx.compose.ui.text.font.FontFamily,
     inkPaint: android.graphics.Paint,
     space: Float,
-    justify: Boolean
+    justify: Boolean,
+    centred: Boolean = false
 ) {
     val words = lineWords(line)
     if (words.isEmpty()) return
@@ -811,21 +815,28 @@ private fun DrawScope.drawLine(
         justify = justify,
         minGap = rowHeight * WORD_GAP_FLOOR
     )
+    // A centred line keeps its natural width and takes half of what it leaves on each
+    // side. The print sets the Fatiha's basmala that way on the display page, and only
+    // that line: every other line of page 1, and every line elsewhere, fills the measure.
+    val shift = if (centred) {
+        val minLeft = placed.minOfOrNull { it.left } ?: left
+        (minLeft - left) / 2f
+    } else 0f
     placed.forEachIndexed { i, word ->
         val layout = layouts[i]
         if (layout != null) {
             drawText(
                 textLayoutResult = layout,
-                topLeft = Offset(word.left - inkLefts[i], baseline - layout.firstBaseline)
+                topLeft = Offset(word.left - shift - inkLefts[i], baseline - layout.firstBaseline)
             )
         }
         if (hizbBefore[i]) {
             val hy = baseline - sizePx * 0.34f
-            drawRosette(Offset(word.right + radius * 0.55f, hy), radius * 0.42f, palette)
+            drawRosette(Offset(word.right - shift + radius * 0.55f, hy), radius * 0.42f, palette)
         }
         val number = word.marker
         if (number != null) {
-            val cx = word.markerCenterX
+            val cx = word.markerCenterX - shift
             val typeHeight = layout?.size?.height?.toFloat() ?: (sizePx * 1.2f)
             val cy = baseline - typeHeight * 0.16f
             drawRosette(Offset(cx, cy), radius, palette)
