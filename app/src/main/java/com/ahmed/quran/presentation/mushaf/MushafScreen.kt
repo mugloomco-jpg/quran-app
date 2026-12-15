@@ -904,7 +904,7 @@ private fun DrawScope.drawCartoucheText(
 ) {
     // Sized from the cartouche it sits in, not from the band: a name set to the band's
     // height overflows the cartouche and is cut by it.
-    var size = rect.height * 0.34f
+    var size = rect.height * 0.32f
     var layout = measurer.measure(
         AnnotatedString(text),
         TextStyle(fontFamily = family, fontSize = size.sp, color = palette.bandInk)
@@ -920,7 +920,7 @@ private fun DrawScope.drawCartoucheText(
     }
     // Placed by its baseline: the font's line box is far taller than the ink of a
     // short name, so centring the box drops the name out of its cartouche.
-    val baseline = rect.top + rect.height * 0.80f
+    val baseline = rect.top + rect.height * 0.74f
     // Drawn whole, not clipped: a name that ran past its cartouche would be cut mid
     // letter, and a cut letter reads as a wrong letter.
     drawText(
