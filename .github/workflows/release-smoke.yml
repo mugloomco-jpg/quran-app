@@ -61,8 +61,13 @@ jobs:
             adb shell pm grant com.ahmed.quran android.permission.POST_NOTIFICATIONS || true
             adb shell wm size 1233x2673
             adb shell wm density 480
+            sleep 6
+            adb shell input keyevent 4
             adb shell am start -n com.ahmed.quran/.MainActivity
             sleep 12
+            adb shell screencap -p /sdcard/home1.png
+            adb shell input keyevent 4
+            sleep 3
             adb shell screencap -p /sdcard/home.png
             adb pull /sdcard/home.png release-home.png
             adb logcat -d | grep -E "FATAL EXCEPTION|AndroidRuntime.*com.ahmed.quran" > crash.txt || true
