@@ -702,23 +702,28 @@ private fun DrawScope.drawLine(
     val spread = justify && words.size > 1 && wanted <= 1.35f && wanted >= 0.85f
     val gap = if (spread) space * wanted else space
 
-    // Arabic sets right to left. `x` is the right edge of the space still free, and the
-    // line is laid out by walking the words in order and moving that edge leftwards, so
-    // the line's first word sits at the right margin and its last word at the left. A
-    // verse marker follows its word to the left, as it does in the print.
-    var x = if (spread) right else right - (available - natural) / 2f
-    words.forEachIndexed { i, word ->
+    // The words are placed right to left by placeLine, which is pure arithmetic and is
+    // checked over every page of the mushaf by the unit test, so a mirrored line cannot
+    // come back unnoticed. This block only draws what placeLine returns.
+    val placed = placeLine(
+        words = words.map { it.text to it.markerAfter },
+        widths = widths,
+        slot = slot,
+        space = space,
+        left = left,
+        right = right,
+        justify = justify
+    )
+    placed.forEachIndexed { i, word ->
         val layout = layouts[i]
         if (layout != null) {
-            x -= widths[i]
-            drawText(textLayoutResult = layout, topLeft = Offset(x, baseline - layout.firstBaseline))
+            drawText(textLayoutResult = layout, topLeft = Offset(word.left, baseline - layout.firstBaseline))
         }
-        val number = word.markerAfter
+        val number = word.marker
         if (number != null) {
-            val cx = x - slot / 2f
             val typeHeight = layout?.size?.height?.toFloat() ?: (sizePx * 1.2f)
             val cy = baseline - typeHeight * 0.16f
-            drawRosette(Offset(cx, cy), radius, palette)
+            drawRosette(Offset(word.markerCenterX, cy), radius, palette)
             val em = radius * 0.95f
             val label = measurer.measure(
                 AnnotatedString(ArabicText.toArabicDigits(number)),
@@ -727,13 +732,11 @@ private fun DrawScope.drawLine(
             drawText(
                 textLayoutResult = label,
                 topLeft = Offset(
-                    cx - label.size.width / 2f,
+                    word.markerCenterX - label.size.width / 2f,
                     cy + em * 0.225f - label.getLineBaseline(0)
                 )
             )
-            x -= slot
         }
-        if (i < words.size - 1) x -= gap
     }
 }
 
