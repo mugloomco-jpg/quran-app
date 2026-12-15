@@ -88,9 +88,15 @@ class MushafPixelCheckTest {
     /** The leftmost and rightmost dark pixel of one line's band, and its ink share. */
     private class Band(val leftInk: Int, val rightInk: Int, val fill: Float)
 
-    private fun measureBand(bitmap: Bitmap, m: MushafLineMeasure): Band? {
+    private fun pixelsOf(bitmap: Bitmap): IntArray {
         val w = bitmap.width
         val h = bitmap.height
+        val arr = IntArray(w * h)
+        bitmap.getPixels(arr, 0, w, 0, 0, w, h)
+        return arr
+    }
+
+    private fun measureBand(px: IntArray, w: Int, h: Int, m: MushafLineMeasure): Band? {
         val x0 = (m.measureLeft - 1f).toInt().coerceAtLeast(1)
         val x1 = (m.measureRight + 1f).toInt().coerceAtMost(w - 2)
         val y0 = (m.baseline - m.rowHeight * 0.36f).toInt().coerceAtLeast(1)
@@ -100,10 +106,11 @@ class MushafPixelCheckTest {
         var rightInk = Int.MIN_VALUE
         var ink = 0
         for (y in y0..y1) {
+            val row = y * w
             for (x in x0..x1) {
-                val c = bitmap.getPixel(x, y)
-                val lum = (0.299f * ((c shr 16) and 0xFF) + 0.587f * ((c shr 8) and 0xFF) + 0.114f * (c and 0xFF))
-                if (lum < 110f) {
+                val c = px[row + x]
+                val lum = (299 * ((c shr 16) and 0xFF) + 587 * ((c shr 8) and 0xFF) + 114 * (c and 0xFF)) / 1000
+                if (lum < 110) {
                     ink++
                     if (x < leftInk) leftInk = x
                     if (x > rightInk) rightInk = x
@@ -139,10 +146,11 @@ class MushafPixelCheckTest {
         for (n in 1..604) {
             val measures = ArrayList<MushafLineMeasure>()
             val bitmap = renderPage(page(n), measures)
+            val px = pixelsOf(bitmap)
             var pageShort = 0
             for (m in measures) {
                 lines++
-                val band = measureBand(bitmap, m) ?: continue
+                val band = measureBand(px, bitmap.width, bitmap.height, m) ?: continue
                 val rightErr = abs(band.rightInk - m.measureRight)
                 if (rightErr > worstRightEdgePx) {
                     worstRightEdgePx = rightErr
