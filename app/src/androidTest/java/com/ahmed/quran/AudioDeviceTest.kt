@@ -161,7 +161,11 @@ class AudioDeviceTest {
         val onBefore = position()
         Thread.sleep(6_000)
         val onAfter = position()
-        log("SCREEN ON: position $onBefore -> $onAfter, playing=${isPlaying()}")
+        log(
+            "SCREEN ON: position $onBefore -> $onAfter, playing=${isPlaying()}, " +
+                "state=${playbackState()}, buffered=${onMain { player.exoPlayer.bufferedPosition }}, " +
+                "duration=${duration()}, volume=${onMain { player.exoPlayer.volume }}"
+        )
         assertTrue("playback should advance with the screen on", onAfter > onBefore + 2_000)
 
         // Screen off, without doze: does the recitation keep moving?

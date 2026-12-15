@@ -39,12 +39,15 @@ jobs:
           target: google_apis
           arch: x86_64
           disable-animations: true
+          disable-audio: false
           emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -no-boot-anim
           script: |
             set +e
             ./gradlew :app:connectedDebugAndroidTest --no-daemon --stacktrace
             RC=$?
             adb logcat -d | grep -E "AudioDeviceTest" | tail -100
+            echo "--- audio devices ---"
+            adb shell dumpsys audio | grep -iE "output|device" | head -20 || true
             exit $RC
 
       - name: Collect the test report
