@@ -560,7 +560,7 @@ fun MushafPageView(
         // keeps the print's leading instead of stretching to whatever room is left.
         val area = textBottom - textTop
         val rowHeight = minOf(h * 0.049f, area / usedRows)
-        val blockTop = textTop + (area - rowHeight * usedRows) / 2f
+        val blockTop = if (page.number == 1) textTop + (area - rowHeight * usedRows) / 2f else textTop
         val available = right - left
 
         // One glyph size for the whole mushaf, not one size per page: the largest size at
@@ -696,7 +696,7 @@ private fun rosetteRadius(rowHeight: Float): Float = rowHeight * 0.245f
  * same floor the gap between two words must keep. A marker that touches the word beside it
  * reads as a defect, so the clearance is part of the slot, not a hope.
  */
-internal const val WORD_GAP_FLOOR = 0.06f
+internal const val WORD_GAP_FLOOR = 0.09f
 
 private fun rosetteSlot(rowHeight: Float): Float =
     rosetteRadius(rowHeight) * 2f + 2f * rowHeight * WORD_GAP_FLOOR
@@ -803,7 +803,8 @@ private fun DrawScope.drawLine(
         space = space,
         left = left,
         right = right,
-        justify = justify
+        justify = justify,
+        minGap = rowHeight * WORD_GAP_FLOOR
     )
     placed.forEachIndexed { i, word ->
         val layout = layouts[i]

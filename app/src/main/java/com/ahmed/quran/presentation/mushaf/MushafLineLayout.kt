@@ -34,7 +34,8 @@ internal fun placeLine(
     space: Float,
     left: Float,
     right: Float,
-    justify: Boolean
+    justify: Boolean,
+    minGap: Float = 0f
 ): List<PlacedWord> {
     if (words.isEmpty()) return emptyList()
     val available = right - left
@@ -45,10 +46,14 @@ internal fun placeLine(
     // words and the rosettes leave, so the first word starts at the right margin and the
     // last ends at the left, on every line of every page. A line of one word has no gap
     // to give, so it alone is centred.
+    // The gap a line may use: whatever fills it, but never less than the floor that keeps
+    // two words visibly apart. A line that cannot reach the measure at that floor stays
+    // short at the left margin rather than running its words together.
     val spread = justify && words.size > 1
-    val gap = if (spread) (available - (natural - space * (words.size - 1))) / (words.size - 1) else space
+    val fitted = if (spread) (available - (natural - space * (words.size - 1))) / (words.size - 1) else space
+    val gap = if (spread) maxOf(fitted, minGap) else space
     // x is the right edge of the space still free; it moves leftwards as words are set.
-    var x = if (spread || words.size == 1) right else right - (available - natural) / 2f
+    var x = right
     val out = ArrayList<PlacedWord>(words.size)
     for (i in words.indices) {
         x -= widths[i]
