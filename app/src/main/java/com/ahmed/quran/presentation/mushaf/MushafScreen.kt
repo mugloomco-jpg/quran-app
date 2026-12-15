@@ -903,28 +903,27 @@ private fun DrawScope.drawCartoucheText(
     family: androidx.compose.ui.text.font.FontFamily
 ) {
     if (text.isBlank()) return
-    // Sized by construction, not by measurement: from the cartouche's own height with a
-    // wide margin, then shrunk by the name's length so the longest name in the book still
-    // clears both edges. Nothing is clipped, so a name can never be cut mid letter.
-    val glyphs = text.count { !it.isWhitespace() }.coerceAtLeast(1)
-    val allowed = rect.width * 0.86f
-    var size = rect.height * 0.40f
-    val generous = size * 0.62f * glyphs
-    if (generous > allowed) size *= allowed / generous
-    val layout = measurer.measure(
+    // A name is set inside its cartouche with a margin at each end, then centred on the
+    // width it actually draws at. Nothing is clipped, so a name can never be cut, and the
+    // margin is wide enough to absorb the measuring error a headless render carries.
+    val allowed = rect.width * 0.84f
+    var size = rect.height * 0.34f
+    var layout = measurer.measure(
         AnnotatedString(text),
         TextStyle(fontFamily = family, fontSize = size.sp, color = palette.bandInk)
     )
-    // Centred on the larger of the drawn width and the generous estimate, so a name
-    // cannot drift to one edge when the layout under-reports its width.
-    val estimate = size * 0.62f * glyphs
-    val drawn = layout.size.width.toFloat()
-    val width = if (drawn > estimate) drawn else estimate
+    if (layout.size.width > allowed && layout.size.width > 0) {
+        size *= allowed / layout.size.width.toFloat()
+        layout = measurer.measure(
+            AnnotatedString(text),
+            TextStyle(fontFamily = family, fontSize = size.sp, color = palette.bandInk)
+        )
+    }
     val baseline = rect.top + rect.height * 0.72f
     drawText(
         textLayoutResult = layout,
         topLeft = Offset(
-            rect.center.x - width / 2f,
+            rect.center.x - layout.size.width / 2f,
             baseline - layout.firstBaseline
         )
     )
