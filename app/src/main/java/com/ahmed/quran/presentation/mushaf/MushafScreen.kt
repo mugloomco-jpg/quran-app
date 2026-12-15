@@ -707,7 +707,7 @@ private fun DrawScope.drawLine(
     // come back unnoticed. This block only draws what placeLine returns.
     val placed = placeLine(
         words = words.map { it.text to it.markerAfter },
-        widths = widths,
+        widths = widths.toFloatArray(),
         slot = slot,
         space = space,
         left = left,
