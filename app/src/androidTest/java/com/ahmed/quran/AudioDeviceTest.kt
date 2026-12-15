@@ -4,6 +4,8 @@ import android.app.NotificationManager
 import android.content.Context
 import android.os.ParcelFileDescriptor
 import android.util.Log
+import androidx.media3.exoplayer.ExoPlayer
+import java.io.File
 import androidx.media3.common.Player
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -39,6 +41,34 @@ class AudioDeviceTest {
 
     private fun log(message: String) {
         Log.i("AudioDeviceTest", message)
+        val file = File(app.getExternalFilesDir(null), "audio-test.txt")
+        runCatching { file.appendText(message + "\n") }
+    }
+
+    /**
+     * A control: a bare ExoPlayer on one local file, nothing of ours in the way. If this
+     * does not advance either, the emulator has no working audio clock and no conclusion
+     * about the app can be drawn from it.
+     */
+    private fun controlPlayback(file: File): String {
+        val context: Context = app
+        var player2: ExoPlayer? = null
+        val before: Long
+        val after: Long
+        onMain {
+            val p = ExoPlayer.Builder(context).build()
+            p.setMediaItem(androidx.media3.common.MediaItem.fromUri(android.net.Uri.fromFile(file)))
+            p.prepare()
+            p.play()
+            player2 = p
+        }
+        Thread.sleep(6_000)
+        before = onMain { player2?.currentPosition ?: -1L }
+        Thread.sleep(6_000)
+        after = onMain { player2?.currentPosition ?: -1L }
+        val playing = onMain { player2?.isPlaying == true }
+        onMain { player2?.release() }
+        return "CONTROL: $before -> $after playing=$playing"
     }
 
     /** ExoPlayer may only be touched on its application thread, which is the main one. */
@@ -156,6 +186,11 @@ class AudioDeviceTest {
         )
         val media = manager.activeNotifications.first { it.packageName == app.packageName }
         log("NOTIFICATION actions: " + media.notification.actions?.map { it.title?.toString() })
+
+        // Control first: a bare player on the same file, to tell an emulator with no
+        // audio clock apart from a fault in the app.
+        val firstFile = java.io.File(android.net.Uri.parse(files1.first()).path!!)
+        log(controlPlayback(firstFile))
 
         // Screen on first, so a stalled audio clock is told apart from a sleeping device.
         val onBefore = position()
