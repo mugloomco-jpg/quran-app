@@ -56,6 +56,10 @@ class MushafLineLayoutTest {
                 val markerOf = ArrayList<Int?>()
                 for (t in tokens) {
                     if (t.startsWith("#")) {
+                        if (markerOf.isEmpty()) {
+                            problems.add("page $pageNumber line ${lineIndex + 1}: marker $t opens the line")
+                            continue
+                        }
                         markerOf[markerOf.size - 1] = t.removePrefix("#").substringAfter(':').toInt()
                         markers++
                     } else {
