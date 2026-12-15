@@ -778,6 +778,20 @@ private fun inkBounds(paint: android.graphics.Paint, text: String): android.grap
     return rect
 }
 
+/** The ink a laid-out run actually covers, measured by the engine that draws it. */
+private fun layoutInk(layout: androidx.compose.ui.text.TextLayoutResult): android.graphics.RectF {
+    val n = layout.layoutInput.text.length
+    var left = Float.MAX_VALUE
+    var right = -Float.MAX_VALUE
+    for (i in 0 until n) {
+        val b = layout.getBoundingBox(i)
+        if (b.left < left) left = b.left
+        if (b.right > right) right = b.right
+    }
+    if (right < left) return android.graphics.RectF(0f, 0f, layout.size.width.toFloat(), 0f)
+    return android.graphics.RectF(left, 0f, right, 0f)
+}
+
 /** Half the rosette's diameter: 0.45 of the line pitch across, the way the print draws it. */
 private fun rosetteRadius(rowHeight: Float): Float = rowHeight * 0.245f
 
@@ -854,8 +868,11 @@ private fun DrawScope.drawLine(
     val inkStyle = style.copy(color = palette.ink)
 
     fun inkWidthOf(t: String): Float {
-        val r = inkBounds(inkPaint, t)
-        val w = r.width().toFloat()
+        if (t.isEmpty()) return 0f
+        // The width comes from the same engine that draws the word, not from a Paint: the
+        // two disagreed by a few pixels wherever Amiri's glyphs overhang their advance, and
+        // the page drew wider than it was placed on 522 of 604 pages.
+        val w = layoutInk(measurer.measure(AnnotatedString(t), inkStyle)).width()
         return if (w > 0f) w else measurer.measure(AnnotatedString(t), inkStyle).size.width.toFloat()
     }
 
@@ -902,7 +919,7 @@ private fun DrawScope.drawLine(
     }
 
     val layouts = texts.map { if (it.isEmpty()) null else measurer.measure(AnnotatedString(it), inkStyle) }
-    val inkLefts = texts.map { inkBounds(inkPaint, it).left.toFloat() }
+    val inkLefts = layouts.map { if (it == null) 0f else layoutInk(it).left }
     // The row's own ink centre, so each ayah marker can be held to the line it belongs to:
     // a marker that sits half a row above its words reads as a marker floating between rows.
     val rowInkTop = texts.indices.minOfOrNull { inkBounds(inkPaint, texts[it]).top }?.toFloat() ?: 0f
