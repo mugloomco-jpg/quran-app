@@ -98,8 +98,6 @@ class MushafTypographyTest {
         val family = font ?: error("no font")
         val sp = (referenceSizePx / density).sp
         val style = TextStyle(fontFamily = family, fontSize = sp)
-        val spaceUnit = m.measure(AnnotatedString(" "), style).size.width.toFloat() / referenceSizePx
-
         // The geometry the page uses: fifteen rows between the header band and the page number.
         val textTop = heightPx * 0.045f + widthPx * 0.088f + widthPx * 0.030f
         val footerTop = heightPx * 0.940f - widthPx * 0.035f
@@ -121,12 +119,14 @@ class MushafTypographyTest {
                 lines++
                 words += texts.size
                 val markers = tokens.count { it.startsWith("#") }
+                // Ink, not the advance box: the line is placed and justified by what the
+                // words actually draw, so the size must be measured the same way.
                 var unit = 0f
                 for (t in texts) {
-                    unit += m.measure(AnnotatedString(t), style).size.width.toFloat() / referenceSizePx
+                    val box = m.measure(AnnotatedString(t), style).getBoundingBox(0)
+                    unit += (box.right - box.left) / referenceSizePx
                 }
-                val gaps = (texts.size - 1).toFloat()
-                val denominator = unit + spaceUnit * gaps
+                val denominator = unit
                 if (denominator <= 0f) continue
                 val sMax = (available - slot * markers) / denominator
                 if (sMax < best) {
