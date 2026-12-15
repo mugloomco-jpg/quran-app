@@ -482,7 +482,8 @@ fun MushafPageView(
             left = left,
             right = right,
             top = bandTop,
-            w = w
+            w = w,
+            family = mushafFont
         )
 
         // Every page carries fifteen rows, blank ones included: the printed page spends
@@ -727,7 +728,7 @@ private fun DrawScope.drawSurahBand(
     val cart = Rect(left + pad, top + height * 0.14f, right - pad, top + height * 0.86f)
     drawCartouche(cart, palette, w)
     // Set exactly as the page's own header band sets a name, so the two match.
-    drawCartoucheText(measurer, name, cart, palette, height)
+    drawCartoucheText(measurer, name, cart, palette, height, family)
 }
 
 /** A small eight-petal rosette: the ayah mark of the printed page. */
@@ -834,7 +835,8 @@ private fun DrawScope.drawHeaderBand(
     left: Float,
     right: Float,
     top: Float,
-    w: Float
+    w: Float,
+    family: androidx.compose.ui.text.font.FontFamily
 ): Float {
     val height = w * 0.088f
     val width = right - left
@@ -850,8 +852,8 @@ private fun DrawScope.drawHeaderBand(
 
     drawCartouche(rightCart, palette, w)
     drawCartouche(leftCart, palette, w)
-    juzLabel?.let { drawCartoucheText(measurer, it, rightCart, palette, height) }
-    surahName?.let { drawCartoucheText(measurer, it, leftCart, palette, height) }
+    juzLabel?.let { drawCartoucheText(measurer, it, rightCart, palette, height, family) }
+    surahName?.let { drawCartoucheText(measurer, it, leftCart, palette, height, family) }
 
     drawRosette(Offset((left + right) / 2f, top + height / 2f), height * 0.24f, palette)
     return top + height + w * 0.030f
@@ -893,12 +895,13 @@ private fun DrawScope.drawCartoucheText(
     text: String,
     rect: Rect,
     palette: PagePalette,
-    bandHeight: Float
+    bandHeight: Float,
+    family: androidx.compose.ui.text.font.FontFamily
 ) {
     var size = bandHeight * 0.26f
     var layout = measurer.measure(
         AnnotatedString(text),
-        TextStyle(fontFamily = QuranFontFamily, fontSize = size.sp, color = palette.bandInk)
+        TextStyle(fontFamily = family, fontSize = size.sp, color = palette.bandInk)
     )
     // A long name is set to its cartouche rather than clipped by it.
     val room = rect.width - rect.width * 0.06f
@@ -906,7 +909,7 @@ private fun DrawScope.drawCartoucheText(
         size *= room / layout.size.width.toFloat()
         layout = measurer.measure(
             AnnotatedString(text),
-            TextStyle(fontFamily = QuranFontFamily, fontSize = size.sp, color = palette.bandInk)
+            TextStyle(fontFamily = family, fontSize = size.sp, color = palette.bandInk)
         )
     }
     // Placed by its baseline: the font's line box is far taller than the ink of a
