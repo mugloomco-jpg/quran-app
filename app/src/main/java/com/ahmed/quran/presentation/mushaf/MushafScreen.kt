@@ -576,7 +576,9 @@ fun MushafPageView(
         // centred in the space between the header band and the page number, so the page
         // keeps the print's leading instead of stretching to whatever room is left.
         val area = textBottom - textTop
-        val rowHeight = minOf(h * 0.049f, area / usedRows)
+        // The print's display page carries seven lines from 0.378 to 0.714 of the page, a
+        // pitch of 0.056, against the 0.049 of a normal page: its leading is wider.
+        val rowHeight = if (page.number == 1) h * 0.056f else minOf(h * 0.049f, area / usedRows)
         // The print's display page puts the top of its first line's ink 0.306 of the way
         // down the page; a normal page starts at the top of the text area. Page 1 opens on
         // a blank row, and a row's ink starts just inside its box, so both are taken off
@@ -584,7 +586,9 @@ fun MushafPageView(
         val firstContentRowIndex = page.lines.indexOfFirst { it.tokens.isNotEmpty() }
         val lastContentRowIndex = page.lines.indexOfLast { it.tokens.isNotEmpty() }
         val blockTop = if (page.number == 1) {
-            h * 0.378f - firstContentRowIndex.coerceAtLeast(0) * rowHeight - rowHeight * 0.02f
+            // Land the ink, not the row box: the basmala that opens the page is set at the
+            // body size, so its ink sits lower in its row than a display line's would.
+            h * 0.378f - firstContentRowIndex.coerceAtLeast(0) * rowHeight - rowHeight * 0.43f
         } else textTop
         val available = right - left
 
@@ -604,7 +608,10 @@ fun MushafPageView(
             // and its pitch is the same share of the page as ours, so the display size is
             // taken from the pitch rather than from a multiple of the body size. It is still
             // capped by what the widest line of the page can hold at that size.
-            val target = rowHeight * 0.84f
+            // Set from the room the line has to leave, not from a fixed share of the pitch:
+            // at 0.84 our type's ink filled 0.86 of the pitch and the diacritics of one line
+            // touched the next, where the print leaves 16 to 28px between its rows.
+            val target = rowHeight * 0.72f
             val probe = wordStyle(target, mushafFont)
             val probeSpace = spaceWidth(measurer, probe)
             val widest = content.maxOf { lineNaturalWidth(measurer, it, probe, rowHeight, probeSpace) }
