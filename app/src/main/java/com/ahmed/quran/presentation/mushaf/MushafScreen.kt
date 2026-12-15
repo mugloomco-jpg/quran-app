@@ -638,7 +638,7 @@ private fun lineWords(line: MushafLine): List<LineWord> {
  * held by MushafTypographyTest: if the font, the data or the measure changes, the test
  * fails and the share is measured again rather than drifting.
  */
-internal const val MUSHAF_SIZE_RATIO = 0.0340f
+internal const val MUSHAF_SIZE_RATIO = 0.03180f
 
 /** Half the rosette's diameter: 0.45 of the line pitch across, the way the print draws it. */
 private fun rosetteRadius(rowHeight: Float): Float = rowHeight * 0.225f

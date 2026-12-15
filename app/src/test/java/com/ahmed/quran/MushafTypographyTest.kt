@@ -27,6 +27,7 @@ import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 import org.robolectric.shadows.ShadowLooper
 import java.io.File
+import java.util.Locale
 import kotlin.math.abs
 
 /**
@@ -136,12 +137,14 @@ class MushafTypographyTest {
         }
 
         val optimumRatio = best / widthPx
+        fun f(v: Float, digits: Int) = String.format(Locale.US, "%." + digits + "f", v)
         println(
             "mushaf typography: pages=${all.size} lines=$lines words=$words " +
-                "rowHeight=${"%.1f".format(rowHeight)} slot=${"%.1f".format(slot)} " +
-                "available=${"%.1f".format(available)} " +
-                "maxSizePx=${"%.2f".format(best)} ratio=${"%.5f".format(optimumRatio)} " +
-                "binding=$binding constant=${"%.5f".format(MUSHAF_SIZE_RATIO)}"
+                "rowHeight=${f(rowHeight, 1)} slot=${f(slot, 1)} " +
+                "available=${f(available, 1)} " +
+                "maxSizePx=${f(best, 2)} ratio=${f(optimumRatio, 5)} " +
+                "binding=$binding constant=${f(MUSHAF_SIZE_RATIO, 5)} " +
+                "inkShareOfPitch=${f(best * 0.72f / rowHeight, 3)}"
         )
 
         val drift = abs(MUSHAF_SIZE_RATIO - optimumRatio) / optimumRatio
