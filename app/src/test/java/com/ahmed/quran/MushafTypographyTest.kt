@@ -96,6 +96,44 @@ class MushafTypographyTest {
 
         val m = measurer ?: error("no text measurer")
         val family = font ?: error("no font")
+        val faces = listOf(
+            "uthmanic_hafs" to R.font.uthmanic_hafs,
+            "amiri_quran" to R.font.amiri_quran
+        )
+        val ctx = org.robolectric.RuntimeEnvironment.getApplication()
+        val results = HashMap<String, Float>()
+        val inkShares = HashMap<String, Float>()
+        for ((label, res) in faces) {
+            val tf = ResourcesCompat.getFont(ctx, res)!!
+            val face = androidx.compose.ui.text.font.FontFamily(Typeface(tf))
+            val st = TextStyle(fontFamily = face, fontSize = (referenceSizePx / density).sp)
+            var best = Float.MAX_VALUE
+            var bind = ""
+            for ((pageNumber, pageLines) in all) {
+                for ((lineIndex, tokens) in pageLines.withIndex()) {
+                    val texts = tokens.filter { !it.startsWith("#") }
+                    if (texts.isEmpty()) continue
+                    val markers = tokens.count { it.startsWith("#") }
+                    var unit = 0f
+                    for (t in texts) unit += m.measure(AnnotatedString(t), st).size.width.toFloat() / referenceSizePx
+                    if (unit <= 0f) continue
+                    val sMax = (available - slot * markers) / unit
+                    if (sMax < best) { best = sMax; bind = "page $pageNumber line ${lineIndex + 1}" }
+                }
+            }
+            results[label] = best
+            // Ink height of an unvocalised word at that size, against the line pitch.
+            val paint = android.graphics.Paint().apply { isAntiAlias = true; textSize = best; typeface = tf }
+            val r = android.graphics.Rect()
+            paint.getTextBounds("الله", 0, 4, r)
+            inkShares[label] = r.height() / rowHeight
+            println(
+                "face $label: maxSizePx=" + String.format(Locale.US, "%.2f", best) +
+                    " ratio=" + String.format(Locale.US, "%.5f", best / widthPx) +
+                    " inkShareOfPitch=" + String.format(Locale.US, "%.3f", r.height() / rowHeight) +
+                    " binding=$bind"
+            )
+        }
         val sp = (referenceSizePx / density).sp
         val style = TextStyle(fontFamily = family, fontSize = sp)
         // The geometry the page uses: fifteen rows between the header band and the page number.
@@ -108,7 +146,7 @@ class MushafTypographyTest {
         val available = right - left
         val slot = rowHeight * 0.52f
 
-        var best = Float.MAX_VALUE
+        var best = results["uthmanic_hafs"] ?: Float.MAX_VALUE
         var binding = ""
         var lines = 0
         var words = 0
