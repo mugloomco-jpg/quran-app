@@ -96,6 +96,18 @@ class MushafTypographyTest {
 
         val m = measurer ?: error("no text measurer")
         val family = font ?: error("no font")
+        val sp = (referenceSizePx / density).sp
+        val style = TextStyle(fontFamily = family, fontSize = sp)
+        // The geometry the page uses: fifteen rows between the header band and the page number.
+        val textTop = heightPx * 0.045f + widthPx * 0.088f + widthPx * 0.030f
+        val footerTop = heightPx * 0.940f - widthPx * 0.035f
+        val provisionalBottom = footerTop - heightPx * 0.012f
+        val provisionalRow = (provisionalBottom - textTop) / 15f
+        val textBottom = provisionalBottom - provisionalRow * 0.22f
+        val rowHeight = (textBottom - textTop) / 15f
+        val available = right - left
+        val slot = rowHeight * 0.52f
+
         val faces = listOf(
             "uthmanic_hafs" to R.font.uthmanic_hafs,
             "amiri_quran" to R.font.amiri_quran
@@ -134,17 +146,6 @@ class MushafTypographyTest {
                     " binding=$bind"
             )
         }
-        val sp = (referenceSizePx / density).sp
-        val style = TextStyle(fontFamily = family, fontSize = sp)
-        // The geometry the page uses: fifteen rows between the header band and the page number.
-        val textTop = heightPx * 0.045f + widthPx * 0.088f + widthPx * 0.030f
-        val footerTop = heightPx * 0.940f - widthPx * 0.035f
-        val provisionalBottom = footerTop - heightPx * 0.012f
-        val provisionalRow = (provisionalBottom - textTop) / 15f
-        val textBottom = provisionalBottom - provisionalRow * 0.22f
-        val rowHeight = (textBottom - textTop) / 15f
-        val available = right - left
-        val slot = rowHeight * 0.52f
 
         var best = results["uthmanic_hafs"] ?: Float.MAX_VALUE
         var binding = ""
