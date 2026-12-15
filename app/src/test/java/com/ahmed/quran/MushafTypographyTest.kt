@@ -46,8 +46,8 @@ class MushafTypographyTest {
 
     private val widthPx = 1233f
     private val heightPx = 2673f
-    private val left = widthPx * 0.085f
-    private val right = widthPx * 0.915f
+    private val left = widthPx * 0.040f
+    private val right = widthPx * 0.960f
     private val referenceSizePx = 100f
 
     private fun pages(): List<Pair<Int, List<List<String>>>> {
@@ -99,12 +99,8 @@ class MushafTypographyTest {
         val sp = (referenceSizePx / density).sp
         val style = TextStyle(fontFamily = family, fontSize = sp)
         // The geometry the page uses: fifteen rows between the header band and the page number.
-        val textTop = heightPx * 0.045f + widthPx * 0.088f + widthPx * 0.030f
-        val footerTop = heightPx * 0.940f - widthPx * 0.035f
-        val provisionalBottom = footerTop - heightPx * 0.012f
-        val provisionalRow = (provisionalBottom - textTop) / 15f
-        val textBottom = provisionalBottom - provisionalRow * 0.22f
-        val rowHeight = (textBottom - textTop) / 15f
+        // The printed page's leading: fifteen lines at 0.049 of the page height.
+        val rowHeight = heightPx * 0.049f
         val available = right - left
         val slot = rowHeight * 0.52f
 
