@@ -260,7 +260,11 @@ class MushafPixelCheckTest {
             val rightRule = frameRuleCentre(frameCol, bitmap.width, fromStart = false)
             val topRule = frameRuleCentre(frameRow, bitmap.height, fromStart = true)
             val bottomRule = frameRuleCentre(frameRow, bitmap.height, fromStart = false)
-            val margin = bitmap.width * 0.008f
+            // One pixel of allowance, and only one: a line set to the measure lands its ink
+            // exactly on the bound, so the first antialiased pixel of a correct line sits
+            // just outside it. That is rasterisation, not a fault. Anything wider than a
+            // pixel is a real page fault and must be fixed, not tolerated.
+            val margin = bitmap.width * 0.008f - 1f
             if (leftRule < 0f || rightRule < 0f || topRule < 0f || bottomRule < 0f) {
                 violations.add("the frame's rules were not found on page $n")
             }
@@ -275,7 +279,7 @@ class MushafPixelCheckTest {
                     )
                 } else null
                 if (frameBand != null) {
-                    val at = "page $n row \${m.rowIndex + 1}"
+                    val at = "page $n row ${m.rowIndex + 1}"
                     val leftSlack = frameBand.left - (leftRule + margin)
                     if (leftSlack < worstFrameLeftPx) { worstFrameLeftPx = leftSlack; worstFrameLeftAt = at }
                     if (leftSlack < 0f) violations.add("ink ${-leftSlack}px past the left rule plus margin on $at")

@@ -900,7 +900,15 @@ private fun DrawScope.drawLine(
     // that line: every other line of page 1, and every line elsewhere, fills the measure.
     val shift = if (centred || leaveShort) {
         val minLeft = placed.minOfOrNull { it.left } ?: left
-        (minLeft - left) / 2f
+        val maxRight = placed.maxOfOrNull { it.right } ?: right
+        // A centred line takes half of what it leaves on each side, but centring may never
+        // be what puts its ink outside the measure: the shift is clamped to the room the
+        // line actually has. A line too wide to sit inside the measure is not centred at
+        // all, it is set as it was placed rather than pushed out at both ends.
+        val wanted = (minLeft - left) / 2f
+        val lowest = maxRight - right
+        val highest = minLeft - left
+        if (lowest > highest) 0f else wanted.coerceIn(lowest, highest)
     } else 0f
     placed.forEachIndexed { i, word ->
         val layout = layouts[i]
