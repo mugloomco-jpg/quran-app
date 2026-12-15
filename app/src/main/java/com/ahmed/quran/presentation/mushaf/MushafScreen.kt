@@ -541,10 +541,14 @@ fun MushafPageView(
         val probeWidths = content.map { lineNaturalWidth(measurer, it, probeStyle, probe, probeSpace) }.sorted()
         val median = probeWidths.getOrElse(probeWidths.size / 2) { 0f }
         val widest = probeWidths.lastOrNull() ?: 0f
-        var sizePx = if (median > 0f) probe * (available / median) else probe
+        // A layout reports slightly less width than the type actually draws, so every
+        // measured width is taken with a slack of this much before a size is chosen.
+        val slack = 1.17f
+        var sizePx = if (median > 0f) probe * (available / (median * slack)) else probe
         if (widest > 0f) {
-            // The widest line may take its gaps down to this share of their natural width.
-            sizePx = min(sizePx, probe * (available / (widest * 0.88f)))
+            // The widest line may take its gaps down to 0.85 of their natural width, which
+            // lets the page's type grow past the widest line's natural fit.
+            sizePx = min(sizePx, probe * (available / (widest * slack * 0.85f)))
         }
         sizePx = min(sizePx, rowHeight / 1.35f)
         val style = wordStyle(sizePx, mushafFont)
@@ -695,7 +699,7 @@ private fun DrawScope.drawLine(
     // a line that would need more than that, or a line carrying a surah's last ayah, is
     // centred at its own width instead of being pulled apart.
     val wanted = if (words.size > 1) (space + leftover / (words.size - 1)) / space else 1f
-    val spread = justify && words.size > 1 && wanted <= 1.35f && wanted >= 0.60f
+    val spread = justify && words.size > 1 && wanted <= 1.35f && wanted >= 0.85f
     val gap = if (spread) space * wanted else space
 
     var x = if (spread) left else left + (available - natural) / 2f
