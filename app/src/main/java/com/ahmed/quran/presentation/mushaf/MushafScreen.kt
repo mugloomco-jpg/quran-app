@@ -726,27 +726,8 @@ private fun DrawScope.drawSurahBand(
     val pad = width * 0.02f
     val cart = Rect(left + pad, top + height * 0.14f, right - pad, top + height * 0.86f)
     drawCartouche(cart, palette, w)
-    // The name is set to the cartouche, not clipped by it.
-    var size = height * 0.30f
-    var layout = measurer.measure(
-        AnnotatedString(name),
-        TextStyle(fontFamily = family, fontSize = size.sp, color = palette.ink)
-    )
-    val room = cart.width - w * 0.02f
-    if (layout.size.width > room && layout.size.width > 0) {
-        size *= room / layout.size.width.toFloat()
-        layout = measurer.measure(
-            AnnotatedString(name),
-            TextStyle(fontFamily = family, fontSize = size.sp, color = palette.ink)
-        )
-    }
-    drawText(
-        textLayoutResult = layout,
-        topLeft = Offset(
-            cart.left + (cart.width - layout.size.width.toFloat()) / 2f,
-            cart.top + (cart.height - layout.size.height.toFloat()) / 2f
-        )
-    )
+    // Set exactly as the page's own header band sets a name, so the two match.
+    drawCartoucheText(measurer, name, cart, palette, height)
 }
 
 /** A small eight-petal rosette: the ayah mark of the printed page. */
