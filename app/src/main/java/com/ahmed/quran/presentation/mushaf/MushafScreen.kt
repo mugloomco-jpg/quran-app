@@ -938,8 +938,14 @@ private fun DrawScope.drawLine(
             )
         }
         if (hizbBefore[i]) {
+            // The rub' al-hizb ornament sits in the gap before its word. It used to be hung
+            // past the word's right edge by more than its own radius, which put its ink 31px
+            // outside the measure on every line that carries one; it is held inside the
+            // measure instead, because an ornament is not allowed to leave the frame either.
             val hy = baseline - sizePx * 0.34f
-            drawRosette(Offset(word.right - shift + radius * 0.55f, hy), radius * 0.42f, palette)
+            val hizbRadius = radius * 0.42f
+            val hizbX = (word.right - shift + radius * 0.55f).coerceAtMost(right - hizbRadius)
+            drawRosette(Offset(hizbX, hy), hizbRadius, palette)
         }
         val number = word.marker
         if (number != null) {
