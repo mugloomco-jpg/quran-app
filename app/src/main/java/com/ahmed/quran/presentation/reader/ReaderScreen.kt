@@ -64,7 +64,6 @@ fun ReaderScreen(
     surahNumber: Int,
     startAyah: Int,
     onBack: () -> Unit,
-    onOpenKhatmDua: () -> Unit = {},
     onOpenIndex: () -> Unit = {}
 ) {
     val locator = LocalServiceLocator.current
@@ -207,32 +206,6 @@ fun ReaderScreen(
                             onToggleFavourite = { viewModel.toggleFavourite(ayah) }
                         )
                         HorizontalDivider(color = MaterialTheme.colorScheme.surfaceVariant)
-                    }
-                    if (surahNumber == 114) {
-                        item(key = "khatm_dua") {
-                            Card(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(16.dp)
-                                    .clickable(onClick = onOpenKhatmDua),
-                                colors = androidx.compose.material3.CardDefaults.cardColors(
-                                    containerColor = MaterialTheme.colorScheme.secondaryContainer
-                                )
-                            ) {
-                                Column(Modifier.padding(16.dp)) {
-                                    Text(
-                                        "دعاء ختم القرآن",
-                                        style = MaterialTheme.typography.titleMedium,
-                                        color = MaterialTheme.colorScheme.onSecondaryContainer
-                                    )
-                                    Text(
-                                        "أتممت المصحف · اضغط للدعاء",
-                                        style = MaterialTheme.typography.labelMedium,
-                                        color = MaterialTheme.colorScheme.onSecondaryContainer
-                                    )
-                                }
-                            }
-                        }
                     }
                     item(key = "footer") {
                         Row(

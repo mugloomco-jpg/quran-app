@@ -133,9 +133,6 @@ fun QuranNavHost(
                 surahNumber = surahNumber,
                 startAyah = ayahNumber,
                 onBack = { navController.popBackStack() },
-                onOpenKhatmDua = {
-                    navController.navigate(Destinations.adhkar("دعاء ختم القرآن"))
-                },
                 onOpenIndex = { navController.navigate(Destinations.mushaf(openIndex = true)) }
             )
         }
