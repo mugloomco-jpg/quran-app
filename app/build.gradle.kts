@@ -38,7 +38,11 @@ android {
             signingConfigs.findByName("pinned")?.let { signingConfig = it }
         }
         release {
-            isMinifyEnabled = false
+            // Minified so the APK that goes to a phone is a reasonable size; the debug
+            // build is 26 MB because it carries debug symbols and the tooling.
+            isMinifyEnabled = true
+            isShrinkResources = true
+            signingConfigs.findByName("pinned")?.let { signingConfig = it }
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
         }
     }

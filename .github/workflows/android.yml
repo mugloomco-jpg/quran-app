@@ -53,6 +53,20 @@ jobs:
       - name: Build debug APK
         run: ./gradlew :app:assembleDebug --no-daemon --stacktrace
 
+      - name: Build release APK
+        run: ./gradlew :app:assembleRelease --no-daemon --stacktrace
+
+      - name: Show the release APK and its signing certificate
+        run: |
+          ls -l app/build/outputs/apk/release/
+          APKSIGNER="${ANDROID_HOME:-/usr/local/lib/android/sdk}/build-tools/35.0.0/apksigner"
+          "$APKSIGNER" verify --print-certs app/build/outputs/apk/release/app-release.apk | grep -E "Signer #1 certificate (DN|SHA-256)"
+          if unzip -l app/build/outputs/apk/release/app-release.apk | grep -q 'assets/audio'; then
+            echo "bundled recitation found in the release APK" >&2
+            exit 1
+          fi
+          echo "release APK carries no bundled recitation"
+
       - name: Show APK and its signing certificate
         run: |
           ls -l app/build/outputs/apk/debug/
@@ -64,4 +78,11 @@ jobs:
         with:
           name: quran-debug-apk
           path: app/build/outputs/apk/debug/*.apk
+          if-no-files-found: error
+
+      - name: Upload the release APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: quran-release-apk
+          path: app/build/outputs/apk/release/*.apk
           if-no-files-found: error
