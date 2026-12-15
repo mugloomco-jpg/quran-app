@@ -967,7 +967,7 @@ private fun DrawScope.drawLine(
             val inkTotal = arcInkRect.width() + arcInkRectEnd.width() + digitInkRect.width()
             if (inkTotal > room && inkTotal > 0f) {
                 val forDigit = (room - arcInkRect.width() - arcInkRectEnd.width()).coerceAtLeast(1f)
-                digitEm *= forDigit / digitInkRect.width().coerceAtLeast(1f)
+                digitEm *= forDigit / digitInkRect.width().toFloat().coerceAtLeast(1f)
                 digitInkRect = inkRectOf(digits, digitEm)
             }
             val leftW = arcInkRect.width().toFloat()
