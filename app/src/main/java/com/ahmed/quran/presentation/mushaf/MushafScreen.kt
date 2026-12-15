@@ -475,8 +475,8 @@ fun MushafPageView(
         val h = size.height
         drawFrame(palette, w, h)
 
-        val left = w * 0.085f
-        val right = w * 0.915f
+        val left = w * 0.040f
+        val right = w * 0.960f
         val bandTop = h * 0.045f
         var textTop = h * 0.075f
 
@@ -552,7 +552,12 @@ fun MushafPageView(
         val provisionalBottom = footerTop - gap
         val provisionalRow = (provisionalBottom - textTop) / usedRows
         val textBottom = provisionalBottom - provisionalRow * 0.22f
-        val rowHeight = (textBottom - textTop) / usedRows
+        // The printed page sets fifteen lines at 0.049 of the page height. The block is
+        // centred in the space between the header band and the page number, so the page
+        // keeps the print's leading instead of stretching to whatever room is left.
+        val area = textBottom - textTop
+        val rowHeight = minOf(h * 0.049f, area / usedRows)
+        val blockTop = textTop + (area - rowHeight * usedRows) / 2f
         val available = right - left
 
         // One glyph size for the whole mushaf, not one size per page: the largest size at
@@ -570,7 +575,7 @@ fun MushafPageView(
         val space = spaceWidth(measurer, style)
 
         rows.forEachIndexed { index, line ->
-            val baseline = textTop + index * rowHeight + rowHeight * 0.78f
+            val baseline = blockTop + index * rowHeight + rowHeight * 0.78f
             val bandSurah = bandRows[index]
             if (bandSurah != null) {
                 drawSurahBand(
@@ -722,31 +727,47 @@ private fun DrawScope.drawLine(
 
     val radius = rosetteRadius(rowHeight)
     val slot = rosetteSlot(rowHeight)
-    val layouts = words.map {
-        if (it.text.isEmpty()) null else measurer.measure(AnnotatedString(it.text), style.copy(color = palette.ink))
+    val markers = words.count { it.markerAfter != null }
+    val inkStyle = style.copy(color = palette.ink)
+
+    fun inkWidthOf(t: String): Float {
+        val r = inkBounds(inkPaint, t)
+        val w = r.width().toFloat()
+        return if (w > 0f) w else measurer.measure(AnnotatedString(t), inkStyle).size.width.toFloat()
     }
-    // Ink, not the advance box: an Arabic word's last letter runs past the box it measures
-    // in, so a line placed by the box shows short at one end and long at the other. These
-    // are the tight bounds of what is actually drawn.
-    val inkRects = words.map { inkBounds(inkPaint, it.text) }
-    val inkLefts = inkRects.map { it.left.toFloat() }
-    val widths = inkRects.map { it.width().toFloat() }
-    val slots = words.count { it.markerAfter != null }
-    val natural = widths.sum() + slot * slots + space * (words.size - 1)
-    val leftover = available - natural
-    // Every line is set to the full measure, even a short surah's, so the page keeps one
-    // column width. The gaps may stretch to 1.35 of their natural width and no further;
-    // a line that would need more than that, or a line carrying a surah's last ayah, is
-    // centred at its own width instead of being pulled apart.
-    val wanted = if (words.size > 1) (space + leftover / (words.size - 1)) / space else 1f
-    val spread = justify && words.size > 1 && wanted <= 1.35f && wanted >= 0.85f
-    val gap = if (spread) space * wanted else space
+
+    val texts = words.map { it.text }.toMutableList()
+    val widths = texts.map { inkWidthOf(it) }.toMutableList()
+    val room = available - slot * markers
+
+    // Kashida first: the print fills a line by elongating inside its long words, not by
+    // pulling the words apart. The elongation exists only in these strings, which are
+    // drawn and thrown away; the page data is never touched.
+    if (justify) {
+        val tatweel = inkWidthOf(KASHIDA.toString()).coerceAtLeast(1f)
+        var deficit = room - widths.sum()
+        if (deficit > tatweel * 0.5f) {
+            for (i in texts.indices.sortedByDescending { texts[it].length }) {
+                if (deficit <= tatweel * 0.5f) break
+                val sites = kashidaSites(texts[i])
+                if (sites.isEmpty()) continue
+                val want = (deficit / tatweel).toInt().coerceIn(1, sites.size)
+                val before = widths[i]
+                texts[i] = withKashida(texts[i], sites, want)
+                widths[i] = inkWidthOf(texts[i])
+                deficit -= (widths[i] - before)
+            }
+        }
+    }
+
+    val layouts = texts.map { if (it.isEmpty()) null else measurer.measure(AnnotatedString(it), inkStyle) }
+    val inkLefts = texts.map { inkBounds(inkPaint, it).left.toFloat() }
 
     // The words are placed right to left by placeLine, which is pure arithmetic and is
     // checked over every page of the mushaf by the unit test, so a mirrored line cannot
     // come back unnoticed. This block only draws what placeLine returns.
     val placed = placeLine(
-        words = words.map { it.text to it.markerAfter },
+        words = words.mapIndexed { i, w -> texts[i] to w.markerAfter },
         widths = widths.toFloatArray(),
         slot = slot,
         space = space,
@@ -764,20 +785,20 @@ private fun DrawScope.drawLine(
         }
         val number = word.marker
         if (number != null) {
+            val cx = word.markerCenterX
             val typeHeight = layout?.size?.height?.toFloat() ?: (sizePx * 1.2f)
             val cy = baseline - typeHeight * 0.16f
-            drawRosette(Offset(word.markerCenterX, cy), radius, palette)
-            // The number is set as large as the rosette holds: the print's marker is read
-            // at the page's own size, not as a speck inside a ring.
+            drawRosette(Offset(cx, cy), radius, palette)
+            // The number is set as large as the rosette holds.
             val digits = ArabicText.toArabicDigits(number)
             var em = radius * 1.35f
             var label = measurer.measure(
                 AnnotatedString(digits),
                 TextStyle(fontFamily = family, fontSize = em.toSp(), color = palette.ink)
             )
-            val room = radius * 1.5f
-            if (label.size.width > room) {
-                em *= room / label.size.width
+            val roomForLabel = radius * 1.5f
+            if (label.size.width > roomForLabel) {
+                em *= roomForLabel / label.size.width
                 label = measurer.measure(
                     AnnotatedString(digits),
                     TextStyle(fontFamily = family, fontSize = em.toSp(), color = palette.ink)
@@ -786,7 +807,7 @@ private fun DrawScope.drawLine(
             drawText(
                 textLayoutResult = label,
                 topLeft = Offset(
-                    word.markerCenterX - label.size.width / 2f,
+                    cx - label.size.width / 2f,
                     cy + em * 0.225f - label.getLineBaseline(0)
                 )
             )
