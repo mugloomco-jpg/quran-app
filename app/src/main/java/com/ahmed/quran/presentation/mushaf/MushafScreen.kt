@@ -226,11 +226,13 @@ fun MushafScreen(startWithIndex: Boolean = false, onBack: () -> Unit) {
             val juz by produceState<Int?>(initialValue = null, page.number) {
                 value = viewModel.juzOfPage(page.number)
             }
+            val names = remember(state.surahs) { state.surahs.associate { it.number to it.nameArabic } }
             MushafPageView(
                 page = page,
                 palette = palette,
                 surah = pageSurah,
-                juz = juz
+                juz = juz,
+                surahNames = names
             )
         }
 
@@ -444,7 +446,13 @@ private fun SurahIndexSheet(
  * short line, which is centred the way a printed page centres it.
  */
 @Composable
-fun MushafPageView(page: MushafPage, palette: PagePalette, surah: Surah?, juz: Int? = null) {
+fun MushafPageView(
+    page: MushafPage,
+    palette: PagePalette,
+    surah: Surah?,
+    juz: Int? = null,
+    surahNames: Map<Int, String> = emptyMap()
+) {
     val measurer = rememberTextMeasurer()
     val context = LocalContext.current
     // A synchronous typeface: the bundled font through FontFamily(Font(resId))
@@ -477,18 +485,31 @@ fun MushafPageView(page: MushafPage, palette: PagePalette, surah: Surah?, juz: I
             w = w
         )
 
+        // Every page carries fifteen rows, blank ones included: the printed page spends
+        // two of them on a surah's band and its basmala wherever a surah opens.
+        val rows: List<MushafLine?> = page.lines
         val content = page.lines.filter { it.tokens.isNotEmpty() }
         if (content.isEmpty()) return@Canvas
 
-        // A page whose first line opens a surah prints the basmala on a line of its
-        // own above the first ayah; it belongs to no ayah there, so it is its own row.
-        val opensSurah = content.firstOrNull()?.tokens.orEmpty()
-            .filterIsInstance<MushafToken.AyahMarker>()
-            .any { it.ayahNumber == 1 && it.surahNumber != 1 && it.surahNumber != 9 }
-        val rows: List<MushafLine?> = buildList {
-            if (opensSurah) add(null)
-            content.forEach { add(it) }
+        // The row that opens a surah is the one whose first ayah marker closes ayah 1
+        // of a surah that has not opened earlier on this page. The blank rows above it
+        // are its band and its basmala.
+        val surahStart = HashMap<Int, Int>()
+        run {
+            val seen = HashSet<Int>()
+            page.lines.forEachIndexed { index, line ->
+                val first = line.tokens.filterIsInstance<MushafToken.AyahMarker>().firstOrNull()
+                if (first != null && first.ayahNumber == 1 && seen.add(first.surahNumber)) {
+                    surahStart[index] = first.surahNumber
+                }
+            }
         }
+        fun bandRowOf(startRow: Int): Int? =
+            if (startRow - 2 >= 0 && page.lines[startRow - 2].tokens.isEmpty() &&
+                page.lines[startRow - 1].tokens.isEmpty()
+            ) startRow - 2 else null
+        fun basmalaRowOf(startRow: Int): Int? =
+            if (startRow - 1 >= 0 && page.lines[startRow - 1].tokens.isEmpty()) startRow - 1 else null
         // The foot of the page is reserved before the rows are placed: the ornament
         // and its clearance are subtracted from the text area, so the last line stops
         // a fixed distance above the page number on every page, not only the dense ones.
@@ -519,11 +540,31 @@ fun MushafPageView(page: MushafPage, palette: PagePalette, surah: Surah?, juz: I
         val style = wordStyle(sizePx, mushafFont)
         val space = spaceWidth(measurer, style)
 
+        val bandRows = HashMap<Int, Int>()
+        val basmalaRows = HashSet<Int>()
+        surahStart.forEach { (startRow, surahNumber) ->
+            bandRowOf(startRow)?.let { bandRows[it] = surahNumber }
+            basmalaRowOf(startRow)?.let { basmalaRows.add(it) }
+        }
+
         rows.forEachIndexed { index, line ->
             val baseline = textTop + index * rowHeight + rowHeight * 0.78f
-            if (line == null) {
+            val bandSurah = bandRows[index]
+            if (bandSurah != null) {
+                drawSurahBand(
+                    measurer = measurer,
+                    palette = palette,
+                    family = mushafFont,
+                    name = surahNames[bandSurah],
+                    left = left,
+                    right = right,
+                    baseline = baseline,
+                    rowHeight = rowHeight,
+                    w = w
+                )
+            } else if (basmalaRows.contains(index)) {
                 drawBasmala(measurer, palette, mushafFont, left, right, baseline, sizePx)
-            } else {
+            } else if (line != null && line.tokens.isNotEmpty()) {
                 drawLine(
                     measurer = measurer,
                     line = line,
@@ -627,9 +668,13 @@ private fun DrawScope.drawLine(
     val widths = layouts.map { it?.size?.width?.toFloat() ?: 0f }
     val slots = words.count { it.markerAfter != null }
     val natural = widths.sum() + slot * slots + space * (words.size - 1)
-    val gap = if (words.size > 1) space + (available - natural) / (words.size - 1) else 0f
+    val leftover = available - natural
+    // A line that is nearly the measure is set to it; a line of few words - the end of
+    // a surah - is centred at its own width instead, so no line is pulled apart.
+    val justify = words.size > 1 && leftover <= available * 0.18f
+    val gap = if (justify) space + leftover / (words.size - 1) else space
 
-    var x = if (words.size == 1) left + (available - natural) / 2f else left
+    var x = if (!justify) left + (available - natural) / 2f else left
     words.forEachIndexed { i, word ->
         val layout = layouts[i]
         if (layout != null) {
@@ -658,6 +703,50 @@ private fun DrawScope.drawLine(
         }
         if (i < words.size - 1) x += gap
     }
+}
+
+/** The band that names a surah where it opens part-way down a page. */
+private fun DrawScope.drawSurahBand(
+    measurer: TextMeasurer,
+    palette: PagePalette,
+    family: androidx.compose.ui.text.font.FontFamily,
+    name: String?,
+    left: Float,
+    right: Float,
+    baseline: Float,
+    rowHeight: Float,
+    w: Float
+) {
+    if (name.isNullOrBlank()) return
+    val width = right - left
+    val height = rowHeight * 0.62f
+    val top = baseline - height * 0.78f
+    drawRect(palette.band, Offset(left, top), Size(width, height))
+    drawRect(palette.bandEdge, Offset(left, top), Size(width, height), style = Stroke(w * 0.002f))
+    val pad = width * 0.02f
+    val cart = Rect(left + pad, top + height * 0.14f, right - pad, top + height * 0.86f)
+    drawCartouche(cart, palette, w)
+    // The name is set to the cartouche, not clipped by it.
+    var size = height * 0.52f
+    var layout = measurer.measure(
+        AnnotatedString(name),
+        TextStyle(fontFamily = family, fontSize = size.sp, color = palette.ink)
+    )
+    val room = cart.width - w * 0.02f
+    if (layout.size.width > room && layout.size.width > 0) {
+        size *= room / layout.size.width.toFloat()
+        layout = measurer.measure(
+            AnnotatedString(name),
+            TextStyle(fontFamily = family, fontSize = size.sp, color = palette.ink)
+        )
+    }
+    drawText(
+        textLayoutResult = layout,
+        topLeft = Offset(
+            cart.left + (cart.width - layout.size.width.toFloat()) / 2f,
+            cart.top + (cart.height - layout.size.height.toFloat()) / 2f
+        )
+    )
 }
 
 /** A small eight-petal rosette: the ayah mark of the printed page. */

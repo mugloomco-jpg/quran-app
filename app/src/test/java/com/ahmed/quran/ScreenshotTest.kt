@@ -396,7 +396,17 @@ class ScreenshotTest {
         val p = page(604)
         render("14-mushaf-page-604-phone") {
             Box(Modifier.fillMaxSize().background(PagePalette.Gold.ground)) {
-                MushafPageView(page = p, palette = PagePalette.Gold, surah = surah(112, "سُورَةُ الإِخْلَاصِ"), juz = 30)
+                MushafPageView(
+                    page = p,
+                    palette = PagePalette.Gold,
+                    surah = surah(112, "سُورَةُ الإِخْلَاصِ"),
+                    juz = 30,
+                    surahNames = mapOf(
+                        112 to "سُورَةُ الإِخْلَاصِ",
+                        113 to "سُورَةُ الفَلَقِ",
+                        114 to "سُورَةُ النَّاسِ"
+                    )
+                )
             }
         }
     }
