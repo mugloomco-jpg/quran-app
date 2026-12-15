@@ -54,26 +54,13 @@ jobs:
           disable-audio: false
           emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -no-boot-anim
           script: |
-            set -euo pipefail
+            set -eo pipefail
             ./gradlew :app:assembleRelease --no-daemon --stacktrace
-            APK=app/build/outputs/apk/release/app-release.apk
-            ls -l "$APK"
-            adb install -r "$APK"
+            ls -l app/build/outputs/apk/release/app-release.apk
+            adb install -r app/build/outputs/apk/release/app-release.apk
             adb shell am start -n com.ahmed.quran/.MainActivity
             sleep 12
             adb shell screencap -p /sdcard/home.png
             adb pull /sdcard/home.png release-home.png
             adb logcat -d | grep -E "FATAL EXCEPTION|AndroidRuntime.*com.ahmed.quran" > crash.txt || true
-            if [ -s crash.txt ]; then
-              echo "the release build crashed:"; cat crash.txt; exit 1
-            fi
-            echo "release build launched with no crash"
-
-      - name: Upload the screenshot and the crash check
-        if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: release-smoke
-          path: |
-            release-home.png
-            crash.txt
+            if [ -s crash.txt ]; then cat crash.txt; exit 1; else echo "release build launched with no crash"; fi
