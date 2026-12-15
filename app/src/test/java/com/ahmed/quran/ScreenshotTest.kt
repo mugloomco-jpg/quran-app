@@ -356,6 +356,30 @@ class ScreenshotTest {
         }
     }
 
+    /**
+     * Two pages whose words the word-by-word check found on the wrong side of the page break:
+     * 120 (Al-Ma'idah, juz 6) and 144 (Al-An'am, juz 8). Rendered so the printed order can be seen.
+     */
+    @Test
+    fun mushaf_page_120_phone() {
+        val p = page(120)
+        render("11-mushaf-page-120-phone") {
+            Box(Modifier.fillMaxSize().background(PagePalette.Gold.ground)) {
+                MushafPageView(page = p, palette = PagePalette.Gold, surah = surah(5, "سُورَةُ المَائـِدَةِ"), juz = 6)
+            }
+        }
+    }
+
+    @Test
+    fun mushaf_page_144_phone() {
+        val p = page(144)
+        render("12-mushaf-page-144-phone") {
+            Box(Modifier.fillMaxSize().background(PagePalette.Gold.ground)) {
+                MushafPageView(page = p, palette = PagePalette.Gold, surah = surah(6, "سُورَةُ الأَنۡعَامِ"), juz = 8)
+            }
+        }
+    }
+
     @Test
     fun home_photo_sultanahmet() = renderHome(
         "11-home-sultanahmet",
