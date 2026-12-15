@@ -475,8 +475,11 @@ fun MushafPageView(
         val h = size.height
         drawFrame(palette, w, h)
 
-        val left = w * 0.040f
-        val right = w * 0.960f
+        // The print sets its text at 0.92 of the page width, but its border is thinner than
+        // ours: the widest measure that stays inside our frame is the frame's inner edge,
+        // 0.894 of the width. Thinning the frame is what would buy the rest.
+        val left = w * 0.053f
+        val right = w * 0.947f
         val bandTop = h * 0.045f
         var textTop = h * 0.075f
 

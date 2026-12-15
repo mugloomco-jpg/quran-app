@@ -46,8 +46,8 @@ class MushafTypographyTest {
 
     private val widthPx = 1233f
     private val heightPx = 2673f
-    private val left = widthPx * 0.040f
-    private val right = widthPx * 0.960f
+    private val left = widthPx * 0.053f
+    private val right = widthPx * 0.947f
     private val referenceSizePx = 100f
 
     private fun pages(): List<Pair<Int, List<List<String>>>> {
