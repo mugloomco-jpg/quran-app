@@ -69,6 +69,7 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.graphics.drawscope.withTransform
@@ -611,9 +612,14 @@ fun MushafPageView(
     }
 }
 
-private fun wordStyle(sizePx: Float, family: androidx.compose.ui.text.font.FontFamily) = TextStyle(
+/**
+ * The page's type style. The size arrives in pixels, so it is converted to sp through the
+ * current density: setting a pixel count straight into fontSize renders the page three
+ * times too large on a 3x screen, which is what put words through the frame.
+ */
+private fun Density.wordStyle(sizePx: Float, family: androidx.compose.ui.text.font.FontFamily) = TextStyle(
     fontFamily = family,
-    fontSize = sizePx.sp,
+    fontSize = sizePx.toSp(),
     color = Color.Unspecified
 )
 
