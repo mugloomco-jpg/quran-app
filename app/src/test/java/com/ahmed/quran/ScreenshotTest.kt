@@ -472,9 +472,11 @@ class ScreenshotTest {
     fun mushaf_reader_header_real() {
         val p = page(585)
         render("25-mushaf-reader-header") {
-            Box(Modifier.fillMaxSize().background(PagePalette.Gold.ground)) {
-                MushafPageView(page = p, palette = PagePalette.Gold, surah = surah(80, "سُورَةُ عَبَسَ"), juz = 30)
+            Column(Modifier.fillMaxSize().background(PagePalette.Gold.ground)) {
                 MushafTopBar(pageNumber = 585, onBack = {}, onOpenIndex = {})
+                Box(Modifier.weight(1f)) {
+                    MushafPageView(page = p, palette = PagePalette.Gold, surah = surah(80, "سُورَةُ عَبَسَ"), juz = 30)
+                }
             }
         }
     }

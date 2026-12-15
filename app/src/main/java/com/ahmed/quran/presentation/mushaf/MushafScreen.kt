@@ -11,6 +11,11 @@ import androidx.compose.foundation.gestures.rememberTransformableState
 import androidx.compose.foundation.gestures.transformable
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Bookmark
+import androidx.compose.material.icons.filled.BookmarkBorder
+import androidx.compose.material.icons.filled.Favorite
+import androidx.compose.material.icons.filled.FavoriteBorder
+import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Remove
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
@@ -28,6 +33,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.weight
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -112,12 +118,16 @@ fun MushafScreen(startWithIndex: Boolean = false, onBack: () -> Unit) {
                 MushafViewModel(
                     mushafPages = locator.mushafPages,
                     quran = locator.quranRepository,
-                    settings = locator.settingsRepository
+                    settings = locator.settingsRepository,
+                    audio = locator.audioRepository,
+                    player = locator.player
                 )
             }
         }
     )
     val state by viewModel.state.collectAsStateWithLifecycle()
+    val bookmarkedIds by viewModel.bookmarkedAyahIds.collectAsStateWithLifecycle()
+    val favouriteIds by viewModel.favouriteAyahIds.collectAsStateWithLifecycle()
     var showIndex by remember { mutableStateOf(startWithIndex) }
 
     if (!state.loaded || state.pages.isEmpty()) {
@@ -139,7 +149,9 @@ fun MushafScreen(startWithIndex: Boolean = false, onBack: () -> Unit) {
     // Immersive reading: a tap hides the chrome, a tap brings it back. The page is
     // never re-laid out by the toggle - the header floats over it instead of
     // taking space from it, so the text cannot jump.
-    var chromeVisible by remember { mutableStateOf(true) }
+    // Hidden by default so the page gets the full height; a tap brings it back and
+    // the next tap hides it again.
+    var chromeVisible by remember { mutableStateOf(false) }
     var zooming by remember { mutableStateOf(false) }
     val zoom = state.zoom
 
@@ -157,7 +169,28 @@ fun MushafScreen(startWithIndex: Boolean = false, onBack: () -> Unit) {
         }
     }
 
-    Box(Modifier.fillMaxSize().background(palette.ground)) {
+    Column(Modifier.fillMaxSize().background(palette.ground)) {
+        AnimatedVisibility(
+            visible = chromeVisible,
+            enter = fadeIn() + slideInVertically { -it },
+            exit = fadeOut() + slideOutVertically { -it }
+        ) {
+            val page = state.pages.getOrNull(pagerState.currentPage)
+            val pageAyahId by produceState<Int?>(initialValue = null, page?.number) {
+                value = page?.let { viewModel.firstAyahOf(it)?.id }
+            }
+            MushafTopBar(
+                pageNumber = pagerState.currentPage + 1,
+                bookmarked = pageAyahId != null && pageAyahId in bookmarkedIds,
+                favourite = pageAyahId != null && pageAyahId in favouriteIds,
+                onBack = onBack,
+                onOpenIndex = { showIndex = true },
+                onToggleBookmark = { page?.let { viewModel.toggleBookmarkFor(it) } },
+                onToggleFavourite = { page?.let { viewModel.toggleFavouriteFor(it) } },
+                onPlay = { page?.let { viewModel.playPage(it) } }
+            )
+        }
+        Box(Modifier.weight(1f)) {
         HorizontalPager(
             state = pagerState,
             modifier = Modifier
@@ -202,19 +235,6 @@ fun MushafScreen(startWithIndex: Boolean = false, onBack: () -> Unit) {
             )
         }
 
-        AnimatedVisibility(
-            visible = chromeVisible,
-            enter = fadeIn() + slideInVertically { -it },
-            exit = fadeOut() + slideOutVertically { -it },
-            modifier = Modifier.align(Alignment.TopCenter)
-        ) {
-            MushafTopBar(
-                pageNumber = pagerState.currentPage + 1,
-                onBack = onBack,
-                onOpenIndex = { showIndex = true }
-            )
-        }
-
         if (chromeVisible && (zoom > 1.01f || zooming)) {
             ZoomControls(
                 zoom = zoom,
@@ -222,6 +242,20 @@ fun MushafScreen(startWithIndex: Boolean = false, onBack: () -> Unit) {
                 onZoomIn = { viewModel.setZoom((zoom + 0.25f).coerceIn(1f, 3f)) },
                 modifier = Modifier.align(Alignment.BottomCenter)
             )
+        }
+
+        val message by viewModel.message.collectAsStateWithLifecycle()
+        if (message != null) {
+            Surface(
+                color = MaterialTheme.colorScheme.surface.copy(alpha = 0.95f),
+                modifier = Modifier.align(Alignment.BottomCenter).padding(16.dp).clickable { viewModel.clearMessage() }
+            ) {
+                Text(
+                    text = message.orEmpty(),
+                    style = MaterialTheme.typography.bodyMedium,
+                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp)
+                )
+            }
         }
 
         if (showIndex) {
@@ -236,6 +270,7 @@ fun MushafScreen(startWithIndex: Boolean = false, onBack: () -> Unit) {
                     }
                 }
             )
+        }
         }
     }
 }
@@ -274,7 +309,16 @@ private fun ZoomControls(
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-internal fun MushafTopBar(pageNumber: Int?, onBack: () -> Unit, onOpenIndex: () -> Unit) {
+internal fun MushafTopBar(
+    pageNumber: Int?,
+    onBack: () -> Unit,
+    onOpenIndex: () -> Unit,
+    bookmarked: Boolean = false,
+    favourite: Boolean = false,
+    onToggleBookmark: () -> Unit = {},
+    onToggleFavourite: () -> Unit = {},
+    onPlay: () -> Unit = {}
+) {
     TopAppBar(
         title = {
             Text(
@@ -288,6 +332,21 @@ internal fun MushafTopBar(pageNumber: Int?, onBack: () -> Unit, onOpenIndex: () 
             }
         },
         actions = {
+            IconButton(onClick = onToggleBookmark) {
+                Icon(
+                    imageVector = if (bookmarked) Icons.Filled.Bookmark else Icons.Filled.BookmarkBorder,
+                    contentDescription = "علامة مرجعية"
+                )
+            }
+            IconButton(onClick = onToggleFavourite) {
+                Icon(
+                    imageVector = if (favourite) Icons.Filled.Favorite else Icons.Filled.FavoriteBorder,
+                    contentDescription = "المفضلة"
+                )
+            }
+            IconButton(onClick = onPlay) {
+                Icon(Icons.Filled.PlayArrow, contentDescription = "تشغيل التلاوة")
+            }
             IconButton(onClick = onOpenIndex) {
                 Icon(Icons.Filled.List, contentDescription = "الفهرس")
             }
