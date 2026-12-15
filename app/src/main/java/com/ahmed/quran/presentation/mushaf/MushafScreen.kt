@@ -923,30 +923,53 @@ private fun DrawScope.drawLine(
             // between the two arcs as one run, so it is centred in the pair by construction
             // and the pair's own inner height sets its size.
             val digits = ArabicText.toArabicDigits(number)
-            val markerText = "\uFD3E" + digits + "\uFD3F"
-            // The pair fills its slot: the slot is 2.6 em of the pair's own font across,
-            // which puts the pair's outer height at about the letter bodies with their
-            // marks, so the number between the arcs is set by the pair's inner height.
-            var em = (slot - 2f * rowHeight * WORD_GAP_FLOOR) / 2.6f
-            var marker = measurer.measure(
-                AnnotatedString(markerText),
-                TextStyle(fontFamily = family, fontSize = em.toSp(), color = palette.marker)
-            )
-            val room = slot - 2f * rowHeight * WORD_GAP_FLOOR
-            if (marker.size.width > room && marker.size.width > 0) {
-                em *= room / marker.size.width.toFloat()
-                marker = measurer.measure(
-                    AnnotatedString(markerText),
-                    TextStyle(fontFamily = family, fontSize = em.toSp(), color = palette.marker)
-                )
-            }
+            // The three parts are drawn separately and placed by hand. As one string the
+            // bidi algorithm reorders the arcs and the number depending on the text around
+            // them, which put the number outside its arcs on some lines; placed by hand the
+            // number is always between them and centred.
             val opticalCentre = baseline - sizePx * 0.30f
+            val arcInk = 1.163f    // the ornate pair's ink height, in em, in this face
+            val digitInk = 0.662f  // an Arabic-Indic digit's ink height, in em
+            val emArc = sizePx / arcInk
+            val pairHeight = arcInk * emArc
+            // The number is set from the pair's inner height, which is about half the
+            // pair's outer height, and never wider than the space between the arcs.
+            val emDigit = (pairHeight * 0.50f) / digitInk
+            val arcLayout = measurer.measure(
+                AnnotatedString("\uFD3E"),
+                TextStyle(fontFamily = family, fontSize = emArc.toSp(), color = palette.marker)
+            )
+            val arcLayoutEnd = measurer.measure(
+                AnnotatedString("\uFD3F"),
+                TextStyle(fontFamily = family, fontSize = emArc.toSp(), color = palette.marker)
+            )
+            val digitLayout = measurer.measure(
+                AnnotatedString(digits),
+                TextStyle(fontFamily = family, fontSize = emDigit.toSp(), color = palette.marker)
+            )
+            val wArc = arcLayout.size.width.toFloat()
+            val wDigit = digitLayout.size.width.toFloat()
+            val total = wArc * 2f + wDigit
+            // The pair may not run into its neighbours: it is held inside its own slot.
+            val room = slot - 2f * rowHeight * WORD_GAP_FLOOR
+            val scale = if (total > room && total > 0f) room / total else 1f
+            val dw = wDigit * scale
+            // Right arc, number, left arc: the number is centred between the two arcs and
+            // the pair is centred on the marker's own centre.
             drawText(
-                textLayoutResult = marker,
+                textLayoutResult = arcLayout,
                 topLeft = Offset(
-                    cx - marker.size.width / 2f,
-                    opticalCentre - marker.size.height / 2f
+                    cx - dw / 2f - wArc * scale,
+                    opticalCentre - arcLayout.size.height / 2f
                 )
+            )
+            drawText(
+                textLayoutResult = digitLayout,
+                topLeft = Offset(cx - dw / 2f, opticalCentre - digitLayout.size.height / 2f)
+            )
+            drawText(
+                textLayoutResult = arcLayoutEnd,
+                topLeft = Offset(cx + dw / 2f, opticalCentre - arcLayoutEnd.size.height / 2f)
             )
         }
     }
