@@ -49,7 +49,10 @@ class AudioDeviceTest {
         app = ApplicationProvider.getApplicationContext()
         device = UiDevice.getInstance(InstrumentationRegistry.getInstrumentation())
         locator().seeder.seedIfNeeded()
-        player = locator().player
+        // Built on the main thread, which is the thread the player expects to be
+        // created and touched on; building it here on the instrumentation thread is
+        // what the first run tripped over.
+        player = onMain { locator().player }
         reciter = locator().audioRepository.reciter("minshawi")
             ?: locator().audioRepository.defaultReciter()
         val download = DownloadSurahUseCase(locator().audioRepository)
