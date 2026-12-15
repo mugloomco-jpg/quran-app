@@ -54,7 +54,7 @@ internal fun stripKashida(text: String): String = text.replace(KASHIDA.toString(
  */
 internal fun withKashida(word: String, sites: List<Int>, count: Int): String {
     if (sites.isEmpty() || count <= 0) return word
-    val take = count.coerceAtMost(sites.size)
+    val take = count
     val perSite = take / sites.size
     val extra = take % sites.size
     val at = HashMap<Int, Int>(sites.size)
