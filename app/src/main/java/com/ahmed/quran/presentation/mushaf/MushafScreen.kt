@@ -768,7 +768,11 @@ private fun rosetteRadius(rowHeight: Float): Float = rowHeight * 0.245f
 internal const val WORD_GAP_FLOOR = 0.09f
 
 private fun rosetteSlot(rowHeight: Float): Float =
-    rosetteRadius(rowHeight) * 2f + 2f * rowHeight * WORD_GAP_FLOOR
+    // The marker is the Uthmani ornate pair now, not the star: the pair and a two-digit
+    // number between its arcs measure 2.6 em across, so its slot is set from that rather
+    // than from a circle's diameter. One slot width for every line keeps the placement and
+    // the line-width measurement in step.
+    rowHeight * 1.02f
 
 /** The width a line needs at a given size: its words, its rosettes and its gaps. */
 private fun lineNaturalWidth(
@@ -920,23 +924,14 @@ private fun DrawScope.drawLine(
             // and the pair's own inner height sets its size.
             val digits = ArabicText.toArabicDigits(number)
             val markerText = "\uFD3E" + digits + "\uFD3F"
-            val markerPaint = android.graphics.Paint().apply {
-                isAntiAlias = true
-                textSize = 100f
-                typeface?.let { this.typeface = it }
-            }
-            // The pair sits in the line's optical band: as tall as the letter bodies with
-            // their marks, never taller than the line.
-            val inkTarget = sizePx * 1.00f
-            val inkAt100 = inkBounds(markerPaint, markerText).height().toFloat().coerceAtLeast(1f)
-            var em = 100f * (inkTarget / inkAt100)
+            // The pair fills its slot: the slot is 2.6 em of the pair's own font across,
+            // which puts the pair's outer height at about the letter bodies with their
+            // marks, so the number between the arcs is set by the pair's inner height.
+            var em = (slot - 2f * rowHeight * WORD_GAP_FLOOR) / 2.6f
             var marker = measurer.measure(
                 AnnotatedString(markerText),
                 TextStyle(fontFamily = family, fontSize = em.toSp(), color = palette.marker)
             )
-            // It lives in its own slot and never in the justification: it is not a word and
-            // it never takes kashida. If a two-digit pair is wider than the slot, the pair
-            // is taken down until it fits, so it cannot run into its neighbours.
             val room = slot - 2f * rowHeight * WORD_GAP_FLOOR
             if (marker.size.width > room && marker.size.width > 0) {
                 em *= room / marker.size.width.toFloat()
