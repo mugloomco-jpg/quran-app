@@ -521,13 +521,34 @@ fun MushafPageView(
         val footerHalfH = pageNumberHalfHeight(measurer, page.number, w)
         val footerTop = footerCy - footerHalfH
         val gap = h * 0.012f
+        val bandRows = HashMap<Int, Int>()
+        val basmalaRows = HashSet<Int>()
+        val firstContentRow = page.lines.indexOfFirst { it.tokens.isNotEmpty() }
+        surahStart.forEach { (startRow, surahNumber) ->
+            // The surah that opens the page is named in the page header band already.
+            if (startRow != firstContentRow) bandRowOf(startRow)?.let { bandRows[it] = surahNumber }
+            // Al-Fatiha's basmala is its first ayah and At-Tawbah has none, so neither
+            // gets a basmala row of its own; every other surah does.
+            if (surahNumber != 1 && surahNumber != 9) {
+                basmalaRowOf(startRow)?.let { basmalaRows.add(it) }
+            }
+        }
+        // A page whose text stops well above the foot - the opening page of a short surah,
+        // Al-Fatiha above all - is set out over the whole text area instead of leaving the
+        // bottom third empty, the way the print opens the book.
+        val lastUsedRow = maxOf(
+            page.lines.indexOfLast { it.tokens.isNotEmpty() },
+            bandRows.keys.maxOrNull() ?: -1,
+            basmalaRows.maxOrNull() ?: -1
+        ) + 1
+        val usedRows = if (lastUsedRow in 1 until rows.size) lastUsedRow else rows.size
         // The last row's ink - its descenders and the foot of its rosette - hangs about
         // a fifth of a row below the nominal bottom of the text area, so that much is
         // taken off as well and the clearance is measured from the ink, not the grid.
         val provisionalBottom = footerTop - gap
-        val provisionalRow = (provisionalBottom - textTop) / rows.size
+        val provisionalRow = (provisionalBottom - textTop) / usedRows
         val textBottom = provisionalBottom - provisionalRow * 0.22f
-        val rowHeight = (textBottom - textTop) / rows.size
+        val rowHeight = (textBottom - textTop) / usedRows
         val available = right - left
 
         // One size for the whole page. It is set so the page's typical line fills the
@@ -553,19 +574,6 @@ fun MushafPageView(
         sizePx = min(sizePx, rowHeight / 1.35f)
         val style = wordStyle(sizePx, mushafFont)
         val space = spaceWidth(measurer, style)
-
-        val bandRows = HashMap<Int, Int>()
-        val basmalaRows = HashSet<Int>()
-        val firstContentRow = page.lines.indexOfFirst { it.tokens.isNotEmpty() }
-        surahStart.forEach { (startRow, surahNumber) ->
-            // The surah that opens the page is named in the page header band already.
-            if (startRow != firstContentRow) bandRowOf(startRow)?.let { bandRows[it] = surahNumber }
-            // Al-Fatiha's basmala is its first ayah and At-Tawbah has none, so neither
-            // gets a basmala row of its own; every other surah does.
-            if (surahNumber != 1 && surahNumber != 9) {
-                basmalaRowOf(startRow)?.let { basmalaRows.add(it) }
-            }
-        }
 
         rows.forEachIndexed { index, line ->
             val baseline = textTop + index * rowHeight + rowHeight * 0.78f
@@ -638,7 +646,7 @@ private fun lineWords(line: MushafLine): List<LineWord> {
 }
 
 /** Sized from the page's own type, so every rosette on the page is the same size. */
-private fun rosetteRadius(sizePx: Float): Float = (sizePx * 1.2f * 0.26f).coerceAtLeast(9f)
+private fun rosetteRadius(sizePx: Float): Float = (sizePx * 0.38f).coerceAtLeast(10f)
 
 /** The width a line needs at a given size: its words, its rosettes and its gaps. */
 private fun lineNaturalWidth(
@@ -724,11 +732,22 @@ private fun DrawScope.drawLine(
             val typeHeight = layout?.size?.height?.toFloat() ?: (sizePx * 1.2f)
             val cy = baseline - typeHeight * 0.16f
             drawRosette(Offset(word.markerCenterX, cy), radius, palette)
-            val em = radius * 0.95f
-            val label = measurer.measure(
-                AnnotatedString(ArabicText.toArabicDigits(number)),
+            // The number is set as large as the rosette holds: the print's marker is read
+            // at the page's own size, not as a speck inside a ring.
+            val digits = ArabicText.toArabicDigits(number)
+            var em = radius * 1.35f
+            var label = measurer.measure(
+                AnnotatedString(digits),
                 TextStyle(fontFamily = family, fontSize = em.toSp(), color = palette.ink)
             )
+            val room = radius * 1.5f
+            if (label.size.width > room) {
+                em *= room / label.size.width
+                label = measurer.measure(
+                    AnnotatedString(digits),
+                    TextStyle(fontFamily = family, fontSize = em.toSp(), color = palette.ink)
+                )
+            }
             drawText(
                 textLayoutResult = label,
                 topLeft = Offset(
@@ -795,7 +814,7 @@ private fun DrawScope.drawBasmala(
 ) {
     val layout = measurer.measure(
         AnnotatedString("\u0628\u0650\u0633\u0645\u0650 \u0671\u0644\u0644\u064E\u0651\u0647\u0650 \u0671\u0644\u0631\u064E\u0651\u062D\u0645\u064E\u0670\u0646\u0650 \u0671\u0644\u0631\u064E\u0651\u062D\u0650\u064A\u0645\u0650"),
-        TextStyle(fontFamily = family, fontSize = (sizePx * 0.92f).sp, color = palette.marker)
+        TextStyle(fontFamily = family, fontSize = sizePx.sp, color = palette.marker)
     )
     drawText(
         textLayoutResult = layout,
