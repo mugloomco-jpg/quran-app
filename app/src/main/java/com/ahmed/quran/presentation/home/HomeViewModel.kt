@@ -58,8 +58,11 @@ class HomeViewModel(
         val hour12 = if (hour24 == 0) 12 else if (hour24 > 12) hour24 - 12 else hour24
         val clock = ArabicText.clock(hour12, next.at.minute)
         val suffix = if (next.at.hour < 12) "ص" else "م"
-        val left = if (hours > 0) "باقي ${ArabicText.toArabicDigits(hours.toInt())} س ${ArabicText.toArabicDigits(mins.toInt())} د"
-        else "باقي ${ArabicText.toArabicDigits(mins.toInt())} د"
+        // The number and its unit are kept as one token, and the space before the unit
+        // is dropped, so the phrase cannot leave a lone "د" on a line of its own in a
+        // card this narrow.
+        val left = if (hours > 0) "باقي ${ArabicText.toArabicDigits(hours.toInt())}س ${ArabicText.toArabicDigits(mins.toInt())}د"
+        else "باقي ${ArabicText.toArabicDigits(mins.toInt())}د"
         return "${next.prayer.labelArabic} $clock $suffix · $left"
     }
 }
