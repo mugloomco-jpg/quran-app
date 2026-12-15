@@ -722,26 +722,9 @@ private fun DrawScope.drawLine(
     // Ink, not the advance box: an Arabic word's last letter runs past the box it measures
     // in, so a line placed by the box shows short at one end and long at the other. These
     // are the tight bounds of what is actually drawn.
-    // Ink, taken from the very layouts that are drawn, character box by character box: an
-    // Arabic word's last letter runs past the box the text engine reports for it, so a line
-    // placed by that box ends short at one margin and past the other. Placing by the ink is
-    // what makes every line start and end exactly on the measure.
-    val inkBoxes = layouts.map { layout ->
-        if (layout == null || layout.layoutInput.text.isEmpty()) android.graphics.RectF()
-        else {
-            var l = Float.MAX_VALUE; var r = -Float.MAX_VALUE
-            var t = Float.MAX_VALUE; var b = -Float.MAX_VALUE
-            for (i in 0 until layout.layoutInput.text.length) {
-                val box = layout.getBoundingBox(i)
-                if (box.right <= box.left && box.bottom <= box.top) continue
-                l = minOf(l, box.left); r = maxOf(r, box.right)
-                t = minOf(t, box.top); b = maxOf(b, box.bottom)
-            }
-            if (r < l) android.graphics.RectF() else android.graphics.RectF(l, t, r, b)
-        }
-    }
-    val inkLefts = inkBoxes.map { it.left }
-    val widths = inkBoxes.map { it.width() }
+    val inkRects = words.map { inkBounds(inkPaint, it.text) }
+    val inkLefts = inkRects.map { it.left.toFloat() }
+    val widths = inkRects.map { it.width().toFloat() }
     val slots = words.count { it.markerAfter != null }
     val natural = widths.sum() + slot * slots + space * (words.size - 1)
     val leftover = available - natural
