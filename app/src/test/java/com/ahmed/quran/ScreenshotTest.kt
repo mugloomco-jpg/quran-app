@@ -380,6 +380,27 @@ class ScreenshotTest {
         }
     }
 
+    /** Page 585 (Abasa, juz 30) and the last page, 604 (Al-Ikhlas, Al-Falaq, An-Nas). */
+    @Test
+    fun mushaf_page_585_phone() {
+        val p = page(585)
+        render("13-mushaf-page-585-phone") {
+            Box(Modifier.fillMaxSize().background(PagePalette.Gold.ground)) {
+                MushafPageView(page = p, palette = PagePalette.Gold, surah = surah(80, "سُورَةُ عَبَسَ"), juz = 30)
+            }
+        }
+    }
+
+    @Test
+    fun mushaf_page_604_phone() {
+        val p = page(604)
+        render("14-mushaf-page-604-phone") {
+            Box(Modifier.fillMaxSize().background(PagePalette.Gold.ground)) {
+                MushafPageView(page = p, palette = PagePalette.Gold, surah = surah(112, "سُورَةُ الإِخْلَاصِ"), juz = 30)
+            }
+        }
+    }
+
     @Test
     fun home_photo_sultanahmet() = renderHome(
         "11-home-sultanahmet",

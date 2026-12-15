@@ -505,25 +505,19 @@ fun MushafPageView(page: MushafPage, palette: PagePalette, surah: Surah?, juz: I
         val rowHeight = (textBottom - textTop) / rows.size
         val available = right - left
 
-        // One size for the whole page. The median line is set to the full measure and
-        // each line is then scaled sideways on its own so it meets both margins. A line
-        // is always drawn as one string, so scaling changes its width only: the words
-        // keep the spacing the font gives them and nothing is pushed apart.
+        // One size for the whole page, chosen so the widest line fits the measure.
+        // Nothing is scaled per line afterwards: every line is drawn at this size,
+        // first line to last, and each line is then set to the full measure by
+        // spreading its own word gaps. A line is never squeezed sideways, which is
+        // what made the foot of a page look thin, and never shrunk to fit.
         val probe = min(rowHeight / 1.75f, w * 0.062f)
         val probeStyle = wordStyle(probe, mushafFont)
-        val probeWidths = content.map { lineWidth(measurer, it, probeStyle, probe) }.sorted()
-        val median = probeWidths.getOrElse(probeWidths.size / 2) { 0f }
-        var sizePx = if (median > 0f) probe * (available / median) else probe
-        val widestAtProbe = probeWidths.lastOrNull() ?: 0f
-        if (widestAtProbe > 0f) {
-            val widestNow = widestAtProbe * (sizePx / probe)
-            // The widest line may compress a little, never more than this.
-            if (widestNow > available && available / widestNow < 0.82f) {
-                sizePx *= (available / widestNow) / 0.82f
-            }
-        }
+        val probeSpace = spaceWidth(measurer, probeStyle)
+        val widest = content.maxOfOrNull { lineNaturalWidth(measurer, it, probeStyle, probe, probeSpace) } ?: 0f
+        var sizePx = if (widest > 0f) probe * (available / widest) else probe
         sizePx = min(sizePx, rowHeight / 1.35f)
         val style = wordStyle(sizePx, mushafFont)
+        val space = spaceWidth(measurer, style)
 
         rows.forEachIndexed { index, line ->
             val baseline = textTop + index * rowHeight + rowHeight * 0.78f
@@ -539,7 +533,8 @@ fun MushafPageView(page: MushafPage, palette: PagePalette, surah: Surah?, juz: I
                     right = right,
                     baseline = baseline,
                     sizePx = sizePx,
-                    family = mushafFont
+                    family = mushafFont,
+                    space = space
                 )
             }
         }
@@ -554,42 +549,59 @@ private fun wordStyle(sizePx: Float, family: androidx.compose.ui.text.font.FontF
     color = Color.Unspecified
 )
 
-/** A line ready to draw: its text plus where each ayah rosette sits in it. */
-private class MarkedLine(val text: AnnotatedString, val markers: List<Marker>) {
-    class Marker(val start: Int, val end: Int, val number: Int)
+private fun spaceWidth(measurer: TextMeasurer, style: TextStyle): Float =
+    measurer.measure(AnnotatedString(" "), style).size.width.toFloat()
+
+/** One word of a line, with the ayah number that follows it, if one does. */
+private class LineWord(val text: String, val markerAfter: Int?)
+
+/** A line as its words, each carrying the rosette number that comes after it. */
+private fun lineWords(line: MushafLine): List<LineWord> {
+    val out = ArrayList<LineWord>(line.tokens.size)
+    for (token in line.tokens) {
+        when (token) {
+            is MushafToken.Word -> out.add(LineWord(token.text, null))
+            is MushafToken.AyahMarker ->
+                if (out.isNotEmpty() && out.last().markerAfter == null) {
+                    out[out.size - 1] = LineWord(out.last().text, token.ayahNumber)
+                } else {
+                    out.add(LineWord("", token.ayahNumber))
+                }
+        }
+    }
+    return out
+}
+
+/** Sized from the page's own type, so every rosette on the page is the same size. */
+private fun rosetteRadius(sizePx: Float): Float = (sizePx * 1.2f * 0.26f).coerceAtLeast(9f)
+
+/** The width a line needs at a given size: its words, its rosettes and its gaps. */
+private fun lineNaturalWidth(
+    measurer: TextMeasurer,
+    line: MushafLine,
+    style: TextStyle,
+    sizePx: Float,
+    space: Float
+): Float {
+    val words = lineWords(line)
+    if (words.isEmpty()) return 0f
+    val slot = rosetteRadius(sizePx) * 2f
+    var total = 0f
+    words.forEach { w ->
+        if (w.text.isNotEmpty()) {
+            total += measurer.measure(AnnotatedString(w.text), style).size.width.toFloat()
+        }
+        if (w.markerAfter != null) total += slot
+    }
+    return total + space * (words.size - 1)
 }
 
 /**
- * One printed line as a single string, so the font decides the spacing between the
- * words. The ayah number rides at the end of the line it belongs to; its rosette is
- * drawn behind the number, not printed as a glyph.
+ * One printed line, set to the full measure. The words keep the size they were given
+ * and the leftover width is shared evenly between the gaps, so the line reaches both
+ * margins without any of its letters being stretched or squeezed. The ayah rosette
+ * sits in its own slot after the word it belongs to.
  */
-private fun markedLine(line: MushafLine, sizePx: Float): MarkedLine {
-    val builder = AnnotatedString.Builder()
-    val markers = mutableListOf<MarkedLine.Marker>()
-    line.tokens.forEach { token ->
-        when (token) {
-            is MushafToken.Word -> {
-                if (builder.length > 0) builder.append(' ')
-                builder.append(token.text)
-            }
-            is MushafToken.AyahMarker -> {
-                // A no-break space keeps the rosette with the word before it, so it
-                // can never be left alone at the start of a line.
-                // The number itself is drawn inside the rosette, not as text in the
-                // line, so its size and its gold are ours to control.
-                val start = builder.length
-                builder.append('\u2003')
-                markers.add(MarkedLine.Marker(start, builder.length, token.ayahNumber))
-            }
-        }
-    }
-    return MarkedLine(builder.toAnnotatedString(), markers)
-}
-
-private fun lineWidth(measurer: TextMeasurer, line: MushafLine, style: TextStyle, sizePx: Float): Float =
-    measurer.measure(markedLine(line, sizePx).text, style).size.width.toFloat()
-
 private fun DrawScope.drawLine(
     measurer: TextMeasurer,
     line: MushafLine,
@@ -599,85 +611,52 @@ private fun DrawScope.drawLine(
     right: Float,
     baseline: Float,
     sizePx: Float,
-    family: androidx.compose.ui.text.font.FontFamily
+    family: androidx.compose.ui.text.font.FontFamily,
+    space: Float
 ) {
+    val words = lineWords(line)
+    if (words.isEmpty()) return
     val available = right - left
     if (available <= 0f) return
-    val marked = markedLine(line, sizePx)
-    val layout = measurer.measure(marked.text, style.copy(color = palette.ink))
-    val width = layout.size.width.toFloat()
-    if (width <= 0f) return
-    val top = baseline - layout.firstBaseline
 
-    // A short line - the closing line of a page or a surah - is centred and never
-    // stretched: a printed page does not pad its last line out to the margin.
-    if (width < available * 0.62f) {
-        val shift = left + (available - width) / 2f
-        withTransform({ translate(shift, top) }) {
-            drawText(textLayoutResult = layout, topLeft = Offset.Zero)
-            drawRosettes(measurer, marked, layout, palette, sizePx, family)
+    val radius = rosetteRadius(sizePx)
+    val slot = radius * 2f
+    val layouts = words.map {
+        if (it.text.isEmpty()) null else measurer.measure(AnnotatedString(it.text), style.copy(color = palette.ink))
+    }
+    val widths = layouts.map { it?.size?.width?.toFloat() ?: 0f }
+    val slots = words.count { it.markerAfter != null }
+    val natural = widths.sum() + slot * slots + space * (words.size - 1)
+    val gap = if (words.size > 1) space + (available - natural) / (words.size - 1) else 0f
+
+    var x = if (words.size == 1) left + (available - natural) / 2f else left
+    words.forEachIndexed { i, word ->
+        val layout = layouts[i]
+        if (layout != null) {
+            drawText(textLayoutResult = layout, topLeft = Offset(x, baseline - layout.firstBaseline))
+            x += widths[i]
         }
-        return
-    }
-    // Every other line is drawn whole and scaled sideways to meet both margins, so
-    // the words stay evenly spaced instead of being pushed apart.
-    val sx = (available / width).coerceIn(0.82f, 1.24f)
-    withTransform({
-        translate(left, top)
-        scale(sx, 1f, Offset.Zero)
-    }) {
-        drawText(textLayoutResult = layout, topLeft = Offset.Zero)
-        // Drawn after the words, so the number sits on top of the page instead of
-        // being painted over by the letters around it.
-        drawRosettes(measurer, marked, layout, palette, sizePx, family)
-    }
-}
-
-/** The rosette that carries an ayah number, drawn behind the number itself. */
-private fun DrawScope.drawRosettes(
-    measurer: TextMeasurer,
-    marked: MarkedLine,
-    layout: androidx.compose.ui.text.TextLayoutResult,
-    palette: PagePalette,
-    sizePx: Float,
-    family: androidx.compose.ui.text.font.FontFamily
-) {
-    if (marked.markers.isEmpty()) return
-    val baseline = layout.getLineBaseline(0)
-    val typeHeight = layout.size.height.toFloat().coerceAtLeast(sizePx)
-    marked.markers.forEach { marker ->
-        val start = marker.start.coerceIn(0, layout.layoutInput.text.length)
-        val end = marker.end.coerceIn(0, layout.layoutInput.text.length)
-        val x0 = layout.getHorizontalPosition(start, false)
-        val x1 = layout.getHorizontalPosition(end, false)
-        // Sized from the line's own type, not from the gap the font gives the space:
-        // that gap is far narrower than the mark, and the number inside it vanished.
-        val radius = (typeHeight * 0.26f).coerceAtLeast(9f)
-        val cx = (x0 + x1) / 2f
-        // Centred on the line's words, not above them: measured against the render, the
-        // marks sat 12 px high, which is 0.11 of the line box, so the centre is taken at
-        // 0.16 of the line box above the baseline instead of 0.273.
-        val cy = baseline - typeHeight * 0.16f
-        drawRosette(Offset(cx, cy), radius, palette)
-        // Small enough to sit inside the mark's open centre: at a full em the digits
-        // overflowed the gold and ran into the words on either side.
-        // Sized in real pixels (toSp converts through the density the measurer uses).
-        // The font's digits are 0.64 em tall with their ink centred 0.225 em above the
-        // baseline. An em of 0.95 radii makes the digit 0.61 of the mark's radius, just
-        // over half the open centre's diameter, so it reads clearly with clear space
-        // between it and the mark's inner edge.
-        val em = radius * 0.95f
-        val label = measurer.measure(
-            AnnotatedString(ArabicText.toArabicDigits(marker.number)),
-            TextStyle(fontFamily = family, fontSize = em.toSp(), color = palette.ink)
-        )
-        drawText(
-            textLayoutResult = label,
-            topLeft = Offset(
-                cx - label.size.width / 2f,
-                cy + em * 0.225f - label.getLineBaseline(0)
+        val number = word.markerAfter
+        if (number != null) {
+            val cx = x + slot / 2f
+            val typeHeight = layout?.size?.height?.toFloat() ?: (sizePx * 1.2f)
+            val cy = baseline - typeHeight * 0.16f
+            drawRosette(Offset(cx, cy), radius, palette)
+            val em = radius * 0.95f
+            val label = measurer.measure(
+                AnnotatedString(ArabicText.toArabicDigits(number)),
+                TextStyle(fontFamily = family, fontSize = em.toSp(), color = palette.ink)
             )
-        )
+            drawText(
+                textLayoutResult = label,
+                topLeft = Offset(
+                    cx - label.size.width / 2f,
+                    cy + em * 0.225f - label.getLineBaseline(0)
+                )
+            )
+            x += slot
+        }
+        if (i < words.size - 1) x += gap
     }
 }
 
