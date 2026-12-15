@@ -48,6 +48,7 @@ import com.ahmed.quran.presentation.components.AyahRow
 import com.ahmed.quran.presentation.components.BasmalaLine
 import com.ahmed.quran.presentation.home.HomeContent
 import com.ahmed.quran.presentation.mushaf.MushafPageView
+import com.ahmed.quran.presentation.mushaf.MushafTopBar
 import com.ahmed.quran.presentation.prayer.PrayerTimeRow
 import com.ahmed.quran.presentation.reader.AyahActionSheetContent
 import com.ahmed.quran.presentation.theme.PagePalette
@@ -462,6 +463,18 @@ class ScreenshotTest {
                         Icon(Icons.AutoMirrored.Filled.List, null, modifier = Modifier.size(20.dp))
                     }
                 }
+            }
+        }
+    }
+
+    /** The reading screen's real header, over the page, as a tap shows it. */
+    @Test
+    fun mushaf_reader_header_real() {
+        val p = page(585)
+        render("25-mushaf-reader-header") {
+            Box(Modifier.fillMaxSize().background(PagePalette.Gold.ground)) {
+                MushafPageView(page = p, palette = PagePalette.Gold, surah = surah(80, "سُورَةُ عَبَسَ"), juz = 30)
+                MushafTopBar(pageNumber = 585, onBack = {}, onOpenIndex = {})
             }
         }
     }

@@ -274,7 +274,7 @@ private fun ZoomControls(
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun MushafTopBar(pageNumber: Int?, onBack: () -> Unit, onOpenIndex: () -> Unit) {
+internal fun MushafTopBar(pageNumber: Int?, onBack: () -> Unit, onOpenIndex: () -> Unit) {
     TopAppBar(
         title = {
             Text(
