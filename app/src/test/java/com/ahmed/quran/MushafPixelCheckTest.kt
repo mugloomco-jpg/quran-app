@@ -58,7 +58,11 @@ class MushafPixelCheckTest {
         MushafPageRepositoryImpl(RuntimeEnvironment.getApplication(), DefaultAppDispatchers).page(number)
     }
 
-    private fun renderPage(page: MushafPage, sink: MutableList<MushafLineMeasure>): Bitmap {
+    private fun renderPage(
+        page: MushafPage,
+        sink: MutableList<MushafLineMeasure>,
+        drawQuranText: Boolean = true
+    ): Bitmap {
         val activity = Robolectric.buildActivity(ComponentActivity::class.java).setup().get()
         val view = ComposeView(activity).apply {
             setContent {
@@ -69,6 +73,7 @@ class MushafPixelCheckTest {
                             palette = PagePalette.Gold,
                             surah = null,
                             juz = null,
+                            drawQuranText = drawQuranText,
                             onLineMeasured = { sink.add(it) }
                         )
                     }
@@ -230,6 +235,35 @@ class MushafPixelCheckTest {
         return FrameBand(left, right, top, bottom)
     }
 
+
+    /** Where the Qur'an text's ink reaches, by comparing the page with its frame-only twin. */
+    private class TextInk(val left: Int, val right: Int, val top: Int, val bottom: Int)
+
+    private fun textInk(text: IntArray, bare: IntArray, w: Int, h: Int): TextInk? {
+        var left = Int.MAX_VALUE
+        var right = Int.MIN_VALUE
+        var top = Int.MAX_VALUE
+        var bottom = Int.MIN_VALUE
+        for (y in 0 until h) {
+            val row = y * w
+            for (x in 0 until w) {
+                val c = text[row + x]
+                val lum = lumOf(c)
+                if (lum >= 110) continue
+                // Ink that the frame-only page does not have is the text, whatever the frame
+                // is doing underneath it. This cannot be fooled by which rule is which.
+                if (lumOf(bare[row + x]) - lum > 20) {
+                    if (x < left) left = x
+                    if (x > right) right = x
+                    if (y < top) top = y
+                    if (y > bottom) bottom = y
+                }
+            }
+        }
+        if (right < left) return null
+        return TextInk(left, right, top, bottom)
+    }
+
     @Test
     fun everyPageOfTheMushafIsSetToTheMeasure() {
         val dir = File("build/screenshots").apply { mkdirs() }
@@ -256,6 +290,13 @@ class MushafPixelCheckTest {
         var worstFrameTopAt = ""
         var worstFrameBottomPx = Float.MAX_VALUE
         var worstFrameBottomAt = ""
+        // The text's real reach, read by diffing the page against its own frame-only twin.
+        var worstOverhangPx = Float.MIN_VALUE
+        var worstOverhangAt = ""
+        var worstMarkerOffset = 0f
+        var worstMarkerOffsetAt = ""
+        var markersOffTheirRow = 0
+        var markersTotal = 0
         var page1LinesSeparable = false
         val perPage = JSONObject()
         val violations = ArrayList<String>()
@@ -266,6 +307,22 @@ class MushafPixelCheckTest {
             // The canvas draws twice, so each line is reported twice; keep one per row.
             val measures = raw.groupBy { it.rowIndex }.values.map { it.last() }.sortedBy { it.rowIndex }
             val px = pixelsOf(bitmap)
+            val bareBitmap = renderPage(page(n), ArrayList(), drawQuranText = false)
+            val barePx = pixelsOf(bareBitmap)
+            val ink = textInk(px, barePx, bitmap.width, bitmap.height)
+            bareBitmap.recycle()
+            if (ink != null && measures.isNotEmpty()) {
+                val m0 = measures.first()
+                val overhang = maxOf(m0.measureLeft - ink.left, ink.right - m0.measureRight)
+                if (overhang > worstOverhangPx) {
+                    worstOverhangPx = overhang
+                    worstOverhangAt = "page $n (ink x ${ink.left}..${ink.right}, measure ${m0.measureLeft}..${m0.measureRight})"
+                }
+                // One pixel of antialiasing, as everywhere else in this file.
+                if (overhang > 1f) {
+                    violations.add("text ink ${overhang}px outside the measure on page $n (x ${ink.left}..${ink.right})")
+                }
+            }
             // The frame is read off the render itself: the columns and rows that are dark
             // for almost the whole page are its rules, everything else dark is ink. The
             // measure was derived from the frame, but nothing checked that the ink actually
@@ -288,6 +345,16 @@ class MushafPixelCheckTest {
             var pageShort = 0
             for (m in measures) {
                 lines++
+                if (m.markerCount > 0) {
+                    markersTotal += m.markerCount
+                    if (abs(m.markerWorstOffset) > abs(worstMarkerOffset)) {
+                        worstMarkerOffset = m.markerWorstOffset
+                        worstMarkerOffsetAt = "page $n row ${m.rowIndex + 1}"
+                    }
+                    if (abs(m.markerWorstOffset) > m.rowHeight * 0.25f) {
+                        markersOffTheirRow += m.markerCount
+                    }
+                }
                 val frameBand = if (leftRule >= 0f && rightRule >= 0f && topRule >= 0f && bottomRule >= 0f) {
                     inkInBand(
                         px, bitmap.width, bitmap.height, m, frameCol, frameRow,
@@ -402,6 +469,12 @@ class MushafPixelCheckTest {
             .put("frameTopSlackAt", worstFrameTopAt)
             .put("frameBottomSlackPx", worstFrameBottomPx)
             .put("frameBottomSlackAt", worstFrameBottomAt)
+            .put("textOverhangPx", worstOverhangPx)
+            .put("textOverhangAt", worstOverhangAt)
+            .put("markerWorstOffsetPx", worstMarkerOffset)
+            .put("markerWorstOffsetAt", worstMarkerOffsetAt)
+            .put("markersTotal", markersTotal)
+            .put("markersMoreThanQuarterRowOffTheirRow", markersOffTheirRow)
             .put("page1LinesSeparable", page1LinesSeparable)
             .put("violations", violations.size)
             .put("firstViolations", violations.take(40))

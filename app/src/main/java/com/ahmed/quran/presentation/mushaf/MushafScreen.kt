@@ -98,6 +98,7 @@ import com.ahmed.quran.domain.model.Surah
 import com.ahmed.quran.presentation.components.LoadingState
 import com.ahmed.quran.presentation.theme.PagePalette
 import com.ahmed.quran.presentation.theme.QuranFontFamily
+import kotlin.math.abs
 import kotlin.math.cos
 import kotlin.math.min
 import kotlin.math.sin
@@ -459,7 +460,11 @@ data class MushafLineMeasure(
     val measureRight: Float,
     val wordCount: Int,
     val baseline: Float,
-    val rowHeight: Float
+    val rowHeight: Float,
+    /** How far the worst ayah marker on this line sits from its own row's ink centre. */
+    val markerWorstOffset: Float = 0f,
+    /** How many ayah markers this line carries. */
+    val markerCount: Int = 0
 )
 
 @Composable
@@ -470,6 +475,8 @@ fun MushafPageView(
     juz: Int? = null,
     surahNames: Map<Int, String> = emptyMap(),
     ayahCounts: Map<Int, Int> = emptyMap(),
+    /** False draws the page's furniture only: the frame, the bands, the page number. */
+    drawQuranText: Boolean = true,
     onLineMeasured: ((MushafLineMeasure) -> Unit)? = null
 ) {
     val measurer = rememberTextMeasurer()
@@ -664,6 +671,8 @@ fun MushafPageView(
                     w = w,
                     typeface = mushafTypeface
                 )
+            } else if (!drawQuranText) {
+                // A frame-only reference: the furniture is drawn, the Qur'an text is not.
             } else if (basmalaRows.contains(index)) {
                 // The print sets the basmala at the body size even on the display page:
                 // it spans about 0.45 of the measure there, against the Fatiha's full measure.
@@ -883,6 +892,13 @@ private fun DrawScope.drawLine(
 
     val layouts = texts.map { if (it.isEmpty()) null else measurer.measure(AnnotatedString(it), inkStyle) }
     val inkLefts = texts.map { inkBounds(inkPaint, it).left.toFloat() }
+    // The row's own ink centre, so each ayah marker can be held to the line it belongs to:
+    // a marker that sits half a row above its words reads as a marker floating between rows.
+    val rowInkTop = texts.indices.minOfOrNull { inkBounds(inkPaint, texts[it]).top }?.toFloat() ?: 0f
+    val rowInkBottom = texts.indices.maxOfOrNull { inkBounds(inkPaint, texts[it]).bottom }?.toFloat() ?: 0f
+    val rowInkCentre = baseline + (rowInkTop + rowInkBottom) / 2f
+    var markerWorstOffset = 0f
+    var markerCount = 0
 
     // The words are placed right to left by placeLine, which is pure arithmetic and is
     // checked over every page of the mushaf by the unit test, so a mirrored line cannot
@@ -933,6 +949,9 @@ private fun DrawScope.drawLine(
             // between the two arcs as one run, so it is centred in the pair by construction
             // and the pair's own inner height sets its size.
             val digits = ArabicText.toArabicDigits(number)
+            markerCount++
+            val markerOffset = (baseline - sizePx * 0.30f) - rowInkCentre
+            if (abs(markerOffset) > abs(markerWorstOffset)) markerWorstOffset = markerOffset
             // The three parts are drawn separately and placed by hand. As one string the
             // bidi algorithm reorders the arcs and the number depending on the text around
             // them, which put the number outside its arcs on some lines; placed by hand the
@@ -1029,7 +1048,9 @@ private fun DrawScope.drawLine(
         measureRight = right,
         wordCount = placed.size,
         baseline = baseline,
-        rowHeight = rowHeight
+        rowHeight = rowHeight,
+        markerWorstOffset = markerWorstOffset,
+        markerCount = markerCount
     )
 }
 
