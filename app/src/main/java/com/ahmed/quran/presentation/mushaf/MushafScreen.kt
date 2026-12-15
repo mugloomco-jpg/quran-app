@@ -570,7 +570,8 @@ fun MushafPageView(
         // share of the page width, so the same setting holds on any screen. The share is
         // measured by MushafTypographyTest, which fails if it stops being the largest size
         // that fits every page.
-        var sizePx = w * MUSHAF_SIZE_RATIO
+        val bodySizePx = w * MUSHAF_SIZE_RATIO
+        var sizePx = bodySizePx
         // Page 1 is a display page in the print: its letter body measures 0.84 of its own
         // line pitch against 0.50 on page 120 and 0.40 on page 144, so the Fatiha is set
         // much larger than the body of the book. It takes the largest size its own widest
@@ -608,7 +609,9 @@ fun MushafPageView(
                     w = w
                 )
             } else if (basmalaRows.contains(index)) {
-                drawBasmala(measurer, palette, mushafFont, left, right, baseline, sizePx)
+                // The print sets the basmala at the body size even on the display page:
+                // it spans about 0.45 of the measure there, against the Fatiha's full measure.
+                drawBasmala(measurer, palette, mushafFont, left, right, baseline, bodySizePx)
             } else if (line != null && line.tokens.isNotEmpty()) {
                 // Every line is set to the measure, the last line of a surah included:
                 // a centred line among justified ones is the one line that does not look
