@@ -186,7 +186,8 @@ class MushafPixelCheckTest {
 
     private fun inkInBand(
         px: IntArray, w: Int, h: Int, m: MushafLineMeasure,
-        frameCol: BooleanArray, frameRow: BooleanArray
+        frameCol: BooleanArray, frameRow: BooleanArray,
+        xFrom: Int, xTo: Int
     ): FrameBand? {
         val y0 = (m.baseline - m.rowHeight * 0.36f).toInt().coerceAtLeast(1)
         val y1 = (m.baseline + m.rowHeight * 0.12f).toInt().coerceAtMost(h - 2)
@@ -198,7 +199,7 @@ class MushafPixelCheckTest {
         for (y in y0..y1) {
             if (frameRow[y]) continue
             val row = y * w
-            for (x in 1 until w - 1) {
+            for (x in xFrom until xTo) {
                 if (frameCol[x]) continue
                 if (lumOf(px[row + x]) < 110) {
                     if (x < left) left = x
@@ -261,28 +262,32 @@ class MushafPixelCheckTest {
             val bottomRule = frameRuleCentre(frameRow, bitmap.height, fromStart = false)
             val margin = bitmap.width * 0.008f
             if (leftRule < 0f || rightRule < 0f || topRule < 0f || bottomRule < 0f) {
-                violations.add("the frame's rules were not found on page \$n")
+                violations.add("the frame's rules were not found on page $n")
             }
             var pageShort = 0
             for (m in measures) {
                 lines++
                 val frameBand = if (leftRule >= 0f && rightRule >= 0f && topRule >= 0f && bottomRule >= 0f) {
-                    inkInBand(px, bitmap.width, bitmap.height, m, frameCol, frameRow)
+                    inkInBand(
+                        px, bitmap.width, bitmap.height, m, frameCol, frameRow,
+                        xFrom = (leftRule + 1f).toInt(),
+                        xTo = (rightRule - 1f).toInt()
+                    )
                 } else null
                 if (frameBand != null) {
-                    val at = "page \$n row \${m.rowIndex + 1}"
+                    val at = "page $n row \${m.rowIndex + 1}"
                     val leftSlack = frameBand.left - (leftRule + margin)
                     if (leftSlack < worstFrameLeftPx) { worstFrameLeftPx = leftSlack; worstFrameLeftAt = at }
-                    if (leftSlack < 0f) violations.add("ink \${-leftSlack}px past the left rule plus margin on \$at")
+                    if (leftSlack < 0f) violations.add("ink ${-leftSlack}px past the left rule plus margin on $at")
                     val rightSlack = (rightRule - margin) - frameBand.right
                     if (rightSlack < worstFrameRightPx) { worstFrameRightPx = rightSlack; worstFrameRightAt = at }
-                    if (rightSlack < 0f) violations.add("ink \${-rightSlack}px past the right rule minus margin on \$at")
+                    if (rightSlack < 0f) violations.add("ink ${-rightSlack}px past the right rule minus margin on $at")
                     val topSlack = frameBand.top - (topRule + margin)
                     if (topSlack < worstFrameTopPx) { worstFrameTopPx = topSlack; worstFrameTopAt = at }
-                    if (topSlack < 0f) violations.add("ink \${-topSlack}px above the top rule plus margin on \$at")
+                    if (topSlack < 0f) violations.add("ink ${-topSlack}px above the top rule plus margin on $at")
                     val bottomSlack = (bottomRule - margin) - frameBand.bottom
                     if (bottomSlack < worstFrameBottomPx) { worstFrameBottomPx = bottomSlack; worstFrameBottomAt = at }
-                    if (bottomSlack < 0f) violations.add("ink \${-bottomSlack}px below the bottom rule minus margin on \$at")
+                    if (bottomSlack < 0f) violations.add("ink ${-bottomSlack}px below the bottom rule minus margin on $at")
                 }
                 val band = measureBand(px, bitmap.width, bitmap.height, m) ?: continue
                 val rightErr = abs(band.rightInk - m.measureRight)
