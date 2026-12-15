@@ -157,7 +157,14 @@ class AudioDeviceTest {
         val media = manager.activeNotifications.first { it.packageName == app.packageName }
         log("NOTIFICATION actions: " + media.notification.actions?.map { it.title?.toString() })
 
-        // Screen off first, without doze: does the recitation keep moving at all?
+        // Screen on first, so a stalled audio clock is told apart from a sleeping device.
+        val onBefore = position()
+        Thread.sleep(6_000)
+        val onAfter = position()
+        log("SCREEN ON: position $onBefore -> $onAfter, playing=${isPlaying()}")
+        assertTrue("playback should advance with the screen on", onAfter > onBefore + 2_000)
+
+        // Screen off, without doze: does the recitation keep moving?
         device.sleep()
         Thread.sleep(2_000)
         val offBefore = position()
