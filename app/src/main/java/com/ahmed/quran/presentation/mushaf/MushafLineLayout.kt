@@ -12,7 +12,14 @@ internal data class PlacedWord(
 }
 
 /**
- * Places one line's words across the measure, right to left, the way Arabic is set:
+ * Places one line's words across the measure, right to left, the way Arabic is set.
+ *
+ * The widths handed in are the words' INK widths, not the widths the text engine reports
+ * for them: an Arabic word's final letter overhangs the box it is measured in, so placing
+ * by the box leaves the line's ink short of the margin on one end and past it on the other.
+ * Placing by the ink is what makes every line end exactly on the measure.
+ *
+ * The line is set as:
  * the first word of the line takes the right margin and each following word is placed
  * to its left. A verse marker is a slot of its own immediately to the left of the word
  * it closes, so it always sits after that word's last letter.

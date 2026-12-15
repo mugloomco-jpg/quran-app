@@ -697,7 +697,11 @@ private fun DrawScope.drawLine(
     val layouts = words.map {
         if (it.text.isEmpty()) null else measurer.measure(AnnotatedString(it.text), style.copy(color = palette.ink))
     }
-    val widths = layouts.map { it?.size?.width?.toFloat() ?: 0f }
+    // Ink, not the advance box: an Arabic word's last letter runs past the box it measures
+    // in, so a line placed by the box shows short at one end and long at the other. These
+    // are the tight bounds of what is actually drawn.
+    val inkLefts = layouts.map { it?.getBoundingBox(0)?.left ?: 0f }
+    val widths = layouts.map { l -> l?.getBoundingBox(0)?.let { it.right - it.left } ?: 0f }
     val slots = words.count { it.markerAfter != null }
     val natural = widths.sum() + slot * slots + space * (words.size - 1)
     val leftover = available - natural
@@ -724,7 +728,10 @@ private fun DrawScope.drawLine(
     placed.forEachIndexed { i, word ->
         val layout = layouts[i]
         if (layout != null) {
-            drawText(textLayoutResult = layout, topLeft = Offset(word.left, baseline - layout.firstBaseline))
+            drawText(
+                textLayoutResult = layout,
+                topLeft = Offset(word.left - inkLefts[i], baseline - layout.firstBaseline)
+            )
         }
         val number = word.marker
         if (number != null) {
