@@ -913,41 +913,44 @@ private fun DrawScope.drawLine(
         val number = word.marker
         if (number != null) {
             val cx = word.markerCenterX - shift
-            val typeHeight = layout?.size?.height?.toFloat() ?: (sizePx * 1.2f)
-            val cy = baseline - typeHeight * 0.16f
-            drawRosette(Offset(cx, cy), radius, palette)
-            // The number is set as large as the rosette holds.
-            // The print keeps the number's ink at 0.632 of the medallion's diameter: 43px
-            // of ink in a 68px medallion, measured on thirteen medallions over pages 120
-            // and 144, and 47 in 75 and 49 in 80 on the two-digit ones. The size is chosen
-            // from the ink, not from the em, so the number can never outgrow its ring.
+            // The marker is the Uthmani ornate pair the mushaf sets round an ayah number,
+            // not a disc: the bundled face carries U+FD3E and U+FD3F, so the shape is the
+            // one Uthmani texts use rather than a curve of our own. The number is drawn
+            // between the two arcs as one run, so it is centred in the pair by construction
+            // and the pair's own inner height sets its size.
             val digits = ArabicText.toArabicDigits(number)
-            val diameter = radius * 2f
-            val inkTarget = diameter * 0.632f
-            val numPaint = android.graphics.Paint().apply {
+            val markerText = "\uFD3E" + digits + "\uFD3F"
+            val markerPaint = android.graphics.Paint().apply {
                 isAntiAlias = true
                 textSize = 100f
                 typeface?.let { typeface = it }
             }
-            val inkAt100 = inkBounds(numPaint, digits).height().toFloat().coerceAtLeast(1f)
+            // The pair sits in the line's optical band: as tall as the letter bodies with
+            // their marks, never taller than the line.
+            val inkTarget = sizePx * 1.00f
+            val inkAt100 = inkBounds(markerPaint, markerText).height().toFloat().coerceAtLeast(1f)
             var em = 100f * (inkTarget / inkAt100)
-            var label = measurer.measure(
-                AnnotatedString(digits),
-                TextStyle(fontFamily = family, fontSize = em.toSp(), color = palette.ink)
+            var marker = measurer.measure(
+                AnnotatedString(markerText),
+                TextStyle(fontFamily = family, fontSize = em.toSp(), color = palette.marker)
             )
-            val roomForLabel = diameter * 0.62f
-            if (label.size.width > roomForLabel) {
-                em *= roomForLabel / label.size.width
-                label = measurer.measure(
-                    AnnotatedString(digits),
-                    TextStyle(fontFamily = family, fontSize = em.toSp(), color = palette.ink)
+            // It lives in its own slot and never in the justification: it is not a word and
+            // it never takes kashida. If a two-digit pair is wider than the slot, the pair
+            // is taken down until it fits, so it cannot run into its neighbours.
+            val room = slot - 2f * rowHeight * WORD_GAP_FLOOR
+            if (marker.size.width > room && marker.size.width > 0) {
+                em *= room / marker.size.width.toFloat()
+                marker = measurer.measure(
+                    AnnotatedString(markerText),
+                    TextStyle(fontFamily = family, fontSize = em.toSp(), color = palette.marker)
                 )
             }
+            val opticalCentre = baseline - sizePx * 0.30f
             drawText(
-                textLayoutResult = label,
+                textLayoutResult = marker,
                 topLeft = Offset(
-                    cx - label.size.width / 2f,
-                    cy + em * 0.225f - label.getLineBaseline(0)
+                    cx - marker.size.width / 2f,
+                    opticalCentre - marker.size.height / 2f
                 )
             )
         }
