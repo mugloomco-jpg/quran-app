@@ -490,11 +490,14 @@ fun MushafPageView(
         val h = size.height
         drawFrame(palette, w, h)
 
-        // The print sets its text at 0.92 of the page width, but its border is thinner than
-        // ours: the widest measure that stays inside our frame is the frame's inner edge,
-        // 0.894 of the width. Thinning the frame is what would buy the rest.
-        val left = w * 0.053f
-        val right = w * 0.947f
+        // The measure is taken from the frame's own inner opening, not from the print's
+        // share of the page: the frame's rule sits at 0.051 of the width, and a line's ink
+        // must clear it, so the measure starts 0.008 of the width inside it. A justified
+        // line is then correct against both the measure and the frame.
+        val frameOpening = w * 0.051f
+        val measureMargin = w * 0.008f
+        val left = frameOpening + measureMargin
+        val right = w - left
         // The print's display page sets its surah band 0.306 of the way down the page and
         // centres the whole page under it; a normal page carries its band at the top.
         val bandTop = if (page.number == 1) h * 0.306f else h * 0.045f
@@ -510,7 +513,8 @@ fun MushafPageView(
             right = right,
             top = bandTop,
             w = w,
-            family = mushafFont
+            family = mushafFont,
+            typeface = mushafTypeface
         )
 
         // Every page carries fifteen rows, blank ones included: the printed page spends
@@ -655,7 +659,8 @@ fun MushafPageView(
                     right = right,
                     baseline = baseline,
                     rowHeight = rowHeight,
-                    w = w
+                    w = w,
+                    typeface = mushafTypeface
                 )
             } else if (basmalaRows.contains(index)) {
                 // The print sets the basmala at the body size even on the display page:
@@ -679,6 +684,7 @@ fun MushafPageView(
                     family = mushafFont,
                     inkPaint = if (displayBasmala) bodyInkPaint else inkPaint,
                     space = if (displayBasmala) bodySpace else space,
+                    typeface = mushafTypeface,
                     // Page 1's first line is the Fatiha's basmala, which the print
                     // centres at its natural width instead of setting it to the measure.
                     // The print centres every line of its display page: the widest of them
@@ -805,6 +811,7 @@ private fun DrawScope.drawLine(
     inkPaint: android.graphics.Paint,
     space: Float,
     justify: Boolean,
+    typeface: android.graphics.Typeface?,
     pageNumber: Int,
     rowIndex: Int,
     centred: Boolean = false,
@@ -910,13 +917,25 @@ private fun DrawScope.drawLine(
             val cy = baseline - typeHeight * 0.16f
             drawRosette(Offset(cx, cy), radius, palette)
             // The number is set as large as the rosette holds.
+            // The print keeps the number's ink at 0.632 of the medallion's diameter: 43px
+            // of ink in a 68px medallion, measured on thirteen medallions over pages 120
+            // and 144, and 47 in 75 and 49 in 80 on the two-digit ones. The size is chosen
+            // from the ink, not from the em, so the number can never outgrow its ring.
             val digits = ArabicText.toArabicDigits(number)
-            var em = radius * 1.35f
+            val diameter = radius * 2f
+            val inkTarget = diameter * 0.632f
+            val numPaint = android.graphics.Paint().apply {
+                isAntiAlias = true
+                textSize = 100f
+                typeface?.let { typeface = it }
+            }
+            val inkAt100 = inkBounds(numPaint, digits).height().toFloat().coerceAtLeast(1f)
+            var em = 100f * (inkTarget / inkAt100)
             var label = measurer.measure(
                 AnnotatedString(digits),
                 TextStyle(fontFamily = family, fontSize = em.toSp(), color = palette.ink)
             )
-            val roomForLabel = radius * 1.5f
+            val roomForLabel = diameter * 0.62f
             if (label.size.width > roomForLabel) {
                 em *= roomForLabel / label.size.width
                 label = measurer.measure(
@@ -968,7 +987,8 @@ private fun DrawScope.drawSurahBand(
     right: Float,
     baseline: Float,
     rowHeight: Float,
-    w: Float
+    w: Float,
+    typeface: android.graphics.Typeface?
 ) {
     if (name.isNullOrBlank()) return
     val width = right - left
@@ -980,7 +1000,7 @@ private fun DrawScope.drawSurahBand(
     val cart = Rect(left + pad, top + height * 0.14f, right - pad, top + height * 0.86f)
     drawCartouche(cart, palette, w)
     // Set exactly as the page's own header band sets a name, so the two match.
-    drawCartoucheText(measurer, name, cart, palette, height, family)
+    drawCartoucheText(measurer, name, cart, palette, family, typeface)
 }
 
 /** A small eight-petal rosette: the ayah mark of the printed page. */
@@ -1088,7 +1108,8 @@ private fun DrawScope.drawHeaderBand(
     right: Float,
     top: Float,
     w: Float,
-    family: androidx.compose.ui.text.font.FontFamily
+    family: androidx.compose.ui.text.font.FontFamily,
+    typeface: android.graphics.Typeface?
 ): Float {
     val height = w * 0.088f
     val width = right - left
@@ -1104,8 +1125,8 @@ private fun DrawScope.drawHeaderBand(
 
     drawCartouche(rightCart, palette, w)
     drawCartouche(leftCart, palette, w)
-    juzLabel?.let { drawCartoucheText(measurer, it, rightCart, palette, height, family) }
-    surahName?.let { drawCartoucheText(measurer, it, leftCart, palette, height, family) }
+    juzLabel?.let { drawCartoucheText(measurer, it, rightCart, palette, family, typeface) }
+    surahName?.let { drawCartoucheText(measurer, it, leftCart, palette, family, typeface) }
 
     drawRosette(Offset((left + right) / 2f, top + height / 2f), height * 0.24f, palette)
     return top + height + w * 0.030f
@@ -1147,18 +1168,25 @@ private fun DrawScope.drawCartoucheText(
     text: String,
     rect: Rect,
     palette: PagePalette,
-    bandHeight: Float,
-    family: androidx.compose.ui.text.font.FontFamily
+    family: androidx.compose.ui.text.font.FontFamily,
+    typeface: android.graphics.Typeface?
 ) {
     if (text.isBlank()) return
-    // A name is set inside its cartouche with a margin at each end, then centred on the
-    // width it actually draws at. Nothing is clipped, so a name can never be cut, and the
-    // margin is wide enough to absorb the measuring error a headless render carries.
+    // The name's INK is what has to sit inside the panel, so the size is chosen from the
+    // ink the font actually draws, not from the advance box the layout reports: at 0.80 of
+    // the panel's height the drawn ink overran the panel above and below, which is the
+    // fault he saw on page 1 and page 604. The print keeps the name's ink at 0.70 of its
+    // cartouche's height with equal margins top and bottom, measured on its page 1
+    // cartouche and on the mid-page band of page 585.
+    val inkTarget = rect.height * 0.70f
     val allowed = rect.width * 0.86f
-    // The name is set to fill most of the cartouche's height, so it reads as the title of
-    // the band rather than as a small label floating in a wide box; only a name too wide
-    // for the cartouche is taken down a step, and never below what the height asks for.
-    var size = rect.height * 0.80f
+    val paint = android.graphics.Paint().apply {
+        isAntiAlias = true
+        textSize = 100f
+        typeface?.let { typeface = it }
+    }
+    val inkAt100 = inkBounds(paint, text).height().toFloat().coerceAtLeast(1f)
+    var size = 100f * (inkTarget / inkAt100)
     var layout = measurer.measure(
         AnnotatedString(text),
         TextStyle(fontFamily = family, fontSize = size.toSp(), color = palette.bandInk)
