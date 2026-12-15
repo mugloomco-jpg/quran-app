@@ -848,7 +848,225 @@ private fun DrawScope.drawHeaderBand(
     drawRect(palette.bandEdge, Offset(left, top), Size(width, height), style = Stroke(w * 0.002f))
 
     val pad = width * 0.012f
-    val cartWidth = width * 0.42f
+    val cartWidth = width * 0.46f
+    val cartTop = top + height * 0.16f
+    val cartHeight = height * 0.68f
+    val rightCart = Rect(right - pad - cartWidth, cartTop, right - pad, cartTop + cartHeight)
+    val leftCart = Rect(left + pad, cartTop, left + pad + cartWidth, cartTop + cartHeight)
+
+    drawCartouche(rightCart, palette, w)
+    drawCartouche(leftCart, palette, w)
+    juzLabel?.let { drawCartoucheText(measurer, it, rightCart, palette, height, family) }
+    surahName?.let { drawCartoucheText(measurer, it, leftCart, palette, height, family) }
+
+    drawRosette(Offset((left + right) / 2f, top + height / 2f), height * 0.24f, palette)
+    return top + height + w * 0.030f
+}
+
+/** A cartouche: a rounded plate with a pointed end at each side. */
+private fun DrawScope.drawCartouche(rect: Rect, palette: PagePalette, w: Float) {
+    val radius = rect.height * 0.5f
+    drawRoundRect(
+        color = palette.ground,
+        topLeft = Offset(rect.left, rect.top),
+        size = Size(rect.width, rect.height),
+        cornerRadius = androidx.compose.ui.geometry.CornerRadius(radius, radius)
+    )
+    drawRoundRect(
+        color = palette.bandEdge,
+        topLeft = Offset(rect.left, rect.top),
+        size = Size(rect.width, rect.height),
+        cornerRadius = androidx.compose.ui.geometry.CornerRadius(radius, radius),
+        style = Stroke(w * 0.0022f)
+    )
+    val tip = rect.height * 0.30f
+    listOf(
+        Offset(rect.left, rect.center.y) to -1f,
+        Offset(rect.right, rect.center.y) to 1f
+    ).forEach { (point, direction) ->
+        val path = Path().apply {
+            moveTo(point.x, point.y)
+            lineTo(point.x + direction * tip, rect.top + rect.height * 0.18f)
+            lineTo(point.x + direction * tip, rect.bottom - rect.height * 0.18f)
+            close()
+        }
+        drawPath(path, palette.bandEdge)
+    }
+}
+
+private fun DrawScope.drawCartoucheText(
+    measurer: TextMeasurer,
+    text: String,
+    rect: Rect,
+    palette: PagePalette,
+    bandHeight: Float,
+    family: androidx.compose.ui.text.font.FontFamily
+) {
+    if (text.isBlank()) return
+    // Sized by construction, not by measurement: the cartouche's own height with a wide
+    // margin, then shrunk by the name's length so the longest name in the book still
+    // clears both edges. Nothing is clipped, so a name can never be cut mid letter.
+    val glyphs = text.count { !it.isWhitespace() }.coerceAtLeast(1)
+    val allowed = rect.width * 0.86f
+    var size = rect.height * 0.40f
+    val generous = size * 0.62f * glyphs
+    if (generous > allowed) size *= allowed / generous
+    val layout = measurer.measure(
+        AnnotatedString(text),
+        TextStyle(fontFamily = family, fontSize = size.sp, color = palette.bandInk)
+    )
+    // The drawn width is the larger of what the layout reports and the generous
+    // estimate, so the name is centred on its real ink and cannot drift to one edge.
+    val width = max(layout.size.width.toFloat(), size * 0.62f * glyphs)
+    val baseline = rect.top + rect.height * 0.72f
+    drawText(
+        textLayoutResult = layout,
+        topLeft = Offset(
+            rect.center.x - width / 2f,
+            baseline - layout.firstBaseline
+        )
+    )
+}
+
+/** The band that names a surah where it opens part-way down a page. */
+private fun DrawScope.drawSurahBand(
+    measurer: TextMeasurer,
+    palette: PagePalette,
+    family: androidx.compose.ui.text.font.FontFamily,
+    name: String?,
+    left: Float,
+    right: Float,
+    baseline: Float,
+    rowHeight: Float,
+    w: Float
+) {
+    if (name.isNullOrBlank()) return
+    val width = right - left
+    val height = rowHeight * 0.62f
+    val top = baseline - height * 0.78f
+    drawRect(palette.band, Offset(left, top), Size(width, height))
+    drawRect(palette.bandEdge, Offset(left, top), Size(width, height), style = Stroke(w * 0.002f))
+    val pad = width * 0.02f
+    val cart = Rect(left + pad, top + height * 0.14f, right - pad, top + height * 0.86f)
+    drawCartouche(cart, palette, w)
+    // Set exactly as the page's own header band sets a name, so the two match.
+    drawCartoucheText(measurer, name, cart, palette, height, family)
+}
+
+/** A small eight-petal rosette: the ayah mark of the printed page. */
+private fun DrawScope.drawRosette(center: Offset, radius: Float, palette: PagePalette) {
+    if (radius <= 0f) return
+    val petals = 8
+    val path = Path()
+    for (i in 0 until petals * 2) {
+        val angle = Math.PI * i / petals
+        val r = if (i % 2 == 0) radius else radius * 0.74f
+        val x = center.x + (cos(angle) * r).toFloat()
+        val y = center.y + (sin(angle) * r).toFloat()
+        if (i == 0) path.moveTo(x, y) else path.lineTo(x, y)
+    }
+    path.close()
+    drawPath(path, palette.marker)
+    drawPath(path, palette.ink, style = Stroke(radius * 0.12f))
+    drawCircle(palette.ground, radius * 0.56f, center)
+}
+
+/** The basmala that opens a surah, printed once above its first ayah. */
+private fun DrawScope.drawBasmala(
+    measurer: TextMeasurer,
+    palette: PagePalette,
+    family: androidx.compose.ui.text.font.FontFamily,
+    left: Float,
+    right: Float,
+    baseline: Float,
+    sizePx: Float
+) {
+    val layout = measurer.measure(
+        AnnotatedString("\u0628\u0650\u0633\u0645\u0650 \u0671\u0644\u0644\u064E\u0651\u0647\u0650 \u0671\u0644\u0631\u064E\u0651\u062D\u0645\u064E\u0670\u0646\u0650 \u0671\u0644\u0631\u064E\u0651\u062D\u0650\u064A\u0645\u0650"),
+        TextStyle(fontFamily = family, fontSize = (sizePx * 0.92f).sp, color = palette.marker)
+    )
+    drawText(
+        textLayoutResult = layout,
+        topLeft = Offset(
+            (left + right) / 2f - layout.size.width / 2f,
+            baseline - layout.firstBaseline
+        )
+    )
+}
+
+/**
+ * The page frame of the printed mushaf: an interlaced band between double rules,
+ * a rosette in each corner, and a chain of small medallions running along it.
+ */
+private fun DrawScope.drawFrame(palette: PagePalette, w: Float, h: Float) {
+    val inset = w * 0.018f
+    val band = w * 0.028f
+    val outerRule = w * 0.0035f
+    val inner = inset + w * 0.005f
+
+    // The band field, drawn as four strips so the corners stay square.
+    drawRect(palette.band.copy(alpha = 0.55f), Offset(inner, inner), Size(w - inner * 2, band))
+    drawRect(palette.band.copy(alpha = 0.55f), Offset(inner, h - inner - band), Size(w - inner * 2, band))
+    drawRect(palette.band.copy(alpha = 0.55f), Offset(inner, inner), Size(band, h - inner * 2))
+    drawRect(palette.band.copy(alpha = 0.55f), Offset(w - inner - band, inner), Size(band, h - inner * 2))
+
+    // The chain of medallions along the middle of the band.
+    val step = band * 1.25f
+    val radius = band * 0.30f
+    val midY = inner + band / 2f
+    val midX = inner + band / 2f
+    var x = inner + band + step / 2f
+    while (x < w - inner - band) {
+        drawRosette(Offset(x, midY), radius, palette)
+        drawRosette(Offset(x, h - midY), radius, palette)
+        x += step
+    }
+    var y = inner + band + step / 2f
+    while (y < h - inner - band) {
+        drawRosette(Offset(midX, y), radius, palette)
+        drawRosette(Offset(w - midX, y), radius, palette)
+        y += step
+    }
+
+    // Rules: one outside the band, two inside it.
+    drawRect(palette.frameOuter, Offset(inset, inset), Size(w - inset * 2, h - inset * 2), style = Stroke(outerRule))
+    val in0 = inner + band
+    drawRect(palette.frameOuter, Offset(in0, in0), Size(w - in0 * 2, h - in0 * 2), style = Stroke(outerRule))
+    val in1 = in0 + w * 0.006f
+    drawRect(palette.frameInner, Offset(in1, in1), Size(w - in1 * 2, h - in1 * 2), style = Stroke(outerRule * 0.5f))
+
+    // Corner medallions, on the band's own centre line.
+    val corners = listOf(
+        Offset(midX, midY),
+        Offset(w - midX, midY),
+        Offset(midX, h - midY),
+        Offset(w - midX, h - midY)
+    )
+    corners.forEach { drawRosette(it, band * 0.95f, palette) }
+}
+
+/**
+ * The header band of the printed page: the juz' in its cartouche on the right,
+ * the surah name in its cartouche on the left, and an ornament between them.
+ */
+private fun DrawScope.drawHeaderBand(
+    measurer: TextMeasurer,
+    palette: PagePalette,
+    juzLabel: String?,
+    surahName: String?,
+    left: Float,
+    right: Float,
+    top: Float,
+    w: Float,
+    family: androidx.compose.ui.text.font.FontFamily
+): Float {
+    val height = w * 0.088f
+    val width = right - left
+    drawRect(palette.band, Offset(left, top), Size(width, height))
+    drawRect(palette.bandEdge, Offset(left, top), Size(width, height), style = Stroke(w * 0.002f))
+
+    val pad = width * 0.012f
+    val cartWidth = width * 0.46f
     val cartTop = top + height * 0.16f
     val cartHeight = height * 0.68f
     val rightCart = Rect(right - pad - cartWidth, cartTop, right - pad, cartTop + cartHeight)

@@ -411,6 +411,40 @@ class ScreenshotTest {
         }
     }
 
+    /** The longest surah names in the book, each in the band where it really appears. */
+    private fun bandCase(name: String, page: Int, number: Int, arabic: String) {
+        val p = page(page)
+        render(name) {
+            Box(Modifier.fillMaxSize().background(PagePalette.Gold.ground)) {
+                MushafPageView(page = p, palette = PagePalette.Gold, surah = surah(number, arabic), juz = 30)
+            }
+        }
+    }
+
+    @Test
+    fun band_mutaffifin() = bandCase("15-band-mutaffifin", 587, 83, "سُورَةُ المُطَفِّفِينَ")
+
+    @Test
+    fun band_tariq() = bandCase("16-band-tariq", 591, 86, "سُورَةُ الطَّارِقِ")
+
+    @Test
+    fun band_ala() = bandCase("17-band-ala", 592, 87, "سُورَةُ الأَعۡلَىٰ")
+
+    @Test
+    fun band_sharh() = bandCase("18-band-sharh", 596, 94, "سُورَةُ الشَّرۡحِ")
+
+    @Test
+    fun band_qadr() = bandCase("19-band-qadr", 598, 97, "سُورَةُ القَدۡرِ")
+
+    @Test
+    fun band_bayyinah() = bandCase("20-band-bayyinah", 598, 98, "سُورَةُ البَيِّنَةِ")
+
+    @Test
+    fun band_takathur() = bandCase("21-band-takathur", 600, 102, "سُورَةُ التَّكَاثُرِ")
+
+    @Test
+    fun band_asr() = bandCase("22-band-asr", 601, 103, "سُورَةُ العَصۡرِ")
+
     @Test
     fun home_photo_sultanahmet() = renderHome(
         "11-home-sultanahmet",
