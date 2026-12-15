@@ -297,6 +297,23 @@ class MushafPixelCheckTest {
         var worstMarkerOffsetAt = ""
         var markersOffTheirRow = 0
         var markersTotal = 0
+        // The left-hand overflow, split by cause: antialiasing at the measure, a line that
+        // cannot be set to the measure at the gap floor, and anything bigger than that.
+        var bucketEdge = 0
+        var bucketFit = 0
+        var bucketBig = 0
+        var worstFitPx = 0f
+        var worstFitAt = ""
+        var worstBigPx = 0f
+        var worstBigAt = ""
+        var worstBigWords = 0
+        var worstBigText = ""
+        // The two trades: how much the type would have to come down, and how far the gap
+        // floor would have to come down at today's type, to set every line to the measure.
+        var typeFactorNeeded = 1f
+        var typeFactorAt = ""
+        var floorNeeded = Float.MAX_VALUE
+        var floorNeededAt = ""
         var page1LinesSeparable = false
         val perPage = JSONObject()
         val violations = ArrayList<String>()
@@ -345,6 +362,36 @@ class MushafPixelCheckTest {
             var pageShort = 0
             for (m in measures) {
                 lines++
+                if (m.available > 0f && m.naturalAtFloor > m.available) {
+                    val over = m.naturalAtFloor - m.available
+                    val at = "page $n row ${m.rowIndex + 1}"
+                    if (over <= 1.5f) {
+                        bucketEdge++
+                    } else if (over <= 20f) {
+                        bucketFit++
+                        if (over > worstFitPx) { worstFitPx = over; worstFitAt = at }
+                    } else {
+                        bucketBig++
+                        if (over > worstBigPx) {
+                            worstBigPx = over
+                            worstBigAt = at
+                            worstBigWords = m.wordCount
+                        }
+                    }
+                    // The type scale that would make this line fit, the markers and gaps
+                    // held where they are: only the words shrink with the type.
+                    val roomForWords = m.available - m.slotTotal - m.gapFloorTotal
+                    if (m.wordsInk > 0f && roomForWords > 0f) {
+                        val factor = roomForWords / m.wordsInk
+                        if (factor < typeFactorNeeded) { typeFactorNeeded = factor; typeFactorAt = at }
+                    }
+                    // The gap floor that would make it fit at today's type.
+                    val gaps = m.wordCount - 1
+                    if (gaps > 0) {
+                        val floor = (m.available - m.wordsInk - m.slotTotal) / (m.rowHeight * gaps)
+                        if (floor < floorNeeded) { floorNeeded = floor; floorNeededAt = at }
+                    }
+                }
                 if (m.markerCount > 0) {
                     markersTotal += m.markerCount
                     if (abs(m.markerWorstOffset) > abs(worstMarkerOffset)) {
@@ -475,6 +522,18 @@ class MushafPixelCheckTest {
             .put("markerWorstOffsetAt", worstMarkerOffsetAt)
             .put("markersTotal", markersTotal)
             .put("markersMoreThanQuarterRowOffTheirRow", markersOffTheirRow)
+            .put("overflowAntialiasLines", bucketEdge)
+            .put("overflowCannotFitLines", bucketFit)
+            .put("overflowWorstCannotFitPx", worstFitPx)
+            .put("overflowWorstCannotFitAt", worstFitAt)
+            .put("overflowOutlierLines", bucketBig)
+            .put("overflowWorstOutlierPx", worstBigPx)
+            .put("overflowWorstOutlierAt", worstBigAt)
+            .put("overflowWorstOutlierWords", worstBigWords)
+            .put("typeScaleNeeded", typeFactorNeeded)
+            .put("typeScaleNeededAt", typeFactorAt)
+            .put("gapFloorNeeded", floorNeeded)
+            .put("gapFloorNeededAt", floorNeededAt)
             .put("page1LinesSeparable", page1LinesSeparable)
             .put("violations", violations.size)
             .put("firstViolations", violations.take(40))

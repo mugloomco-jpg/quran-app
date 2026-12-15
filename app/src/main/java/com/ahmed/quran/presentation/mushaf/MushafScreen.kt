@@ -464,7 +464,17 @@ data class MushafLineMeasure(
     /** How far the worst ayah marker on this line sits from its own row's ink centre. */
     val markerWorstOffset: Float = 0f,
     /** How many ayah markers this line carries. */
-    val markerCount: Int = 0
+    val markerCount: Int = 0,
+    /** The line's width at the word-gap floor, which is the narrowest it can be set. */
+    val naturalAtFloor: Float = 0f,
+    /** The measure the line was set to. */
+    val available: Float = 0f,
+    /** The width the line's words' ink takes. */
+    val wordsInk: Float = 0f,
+    /** The width the line's ayah markers take. */
+    val slotTotal: Float = 0f,
+    /** The width the line's word gaps take at the floor. */
+    val gapFloorTotal: Float = 0f
 )
 
 @Composable
@@ -1073,7 +1083,12 @@ private fun DrawScope.drawLine(
         baseline = baseline,
         rowHeight = rowHeight,
         markerWorstOffset = markerWorstOffset,
-        markerCount = markerCount
+        markerCount = markerCount,
+        naturalAtFloor = naturalAtFloor,
+        available = available,
+        wordsInk = widths.sum(),
+        slotTotal = slot * markers,
+        gapFloorTotal = rowHeight * WORD_GAP_FLOOR * (texts.size - 1)
     )
 }
 
