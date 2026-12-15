@@ -727,7 +727,7 @@ private fun DrawScope.drawSurahBand(
     val cart = Rect(left + pad, top + height * 0.14f, right - pad, top + height * 0.86f)
     drawCartouche(cart, palette, w)
     // The name is set to the cartouche, not clipped by it.
-    var size = height * 0.52f
+    var size = height * 0.30f
     var layout = measurer.measure(
         AnnotatedString(name),
         TextStyle(fontFamily = family, fontSize = size.sp, color = palette.ink)
@@ -914,14 +914,20 @@ private fun DrawScope.drawCartoucheText(
     palette: PagePalette,
     bandHeight: Float
 ) {
-    val layout = measurer.measure(
+    var size = bandHeight * 0.26f
+    var layout = measurer.measure(
         AnnotatedString(text),
-        TextStyle(
-            fontFamily = QuranFontFamily,
-            fontSize = (bandHeight * 0.26f).sp,
-            color = palette.bandInk
-        )
+        TextStyle(fontFamily = QuranFontFamily, fontSize = size.sp, color = palette.bandInk)
     )
+    // A long name is set to its cartouche rather than clipped by it.
+    val room = rect.width - rect.width * 0.06f
+    if (layout.size.width > room && layout.size.width > 0) {
+        size *= room / layout.size.width.toFloat()
+        layout = measurer.measure(
+            AnnotatedString(text),
+            TextStyle(fontFamily = QuranFontFamily, fontSize = size.sp, color = palette.bandInk)
+        )
+    }
     // Placed by its baseline: the font's line box is far taller than the ink of a
     // short name, so centring the box drops the name out of its cartouche.
     val baseline = rect.top + rect.height * 0.80f
