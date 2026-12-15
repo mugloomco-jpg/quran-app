@@ -448,7 +448,6 @@ private fun SurahIndexSheet(
  * Madani page breaks them, each line stretched to both margins unless it is a
  * short line, which is centred the way a printed page centres it.
  */
-@Composable
 /** What one set line measured, reported so the whole mushaf can be checked. */
 data class MushafLineMeasure(
     val pageNumber: Int,
@@ -463,6 +462,7 @@ data class MushafLineMeasure(
     val rowHeight: Float
 )
 
+@Composable
 fun MushafPageView(
     page: MushafPage,
     palette: PagePalette,
