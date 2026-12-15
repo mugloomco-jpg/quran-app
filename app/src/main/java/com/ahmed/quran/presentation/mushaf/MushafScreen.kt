@@ -618,6 +618,16 @@ fun MushafPageView(
             mushafTypeface?.let { typeface = it }
         }
         val space = spaceWidth(measurer, style)
+        // The Fatiha's basmala is its first ayah, so on page 1 it is drawn as a line rather
+        // than through the basmala path. The print sets it at the body size and centres it,
+        // while the verses under it take the display size.
+        val bodyStyle = wordStyle(bodySizePx, mushafFont)
+        val bodySpace = spaceWidth(measurer, bodyStyle)
+        val bodyInkPaint = android.graphics.Paint().apply {
+            isAntiAlias = true
+            textSize = bodySizePx
+            mushafTypeface?.let { typeface = it }
+        }
 
         rows.forEachIndexed { index, line ->
             val baseline = blockTop + index * rowHeight + rowHeight * 0.78f
@@ -642,25 +652,26 @@ fun MushafPageView(
                 // Every line is set to the measure, the last line of a surah included:
                 // a centred line among justified ones is the one line that does not look
                 // like the rest of the page.
+                val displayBasmala = page.number == 1 && index == firstContentRowIndex
                 drawLine(
                     measurer = measurer,
                     line = line,
-                    style = style,
+                    style = if (displayBasmala) bodyStyle else style,
                     palette = palette,
                     left = left,
                     right = right,
                     baseline = baseline,
-                    sizePx = sizePx,
+                    sizePx = if (displayBasmala) bodySizePx else sizePx,
                     rowHeight = rowHeight,
                     family = mushafFont,
-                    inkPaint = inkPaint,
-                    space = space,
+                    inkPaint = if (displayBasmala) bodyInkPaint else inkPaint,
+                    space = if (displayBasmala) bodySpace else space,
                     // Page 1's first line is the Fatiha's basmala, which the print
                     // centres at its natural width instead of setting it to the measure.
-                    justify = !(page.number == 1 && index == 0),
+                    justify = !displayBasmala,
                     pageNumber = page.number,
                     rowIndex = index,
-                    centred = page.number == 1 && index == 0
+                    centred = displayBasmala
                 )?.let { measure -> onLineMeasured?.invoke(measure) }
             }
         }
