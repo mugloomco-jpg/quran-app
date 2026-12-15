@@ -36,6 +36,14 @@ class AudioDeviceTest {
 
     private fun locator() = app.serviceLocator
 
+    /** ExoPlayer may only be touched on its application thread, which is the main one. */
+    private fun <T> onMain(block: () -> T): T {
+        var result: T? = null
+        InstrumentationRegistry.getInstrumentation().runOnMainSync { result = block() }
+        @Suppress("UNCHECKED_CAST")
+        return result as T
+    }
+
     @Before
     fun setUp() = runBlocking {
         app = ApplicationProvider.getApplicationContext()
@@ -73,6 +81,28 @@ class AudioDeviceTest {
         GetPlayableFilesUseCase(locator().audioRepository)(reciter, surah)
     }
 
+    private fun isPlaying(): Boolean = onMain { player.exoPlayer.isPlaying }
+
+    private fun position(): Long = onMain { player.exoPlayer.currentPosition }
+
+    private fun index(): Int = onMain { player.exoPlayer.currentMediaItemIndex }
+
+    private fun mediaId(): String? = onMain { player.exoPlayer.currentMediaItem?.mediaId }
+
+    private fun duration(): Long = onMain { player.exoPlayer.duration }
+
+    private fun seekTo(index: Int, positionMs: Long) = onMain {
+        player.exoPlayer.seekTo(index, positionMs)
+        player.exoPlayer.play()
+    }
+
+    private fun playbackState(): Int = onMain { player.exoPlayer.playbackState }
+
+    private fun itemCount(): Int = onMain { player.exoPlayer.mediaItemCount }
+
+    private fun play(reciter: Reciter, surah: Int, name: String, files: List<String>, pages: List<Int>) =
+        onMain { player.play(reciter, surah, name, files, 1, pages) }
+
     @Test
     fun recitationRollsAcrossPagesAndSurahsAndSurvivesTheScreenGoingOff() {
         val files1 = filesOf(1)
@@ -81,76 +111,66 @@ class AudioDeviceTest {
         assertTrue("Al-Baqarah should be downloaded", files2.isNotEmpty())
 
         val pages1 = pagesOf(1)
-        player.play(reciter, 1, "الفاتحة", files1, 1, pages1)
-        assertTrue("playback should start", waitUntil(20_000) { player.exoPlayer.isPlaying })
+        play(reciter, 1, "الفاتحة", files1, pages1)
+        assertTrue("playback should start", waitUntil(20_000) { isPlaying() })
 
         // The media notification and its controls.
         val manager = app.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
         assertTrue(
             "a media notification should appear in the shade",
             waitUntil(15_000) {
-                manager.activeNotifications.any { it.packageName == app.packageName && it.notification.actions?.size ?: 0 >= 2 }
+                manager.activeNotifications.any {
+                    it.packageName == app.packageName && (it.notification.actions?.size ?: 0) >= 2
+                }
             }
         )
         val media = manager.activeNotifications.first { it.packageName == app.packageName }
-        val actions = media.notification.actions?.map { it.title?.toString() ?: "" }.orEmpty()
-        println("NOTIFICATION actions: $actions")
+        println("NOTIFICATION actions: " + media.notification.actions?.map { it.title?.toString() })
 
         // Screen off, then doze, then check the recitation is still moving.
         device.sleep()
         shell("dumpsys deviceidle force-idle")
-        val before = player.exoPlayer.currentPosition
+        val before = position()
         Thread.sleep(10_000)
-        val after = player.exoPlayer.currentPosition
+        val after = position()
         shell("dumpsys deviceidle unforce")
         device.wakeUp()
         println("SCREEN OFF: position $before -> $after")
         assertTrue("playback should advance with the screen off", after > before + 3_000)
 
         // Page boundary: finish the last ayah of a page and land on the next page.
-        player.play(reciter, 2, "البقرة", files2, 1, pages2())
-        val pages = pages2()
+        val pages = pagesOf(2)
+        play(reciter, 2, "البقرة", files2, pages)
         val boundary = pages.indexOfFirst { it != pages.first() }
         assertTrue("Al-Baqarah should span more than one page", boundary > 0)
-        val exo = player.exoPlayer
-        exo.seekTo(boundary - 1, 0L)
-        waitUntil(10_000) { exo.duration > 2_000 }
-        exo.seekTo(boundary - 1, (exo.duration - 1_500).coerceAtLeast(0))
-        exo.play()
-        val crossed = waitUntil(25_000) { exo.currentMediaItemIndex == boundary }
-        println("PAGE BOUNDARY: index ${exo.currentMediaItemIndex} page ${pages.getOrNull(exo.currentMediaItemIndex)} expected $boundary")
+        seekTo(boundary - 1, 0L)
+        waitUntil(10_000) { duration() > 2_000 }
+        seekTo(boundary - 1, (duration() - 1_500).coerceAtLeast(0))
+        val crossed = waitUntil(25_000) { index() == boundary }
+        println("PAGE BOUNDARY: index ${index()} page ${pages.getOrNull(index())} expected $boundary")
         assertTrue("playback should roll from one page into the next", crossed)
         assertEquals(pages[boundary], pages[boundary - 1] + 1)
 
         // Surah boundary: the end of Al-Fatiha rolls into Al-Baqarah.
-        player.play(reciter, 1, "الفاتحة", files1, 1, pages1)
-        waitUntil(20_000) { player.exoPlayer.isPlaying }
-        val exo1 = player.exoPlayer
-        exo1.seekTo(files1.lastIndex, 0L)
-        waitUntil(10_000) { exo1.duration > 2_000 }
-        exo1.seekTo(files1.lastIndex, (exo1.duration - 1_500).coerceAtLeast(0))
-        exo1.play()
-        val rolled = waitUntil(30_000) {
-            player.exoPlayer.currentMediaItem?.mediaId?.startsWith("2:") == true
-        }
-        println("SURAH BOUNDARY: now ${player.exoPlayer.currentMediaItem?.mediaId}")
+        play(reciter, 1, "الفاتحة", files1, pages1)
+        waitUntil(20_000) { isPlaying() }
+        seekTo(files1.lastIndex, 0L)
+        waitUntil(10_000) { duration() > 2_000 }
+        seekTo(files1.lastIndex, (duration() - 1_500).coerceAtLeast(0))
+        val rolled = waitUntil(30_000) { mediaId()?.startsWith("2:") == true }
+        println("SURAH BOUNDARY: now ${mediaId()}")
         assertTrue("the end of Al-Fatiha should roll into Al-Baqarah", rolled)
 
         // Nothing else downloaded: the recitation stops cleanly instead of hanging.
-        player.play(reciter, 2, "البقرة", files2, 1, pages2())
-        val exo2 = player.exoPlayer
-        exo2.seekTo(files2.lastIndex, 0L)
-        waitUntil(10_000) { exo2.duration > 2_000 }
-        exo2.seekTo(files2.lastIndex, (exo2.duration - 1_500).coerceAtLeast(0))
-        exo2.play()
+        play(reciter, 2, "البقرة", files2, pages)
+        seekTo(files2.lastIndex, 0L)
+        waitUntil(10_000) { duration() > 2_000 }
+        seekTo(files2.lastIndex, (duration() - 1_500).coerceAtLeast(0))
         val stopped = waitUntil(40_000) {
-            player.exoPlayer.playbackState == Player.STATE_IDLE ||
-                player.exoPlayer.mediaItemCount == 0
+            playbackState() == Player.STATE_IDLE || itemCount() == 0
         }
-        println("LAST SURAH: state ${player.exoPlayer.playbackState} items ${player.exoPlayer.mediaItemCount} surah ${player.surahInPlay}")
+        println("LAST SURAH: state ${playbackState()} items ${itemCount()} surah ${player.surahInPlay}")
         assertTrue("the player should stop cleanly when nothing follows", stopped)
-        assertFalse("nothing should be left playing", player.exoPlayer.isPlaying)
+        assertFalse("nothing should be left playing", isPlaying())
     }
-
-    private fun pages2(): List<Int> = pagesOf(2)
 }
