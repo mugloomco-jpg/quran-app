@@ -587,9 +587,9 @@ fun MushafPageView(
             } else if (basmalaRows.contains(index)) {
                 drawBasmala(measurer, palette, mushafFont, left, right, baseline, sizePx)
             } else if (line != null && line.tokens.isNotEmpty()) {
-                val lastMarker = line.tokens.filterIsInstance<MushafToken.AyahMarker>().lastOrNull()
-                val endsSurah = lastMarker != null &&
-                    ayahCounts[lastMarker.surahNumber] == lastMarker.ayahNumber
+                // Every line is set to the measure, the last line of a surah included:
+                // a centred line among justified ones is the one line that does not look
+                // like the rest of the page.
                 drawLine(
                     measurer = measurer,
                     line = line,
@@ -603,7 +603,7 @@ fun MushafPageView(
                     family = mushafFont,
                     inkPaint = inkPaint,
                     space = space,
-                    justify = !endsSurah
+                    justify = true
                 )
             }
         }
