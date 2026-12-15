@@ -1,0 +1,36 @@
+name: Mushaf pixel check
+
+# Every page of the mushaf rendered and measured, one by one. Dispatch only: it
+# renders 604 pages and takes far longer than the screenshot run.
+on:
+  workflow_dispatch:
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Make gradlew executable
+        run: chmod +x ./gradlew
+
+      - name: Render and measure every page
+        run: ./gradlew :app:testDebugUnitTest --tests '*MushafPixelCheckTest*' --no-daemon --stacktrace
+
+      - name: Upload the report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: mushaf-pixel-check
+          path: |
+            app/build/screenshots/mushaf-pixel-check.json
+            app/build/reports/tests/**
+          if-no-files-found: warn

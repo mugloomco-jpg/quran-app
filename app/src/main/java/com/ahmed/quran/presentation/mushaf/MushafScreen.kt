@@ -449,13 +449,28 @@ private fun SurahIndexSheet(
  * short line, which is centred the way a printed page centres it.
  */
 @Composable
+/** What one set line measured, reported so the whole mushaf can be checked. */
+data class MushafLineMeasure(
+    val pageNumber: Int,
+    val rowIndex: Int,
+    val minGap: Float,
+    val leftEdge: Float,
+    val rightEdge: Float,
+    val measureLeft: Float,
+    val measureRight: Float,
+    val wordCount: Int,
+    val baseline: Float,
+    val rowHeight: Float
+)
+
 fun MushafPageView(
     page: MushafPage,
     palette: PagePalette,
     surah: Surah?,
     juz: Int? = null,
     surahNames: Map<Int, String> = emptyMap(),
-    ayahCounts: Map<Int, Int> = emptyMap()
+    ayahCounts: Map<Int, Int> = emptyMap(),
+    onLineMeasured: ((MushafLineMeasure) -> Unit)? = null
 ) {
     val measurer = rememberTextMeasurer()
     val context = LocalContext.current
@@ -638,8 +653,10 @@ fun MushafPageView(
                     // Page 1's first line is the Fatiha's basmala, which the print
                     // centres at its natural width instead of setting it to the measure.
                     justify = !(page.number == 1 && index == 0),
+                    pageNumber = page.number,
+                    rowIndex = index,
                     centred = page.number == 1 && index == 0
-                )
+                )?.let { measure -> onLineMeasured?.invoke(measure) }
             }
         }
 
@@ -756,12 +773,14 @@ private fun DrawScope.drawLine(
     inkPaint: android.graphics.Paint,
     space: Float,
     justify: Boolean,
+    pageNumber: Int,
+    rowIndex: Int,
     centred: Boolean = false
-) {
+): MushafLineMeasure? {
     val words = lineWords(line)
-    if (words.isEmpty()) return
+    if (words.isEmpty()) return null
     val available = right - left
-    if (available <= 0f) return
+    if (available <= 0f) return null
 
     val radius = rosetteRadius(rowHeight)
     val slot = rosetteSlot(rowHeight)
@@ -870,6 +889,29 @@ private fun DrawScope.drawLine(
             )
         }
     }
+
+    // The gaps are read back from the placement, not measured again: this is the same
+    // arithmetic that drew the line, so the check cannot disagree with the page.
+    val minGap = if (placed.size > 1) {
+        (0 until placed.size - 1).minOf { i ->
+            val slotHere = if (placed[i].marker != null) slot else 0f
+            placed[i].left - slotHere - placed[i + 1].right
+        }
+    } else Float.MAX_VALUE
+    val leftEdge = placed.minOf { it.left - (if (it.marker != null) slot else 0f) } - shift
+    val rightEdge = placed.maxOf { it.right } - shift
+    return MushafLineMeasure(
+        pageNumber = pageNumber,
+        rowIndex = rowIndex,
+        minGap = minGap,
+        leftEdge = leftEdge,
+        rightEdge = rightEdge,
+        measureLeft = left,
+        measureRight = right,
+        wordCount = placed.size,
+        baseline = baseline,
+        rowHeight = rowHeight
+    )
 }
 
 /** The band that names a surah where it opens part-way down a page. */
