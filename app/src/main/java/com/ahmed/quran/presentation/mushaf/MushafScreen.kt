@@ -647,7 +647,7 @@ private fun lineWords(line: MushafLine): List<LineWord> {
  * held by MushafTypographyTest: if the font, the data or the measure changes, the test
  * fails and the share is measured again rather than drifting.
  */
-internal const val MUSHAF_SIZE_RATIO = 0.03180f
+internal const val MUSHAF_SIZE_RATIO = 0.03700f
 
 /**
  * The bounds a word actually inks at [sizePx], measured with the same typeface the page
