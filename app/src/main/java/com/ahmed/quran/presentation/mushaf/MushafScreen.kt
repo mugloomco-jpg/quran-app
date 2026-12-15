@@ -978,7 +978,7 @@ private fun DrawScope.drawLine(
             val refArc = inkRectOf("\uFD3E", refEm)
             val refDigit = inkRectOf(digits, refDigitEm)
             val refWidth = refArc.width() + refArc.width() + refDigit.width()
-            val emArc = (refEm * roomInSlot / refWidth.coerceAtLeast(1f)).coerceAtMost(sizePx)
+            val emArc = (refEm * roomInSlot / refWidth.toFloat().coerceAtLeast(1f)).coerceAtMost(sizePx)
             val pairHeight = arcInk * emArc
             val emDigit = (pairHeight * 0.50f) / digitInk
             val arcLayout = measurer.measure(
