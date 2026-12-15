@@ -902,13 +902,15 @@ private fun DrawScope.drawCartoucheText(
     bandHeight: Float,
     family: androidx.compose.ui.text.font.FontFamily
 ) {
-    var size = bandHeight * 0.26f
+    // Sized from the cartouche it sits in, not from the band: a name set to the band's
+    // height overflows the cartouche and is cut by it.
+    var size = rect.height * 0.60f
     var layout = measurer.measure(
         AnnotatedString(text),
         TextStyle(fontFamily = family, fontSize = size.sp, color = palette.bandInk)
     )
     // A long name is set to its cartouche rather than clipped by it.
-    val room = rect.width * 0.80f
+    val room = rect.width * 0.86f
     if (layout.size.width > room && layout.size.width > 0) {
         size *= room / layout.size.width.toFloat()
         layout = measurer.measure(
