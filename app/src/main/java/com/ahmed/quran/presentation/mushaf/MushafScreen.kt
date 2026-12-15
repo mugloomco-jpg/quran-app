@@ -611,7 +611,10 @@ fun MushafPageView(
             // Set from the room the line has to leave, not from a fixed share of the pitch:
             // at 0.84 our type's ink filled 0.86 of the pitch and the diacritics of one line
             // touched the next, where the print leaves 16 to 28px between its rows.
-            val target = rowHeight * 0.69f
+            // 0.69 still merged rows: this font's ink, diacritics included, runs to 0.92 of
+            // the pitch at that size where the print's runs to 0.80, so the share is set
+            // from the ink it must leave rather than from the print's nominal share.
+            val target = rowHeight * 0.60f
             val probe = wordStyle(target, mushafFont)
             val probeSpace = spaceWidth(measurer, probe)
             val widest = content.maxOf { lineNaturalWidth(measurer, it, probe, rowHeight, probeSpace) }
