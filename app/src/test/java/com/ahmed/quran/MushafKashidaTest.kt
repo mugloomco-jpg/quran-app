@@ -51,10 +51,18 @@ class MushafKashidaTest {
                 sitesTotal += sites.size
                 for (count in 1..maxOf(1, sites.size)) {
                     val drawn = withKashida(w, sites, count)
+                    // The Uthmani text itself carries tatweel in words such as ٱلرَّحْمَـٰنِ,
+                    // so both sides are compared with every tatweel removed: what the check
+                    // proves is that the drawing added tatweel and changed nothing else.
                     assertEquals(
-                        "page $page: stripping the elongation of «$w» must give it back",
-                        w,
+                        "page $page: stripping the elongation of «$w» must leave the text as it was",
+                        stripKashida(w),
                         stripKashida(drawn)
+                    )
+                    assertEquals(
+                        "page $page: «$w» gained characters other than tatweel",
+                        w.length + count,
+                        drawn.length
                     )
                     if (drawn != w) stretched++
                 }
