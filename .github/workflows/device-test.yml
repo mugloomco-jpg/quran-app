@@ -41,7 +41,11 @@ jobs:
           disable-animations: true
           emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim
           script: |
+            set +e
             ./gradlew :app:connectedDebugAndroidTest --no-daemon --stacktrace
+            RC=$?
+            adb logcat -d -s AudioDeviceTest:I | tail -200
+            exit $RC
 
       - name: Collect the test report
         if: always()

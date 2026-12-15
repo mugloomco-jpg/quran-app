@@ -3,6 +3,7 @@ package com.ahmed.quran
 import android.app.NotificationManager
 import android.content.Context
 import android.os.ParcelFileDescriptor
+import android.util.Log
 import androidx.media3.common.Player
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -35,6 +36,10 @@ class AudioDeviceTest {
     private lateinit var device: UiDevice
 
     private fun locator() = app.serviceLocator
+
+    private fun log(message: String) {
+        Log.i("AudioDeviceTest", message)
+    }
 
     /** ExoPlayer may only be touched on its application thread, which is the main one. */
     private fun <T> onMain(block: () -> T): T {
@@ -69,13 +74,13 @@ class AudioDeviceTest {
         while (System.currentTimeMillis() - started < 300_000) {
             val files = filesOf(surah)
             if (files.isNotEmpty()) {
-                println("DOWNLOAD surah $surah ready after ${(System.currentTimeMillis() - started) / 1000}s: ${files.size} files")
+                log("DOWNLOAD surah $surah ready after ${(System.currentTimeMillis() - started) / 1000}s: ${files.size} files")
                 return
             }
             val elapsed = ((System.currentTimeMillis() - started) / 1000).toInt()
             if (elapsed >= lastLogged + 15) {
                 lastLogged = elapsed
-                println("DOWNLOAD surah $surah still running at ${elapsed}s")
+                log("DOWNLOAD surah $surah still running at ${elapsed}s")
             }
             Thread.sleep(2_000)
         }
@@ -150,18 +155,34 @@ class AudioDeviceTest {
             }
         )
         val media = manager.activeNotifications.first { it.packageName == app.packageName }
-        println("NOTIFICATION actions: " + media.notification.actions?.map { it.title?.toString() })
+        log("NOTIFICATION actions: " + media.notification.actions?.map { it.title?.toString() })
 
-        // Screen off, then doze, then check the recitation is still moving.
+        // Screen off first, without doze: does the recitation keep moving at all?
         device.sleep()
-        shell("dumpsys deviceidle force-idle")
-        val before = position()
+        Thread.sleep(2_000)
+        val offBefore = position()
         Thread.sleep(10_000)
-        val after = position()
+        val offAfter = position()
+        log("SCREEN OFF (no doze): position $offBefore -> $offAfter, playing=${isPlaying()}")
+        assertTrue(
+            "playback should advance with the screen off",
+            offAfter > offBefore + 3_000
+        )
+
+        // Then force the device into doze and measure again.
+        shell("dumpsys deviceidle force-idle")
+        Thread.sleep(2_000)
+        val dozeBefore = position()
+        Thread.sleep(12_000)
+        val dozeAfter = position()
+        val stillPlaying = isPlaying()
         shell("dumpsys deviceidle unforce")
         device.wakeUp()
-        println("SCREEN OFF: position $before -> $after")
-        assertTrue("playback should advance with the screen off", after > before + 3_000)
+        log("DOZE: position $dozeBefore -> $dozeAfter, playing=$stillPlaying, delta=${dozeAfter - dozeBefore}")
+        assertTrue(
+            "playback should advance while the device is in doze",
+            dozeAfter > dozeBefore + 3_000
+        )
 
         // Page boundary: finish the last ayah of a page and land on the next page.
         val pages = pagesOf(2)
@@ -172,7 +193,7 @@ class AudioDeviceTest {
         waitUntil(10_000) { duration() > 2_000 }
         seekTo(boundary - 1, (duration() - 1_500).coerceAtLeast(0))
         val crossed = waitUntil(25_000) { index() == boundary }
-        println("PAGE BOUNDARY: index ${index()} page ${pages.getOrNull(index())} expected $boundary")
+        log("PAGE BOUNDARY: index ${index()} page ${pages.getOrNull(index())} expected $boundary")
         assertTrue("playback should roll from one page into the next", crossed)
         assertEquals(pages[boundary], pages[boundary - 1] + 1)
 
@@ -183,7 +204,7 @@ class AudioDeviceTest {
         waitUntil(10_000) { duration() > 2_000 }
         seekTo(files1.lastIndex, (duration() - 1_500).coerceAtLeast(0))
         val rolled = waitUntil(30_000) { mediaId()?.startsWith("2:") == true }
-        println("SURAH BOUNDARY: now ${mediaId()}")
+        log("SURAH BOUNDARY: now ${mediaId()}")
         assertTrue("the end of Al-Fatiha should roll into Al-Baqarah", rolled)
 
         // Nothing else downloaded: the recitation stops cleanly instead of hanging.
@@ -194,7 +215,7 @@ class AudioDeviceTest {
         val stopped = waitUntil(40_000) {
             playbackState() == Player.STATE_IDLE || itemCount() == 0
         }
-        println("LAST SURAH: state ${playbackState()} items ${itemCount()} surah ${player.surahInPlay}")
+        log("LAST SURAH: state ${playbackState()} items ${itemCount()} surah ${player.surahInPlay}")
         assertTrue("the player should stop cleanly when nothing follows", stopped)
         assertFalse("nothing should be left playing", isPlaying())
     }
