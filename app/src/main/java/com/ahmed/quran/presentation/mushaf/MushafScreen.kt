@@ -917,7 +917,9 @@ private fun DrawScope.drawCartoucheText(
     )
     // Centred on the larger of the drawn width and the generous estimate, so a name
     // cannot drift to one edge when the layout under-reports its width.
-    val width = max(layout.size.width.toFloat(), size * 0.62f * glyphs)
+    val estimate = size * 0.62f * glyphs
+    val drawn = layout.size.width.toFloat()
+    val width = if (drawn > estimate) drawn else estimate
     val baseline = rect.top + rect.height * 0.72f
     drawText(
         textLayoutResult = layout,
