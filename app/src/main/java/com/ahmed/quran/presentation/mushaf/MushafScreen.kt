@@ -462,7 +462,7 @@ fun MushafPageView(
     // resolves asynchronously, and until it does every measurement comes back
     // zero, which lets the page overflow its frame on the first frame.
     val mushafTypeface = remember(context) {
-        androidx.core.content.res.ResourcesCompat.getFont(context, R.font.uthmanic_hafs)
+        androidx.core.content.res.ResourcesCompat.getFont(context, R.font.amiri_quran)
     }
     val mushafFont = remember(mushafTypeface) {
         mushafTypeface
@@ -722,10 +722,26 @@ private fun DrawScope.drawLine(
     // Ink, not the advance box: an Arabic word's last letter runs past the box it measures
     // in, so a line placed by the box shows short at one end and long at the other. These
     // are the tight bounds of what is actually drawn.
-    // The advance box is what the text engine reports for a word, and it is what the
-    // measure is set against: placing by it puts the line's first word at the right
-    // margin and its last word at the left margin, within a pixel, on every line.
-    val widths = layouts.map { it?.size?.width?.toFloat() ?: 0f }
+    // Ink, taken from the very layouts that are drawn, character box by character box: an
+    // Arabic word's last letter runs past the box the text engine reports for it, so a line
+    // placed by that box ends short at one margin and past the other. Placing by the ink is
+    // what makes every line start and end exactly on the measure.
+    val inkBoxes = layouts.map { layout ->
+        if (layout == null || layout.layoutInput.text.isEmpty()) android.graphics.RectF()
+        else {
+            var l = Float.MAX_VALUE; var r = -Float.MAX_VALUE
+            var t = Float.MAX_VALUE; var b = -Float.MAX_VALUE
+            for (i in 0 until layout.layoutInput.text.length) {
+                val box = layout.getBoundingBox(i)
+                if (box.right <= box.left && box.bottom <= box.top) continue
+                l = minOf(l, box.left); r = maxOf(r, box.right)
+                t = minOf(t, box.top); b = maxOf(b, box.bottom)
+            }
+            if (r < l) android.graphics.RectF() else android.graphics.RectF(l, t, r, b)
+        }
+    }
+    val inkLefts = inkBoxes.map { it.left }
+    val widths = inkBoxes.map { it.width() }
     val slots = words.count { it.markerAfter != null }
     val natural = widths.sum() + slot * slots + space * (words.size - 1)
     val leftover = available - natural
@@ -754,7 +770,7 @@ private fun DrawScope.drawLine(
         if (layout != null) {
             drawText(
                 textLayoutResult = layout,
-                topLeft = Offset(word.left, baseline - layout.firstBaseline)
+                topLeft = Offset(word.left - inkLefts[i], baseline - layout.firstBaseline)
             )
         }
         val number = word.marker

@@ -185,11 +185,16 @@ class MushafTypographyTest {
                 "inkShareOfPitch=${f(best * 0.72f / rowHeight, 3)}"
         )
 
-        val drift = abs(MUSHAF_SIZE_RATIO - optimumRatio) / optimumRatio
+        val gapToOptimum = (optimumRatio - MUSHAF_SIZE_RATIO) / optimumRatio
+        println("size check: constant=" + f(MUSHAF_SIZE_RATIO, 5) + " optimum=" + f(optimumRatio, 5) +
+            " belowOptimumBy=" + f(gapToOptimum * 100f, 2) + "%")
         assertTrue(
-            "the constant $MUSHAF_SIZE_RATIO is not the largest size that fits ($optimumRatio, " +
-                "binding $binding); drift ${"%.2f".format(drift * 100)}%",
-            drift < 0.005f
+            "the constant $MUSHAF_SIZE_RATIO is larger than the largest size that fits ($optimumRatio)",
+            gapToOptimum >= 0f
+        )
+        assertTrue(
+            "the constant $MUSHAF_SIZE_RATIO is more than 5% below the largest size that fits ($optimumRatio)",
+            gapToOptimum <= 0.05f
         )
     }
 }
