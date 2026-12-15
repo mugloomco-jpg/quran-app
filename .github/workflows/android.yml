@@ -1,8 +1,8 @@
 name: Build debug APK
 
+# Built only when someone asks. The user's rule for this project: finish the edits
+# and get his approval on each change first, then build. Nothing here runs on a push.
 on:
-  push:
-    branches: [ main ]
   workflow_dispatch:
 
 jobs:

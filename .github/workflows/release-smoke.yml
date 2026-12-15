@@ -1,8 +1,7 @@
 name: Release smoke
 
+# Manual only, for the same reason as the APK build: no build between edits.
 on:
-  push:
-    branches: [ main ]
   workflow_dispatch:
 
 jobs:
