@@ -43,7 +43,7 @@ jobs:
           sudo udevadm control --reload-rules
           sudo udevadm trigger --name-match=kvm
 
-      - name: Install the release APK and launch it on an emulator
+      - name: Install the release APK and capture the screens
         uses: reactivecircus/android-emulator-runner@v2
         with:
           api-level: 34
@@ -61,19 +61,61 @@ jobs:
             adb shell wm size 1233x2673
             adb shell wm density 480
             sleep 6
-            adb shell input keyevent 4
+
+            # tap an element by its Arabic label, read from the live accessibility tree
+            tap_text() {
+              adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1 || true
+              adb pull /sdcard/ui.xml ui.xml >/dev/null 2>&1 || true
+              coords=$(python3 scripts/find_node.py "$1" ui.xml || true)
+              if [ -n "$coords" ]; then adb shell input tap $coords; return 0; fi
+              return 1
+            }
+
+            # 1. the icon as the launcher really draws it
+            adb shell input keyevent 3
+            sleep 5
+            adb shell screencap -p /sdcard/launcher-home.png
+            adb pull /sdcard/launcher-home.png launcher-home.png
+            adb shell input swipe 616 2300 616 500 300
+            sleep 3
+            adb shell screencap -p /sdcard/launcher-drawer.png
+            adb pull /sdcard/launcher-drawer.png launcher-drawer.png
+            adb shell input keyevent 3
+            sleep 2
+
+            # 2. the app's own home screen
             adb shell am start -n com.ahmed.quran/.MainActivity
-            sleep 12
+            sleep 10
             adb shell screencap -p /sdcard/home.png
             adb pull /sdcard/home.png release-home.png
+
+            # 3. mushaf reading screen: header hidden, then shown after one tap
+            if tap_text "المصحف"; then
+              sleep 8
+              adb shell screencap -p /sdcard/mushaf-hidden.png
+              adb pull /sdcard/mushaf-hidden.png mushaf-header-hidden.png
+              adb shell input tap 616 1400
+              sleep 3
+              adb shell screencap -p /sdcard/mushaf-shown.png
+              adb pull /sdcard/mushaf-shown.png mushaf-header-shown.png
+            else
+              echo "could not reach the mushaf screen from the home card" > mushaf-missing.txt
+            fi
+
             adb logcat -d | grep -E "FATAL EXCEPTION|AndroidRuntime.*com.ahmed.quran" > crash.txt || true
             if [ -s crash.txt ]; then cat crash.txt; exit 1; else echo "release build launched with no crash"; fi
 
-      - name: Upload the screenshot and the crash check
+      - name: Upload the screenshots and the crash check
         if: always()
         uses: actions/upload-artifact@v4
         with:
           name: release-smoke
           path: |
+            app/build/outputs/apk/release/app-release.apk
+            launcher-home.png
+            launcher-drawer.png
             release-home.png
+            mushaf-header-hidden.png
+            mushaf-header-shown.png
+            mushaf-missing.txt
             crash.txt
