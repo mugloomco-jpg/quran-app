@@ -906,8 +906,8 @@ private fun DrawScope.drawCartoucheText(
     // A name is set inside its cartouche with a margin at each end, then centred on the
     // width it actually draws at. Nothing is clipped, so a name can never be cut, and the
     // margin is wide enough to absorb the measuring error a headless render carries.
-    val allowed = rect.width * 0.84f
-    var size = rect.height * 0.34f
+    val allowed = rect.width * 0.80f
+    var size = bandHeight * 0.24f
     var layout = measurer.measure(
         AnnotatedString(text),
         TextStyle(fontFamily = family, fontSize = size.sp, color = palette.bandInk)
