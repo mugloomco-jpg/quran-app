@@ -943,33 +943,58 @@ private fun DrawScope.drawLine(
                 AnnotatedString("\uFD3F"),
                 TextStyle(fontFamily = family, fontSize = emArc.toSp(), color = palette.marker)
             )
-            val digitLayout = measurer.measure(
-                AnnotatedString(digits),
-                TextStyle(fontFamily = family, fontSize = emDigit.toSp(), color = palette.marker)
-            )
-            val wArc = arcLayout.size.width.toFloat()
-            val wDigit = digitLayout.size.width.toFloat()
-            val total = wArc * 2f + wDigit
+            // The three parts are placed by the INK each one draws, not by the boxes the
+            // text engine reports. A box is taller than the letters in it and holds the ink
+            // differently: a digit's ink sits low in its box, an arc's fills most of its
+            // own, so placing the three by their boxes lifted the number above the pair's
+            // centre and pushed it to one side. At the end of a line, where the pair stands
+            // against the frame with nothing after it, that read as the number having left
+            // its arcs. Centring the ink on the ink is what the print does.
+            val inkPaintMark = android.graphics.Paint().apply {
+                isAntiAlias = true
+                typeface?.let { this.typeface = it }
+            }
+            fun inkRectOf(text: String, em: Float): android.graphics.Rect {
+                inkPaintMark.textSize = em
+                return inkBounds(inkPaintMark, text)
+            }
+            val arcInkRect = inkRectOf("\uFD3E", emArc)
+            val arcInkRectEnd = inkRectOf("\uFD3F", emArc)
+            var digitEm = emDigit
+            var digitInkRect = inkRectOf(digits, digitEm)
             // The pair may not run into its neighbours: it is held inside its own slot.
             val room = slot - 2f * rowHeight * WORD_GAP_FLOOR
-            val scale = if (total > room && total > 0f) room / total else 1f
-            val dw = wDigit * scale
-            // Right arc, number, left arc: the number is centred between the two arcs and
-            // the pair is centred on the marker's own centre.
+            val inkTotal = arcInkRect.width() + arcInkRectEnd.width() + digitInkRect.width()
+            if (inkTotal > room && inkTotal > 0f) {
+                val forDigit = (room - arcInkRect.width() - arcInkRectEnd.width()).coerceAtLeast(1f)
+                digitEm *= forDigit / digitInkRect.width().coerceAtLeast(1f)
+                digitInkRect = inkRectOf(digits, digitEm)
+            }
+            val leftW = arcInkRect.width().toFloat()
+            val digitW = digitInkRect.width().toFloat()
+            // The number's ink is centred on the marker's own centre; each arc's ink is set
+            // against the number's ink, so the gap on either side of the number is the same
+            // whatever the arcs' own side bearings happen to be.
+            val digitLeft = cx - digitW / 2f
+            val arcLeft = digitLeft - leftW
+            val arcRight = digitLeft + digitW
+            // Vertically, each run's ink is centred on the pair's optical centre.
+            fun inkTopLeft(x: Float, rect: android.graphics.Rect, centreY: Float): Offset =
+                Offset(x - rect.left, centreY - (rect.top + rect.bottom) / 2f)
             drawText(
                 textLayoutResult = arcLayout,
-                topLeft = Offset(
-                    cx - dw / 2f - wArc * scale,
-                    opticalCentre - arcLayout.size.height / 2f
-                )
+                topLeft = inkTopLeft(arcLeft, arcInkRect, opticalCentre)
             )
             drawText(
-                textLayoutResult = digitLayout,
-                topLeft = Offset(cx - dw / 2f, opticalCentre - digitLayout.size.height / 2f)
+                textLayoutResult = measurer.measure(
+                    AnnotatedString(digits),
+                    TextStyle(fontFamily = family, fontSize = digitEm.toSp(), color = palette.marker)
+                ),
+                topLeft = inkTopLeft(digitLeft, digitInkRect, opticalCentre)
             )
             drawText(
                 textLayoutResult = arcLayoutEnd,
-                topLeft = Offset(cx + dw / 2f, opticalCentre - arcLayoutEnd.size.height / 2f)
+                topLeft = inkTopLeft(arcRight, arcInkRectEnd, opticalCentre)
             )
         }
     }

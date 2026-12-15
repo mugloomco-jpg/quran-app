@@ -123,6 +123,89 @@ class MushafPixelCheckTest {
         return Band(leftInk, rightInk, fill)
     }
 
+
+    /** A line's ink inside its band, with the frame's own rules left out of the count. */
+    private class FrameBand(val left: Int, val right: Int, val top: Int, val bottom: Int)
+
+    private fun lumOf(c: Int): Int =
+        (299 * ((c shr 16) and 0xFF) + 587 * ((c shr 8) and 0xFF) + 114 * (c and 0xFF)) / 1000
+
+    /** The columns that are dark for almost the whole page: the frame's own rules. */
+    private fun darkFrameColumns(px: IntArray, w: Int, h: Int): BooleanArray {
+        val out = BooleanArray(w)
+        val need = (h * 0.80f).toInt()
+        for (x in 0 until w) {
+            var dark = 0
+            var y = 0
+            while (y < h && dark < need) {
+                if (lumOf(px[y * w + x]) < 110) dark++
+                y++
+            }
+            out[x] = dark >= need
+        }
+        return out
+    }
+
+    private fun darkFrameRows(px: IntArray, w: Int, h: Int): BooleanArray {
+        val out = BooleanArray(h)
+        val need = (w * 0.80f).toInt()
+        for (y in 0 until h) {
+            var dark = 0
+            var x = 0
+            val row = y * w
+            while (x < w && dark < need) {
+                if (lumOf(px[row + x]) < 110) dark++
+                x++
+            }
+            out[y] = dark >= need
+        }
+        return out
+    }
+
+    /** The centre of the innermost dark run on one side: where the rule itself sits. */
+    private fun frameRuleCentre(marks: BooleanArray, size: Int, fromStart: Boolean): Float {
+        var edge = -1
+        if (fromStart) {
+            for (i in size / 2 - 1 downTo 0) if (marks[i]) { edge = i; break }
+        } else {
+            for (i in size / 2 until size) if (marks[i]) { edge = i; break }
+        }
+        if (edge < 0) return -1f
+        var lo = edge
+        var hi = edge
+        while (lo - 1 >= 0 && marks[lo - 1]) lo--
+        while (hi + 1 < size && marks[hi + 1]) hi++
+        return (lo + hi) / 2f
+    }
+
+    private fun inkInBand(
+        px: IntArray, w: Int, h: Int, m: MushafLineMeasure,
+        frameCol: BooleanArray, frameRow: BooleanArray
+    ): FrameBand? {
+        val y0 = (m.baseline - m.rowHeight * 0.36f).toInt().coerceAtLeast(1)
+        val y1 = (m.baseline + m.rowHeight * 0.12f).toInt().coerceAtMost(h - 2)
+        if (y1 <= y0) return null
+        var left = Int.MAX_VALUE
+        var right = Int.MIN_VALUE
+        var top = Int.MAX_VALUE
+        var bottom = Int.MIN_VALUE
+        for (y in y0..y1) {
+            if (frameRow[y]) continue
+            val row = y * w
+            for (x in 1 until w - 1) {
+                if (frameCol[x]) continue
+                if (lumOf(px[row + x]) < 110) {
+                    if (x < left) left = x
+                    if (x > right) right = x
+                    if (y < top) top = y
+                    if (y > bottom) bottom = y
+                }
+            }
+        }
+        if (right < left) return null
+        return FrameBand(left, right, top, bottom)
+    }
+
     @Test
     fun everyPageOfTheMushafIsSetToTheMeasure() {
         val dir = File("build/screenshots").apply { mkdirs() }
@@ -139,6 +222,16 @@ class MushafPixelCheckTest {
         var minGapAt = ""
         var minFill = Float.MAX_VALUE
         var minFillAt = ""
+        // The frame assertion: how far each line's ink stays inside the frame's own rule
+        // plus the measure's margin. Negative means the ink crossed it.
+        var worstFrameLeftPx = Float.MAX_VALUE
+        var worstFrameLeftAt = ""
+        var worstFrameRightPx = Float.MAX_VALUE
+        var worstFrameRightAt = ""
+        var worstFrameTopPx = Float.MAX_VALUE
+        var worstFrameTopAt = ""
+        var worstFrameBottomPx = Float.MAX_VALUE
+        var worstFrameBottomAt = ""
         var page1LinesSeparable = false
         val perPage = JSONObject()
         val violations = ArrayList<String>()
@@ -149,9 +242,42 @@ class MushafPixelCheckTest {
             // The canvas draws twice, so each line is reported twice; keep one per row.
             val measures = raw.groupBy { it.rowIndex }.values.map { it.last() }.sortedBy { it.rowIndex }
             val px = pixelsOf(bitmap)
+            // The frame is read off the render itself: the columns and rows that are dark
+            // for almost the whole page are its rules, everything else dark is ink. The
+            // measure was derived from the frame, but nothing checked that the ink actually
+            // landed inside it, which is the fault he saw: a line's last letter crossing
+            // the rule and hanging outside the text area.
+            val frameCol = darkFrameColumns(px, bitmap.width, bitmap.height)
+            val frameRow = darkFrameRows(px, bitmap.width, bitmap.height)
+            val leftRule = frameRuleCentre(frameCol, bitmap.width, fromStart = true)
+            val rightRule = frameRuleCentre(frameCol, bitmap.width, fromStart = false)
+            val topRule = frameRuleCentre(frameRow, bitmap.height, fromStart = true)
+            val bottomRule = frameRuleCentre(frameRow, bitmap.height, fromStart = false)
+            val margin = bitmap.width * 0.008f
+            if (leftRule < 0f || rightRule < 0f || topRule < 0f || bottomRule < 0f) {
+                violations.add("the frame's rules were not found on page \$n")
+            }
             var pageShort = 0
             for (m in measures) {
                 lines++
+                val frameBand = if (leftRule >= 0f && rightRule >= 0f && topRule >= 0f && bottomRule >= 0f) {
+                    inkInBand(px, bitmap.width, bitmap.height, m, frameCol, frameRow)
+                } else null
+                if (frameBand != null) {
+                    val at = "page \$n row \${m.rowIndex + 1}"
+                    val leftSlack = frameBand.left - (leftRule + margin)
+                    if (leftSlack < worstFrameLeftPx) { worstFrameLeftPx = leftSlack; worstFrameLeftAt = at }
+                    if (leftSlack < 0f) violations.add("ink \${-leftSlack}px past the left rule plus margin on \$at")
+                    val rightSlack = (rightRule - margin) - frameBand.right
+                    if (rightSlack < worstFrameRightPx) { worstFrameRightPx = rightSlack; worstFrameRightAt = at }
+                    if (rightSlack < 0f) violations.add("ink \${-rightSlack}px past the right rule minus margin on \$at")
+                    val topSlack = frameBand.top - (topRule + margin)
+                    if (topSlack < worstFrameTopPx) { worstFrameTopPx = topSlack; worstFrameTopAt = at }
+                    if (topSlack < 0f) violations.add("ink \${-topSlack}px above the top rule plus margin on \$at")
+                    val bottomSlack = (bottomRule - margin) - frameBand.bottom
+                    if (bottomSlack < worstFrameBottomPx) { worstFrameBottomPx = bottomSlack; worstFrameBottomAt = at }
+                    if (bottomSlack < 0f) violations.add("ink \${-bottomSlack}px below the bottom rule minus margin on \$at")
+                }
                 val band = measureBand(px, bitmap.width, bitmap.height, m) ?: continue
                 val rightErr = abs(band.rightInk - m.measureRight)
                 if (rightErr > worstRightEdgePx) {
@@ -237,6 +363,14 @@ class MushafPixelCheckTest {
             .put("minGapAt", minGapAt)
             .put("minInkFill", minFill)
             .put("minInkFillAt", minFillAt)
+            .put("frameLeftSlackPx", worstFrameLeftPx)
+            .put("frameLeftSlackAt", worstFrameLeftAt)
+            .put("frameRightSlackPx", worstFrameRightPx)
+            .put("frameRightSlackAt", worstFrameRightAt)
+            .put("frameTopSlackPx", worstFrameTopPx)
+            .put("frameTopSlackAt", worstFrameTopAt)
+            .put("frameBottomSlackPx", worstFrameBottomPx)
+            .put("frameBottomSlackAt", worstFrameBottomAt)
             .put("page1LinesSeparable", page1LinesSeparable)
             .put("violations", violations.size)
             .put("firstViolations", violations.take(40))
