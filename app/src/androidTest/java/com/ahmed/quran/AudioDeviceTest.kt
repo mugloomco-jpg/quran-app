@@ -41,7 +41,7 @@ class AudioDeviceTest {
 
     private fun log(message: String) {
         Log.i("AudioDeviceTest", message)
-        val file = File(app.getExternalFilesDir(null), "audio-test.txt")
+        val file = File(app.filesDir, "audio-test.txt")
         runCatching { file.appendText(message + "\n") }
     }
 
@@ -190,7 +190,16 @@ class AudioDeviceTest {
         // Control first: a bare player on the same file, to tell an emulator with no
         // audio clock apart from a fault in the app.
         val firstFile = java.io.File(android.net.Uri.parse(files1.first()).path!!)
-        log(controlPlayback(firstFile))
+        val control = controlPlayback(firstFile)
+        log(control)
+        val controlDelta = Regex("CONTROL: (\\d+) -> (\\d+)").find(control)?.let {
+            it.groupValues[2].toLong() - it.groupValues[1].toLong()
+        } ?: 0L
+        assertTrue(
+            "the emulator's own audio clock does not advance ($control), so nothing can be " +
+                "concluded about the app from this device",
+            controlDelta > 2_000
+        )
 
         // Screen on first, so a stalled audio clock is told apart from a sleeping device.
         val onBefore = position()

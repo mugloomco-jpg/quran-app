@@ -48,7 +48,7 @@ jobs:
             adb logcat -d | grep -E "AudioDeviceTest" | tail -100
             echo "--- audio devices ---"
             adb shell dumpsys audio | grep -iE "output|device" | head -20 || true
-            adb pull /sdcard/Android/data/com.ahmed.quran/files/audio-test.txt device-audio-test.txt || true
+            adb shell run-as com.ahmed.quran cat /data/data/com.ahmed.quran/files/audio-test.txt > device-audio-test.txt || true
             cat device-audio-test.txt || true
             exit $RC
 
