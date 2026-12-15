@@ -904,13 +904,13 @@ private fun DrawScope.drawCartoucheText(
 ) {
     // Sized from the cartouche it sits in, not from the band: a name set to the band's
     // height overflows the cartouche and is cut by it.
-    var size = rect.height * 0.32f
+    var size = bandHeight * 0.26f
     var layout = measurer.measure(
         AnnotatedString(text),
         TextStyle(fontFamily = family, fontSize = size.sp, color = palette.bandInk)
     )
     // A long name is set to its cartouche rather than clipped by it.
-    val room = rect.width * 0.72f
+    val room = rect.width * 0.78f
     if (layout.size.width > room && layout.size.width > 0) {
         size *= room / layout.size.width.toFloat()
         layout = measurer.measure(
@@ -920,16 +920,16 @@ private fun DrawScope.drawCartoucheText(
     }
     // Placed by its baseline: the font's line box is far taller than the ink of a
     // short name, so centring the box drops the name out of its cartouche.
-    val baseline = rect.top + rect.height * 0.74f
-    // Drawn whole, not clipped: a name that ran past its cartouche would be cut mid
-    // letter, and a cut letter reads as a wrong letter.
-    drawText(
-        textLayoutResult = layout,
-        topLeft = Offset(
-            rect.center.x - layout.size.width / 2f,
-            baseline - layout.firstBaseline
+    val baseline = rect.top + rect.height * 0.80f
+    clipRect(left = rect.left, top = rect.top, right = rect.right, bottom = rect.bottom) {
+        drawText(
+            textLayoutResult = layout,
+            topLeft = Offset(
+                rect.center.x - layout.size.width / 2f,
+                baseline - layout.firstBaseline
+            )
         )
-    )
+    }
 }
 
 /** Half the height of the page-number ornament, measured the way it is drawn. */
