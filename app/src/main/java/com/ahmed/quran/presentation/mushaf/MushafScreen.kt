@@ -545,7 +545,11 @@ fun MushafPageView(
         val basmalaRows = HashSet<Int>()
         surahStart.forEach { (startRow, surahNumber) ->
             bandRowOf(startRow)?.let { bandRows[it] = surahNumber }
-            basmalaRowOf(startRow)?.let { basmalaRows.add(it) }
+            // Al-Fatiha's basmala is its first ayah and At-Tawbah has none, so neither
+            // gets a basmala row of its own; every other surah does.
+            if (surahNumber != 1 && surahNumber != 9) {
+                basmalaRowOf(startRow)?.let { basmalaRows.add(it) }
+            }
         }
 
         rows.forEachIndexed { index, line ->
