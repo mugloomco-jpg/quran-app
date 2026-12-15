@@ -59,6 +59,8 @@ jobs:
             ls -l app/build/outputs/apk/release/app-release.apk
             adb install -r app/build/outputs/apk/release/app-release.apk
             adb shell pm grant com.ahmed.quran android.permission.POST_NOTIFICATIONS || true
+            adb shell wm size 1233x2673
+            adb shell wm density 480
             adb shell am start -n com.ahmed.quran/.MainActivity
             sleep 12
             adb shell screencap -p /sdcard/home.png
