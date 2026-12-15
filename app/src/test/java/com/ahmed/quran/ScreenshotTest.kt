@@ -186,7 +186,10 @@ class ScreenshotTest {
         val p = page(1)
         render("6-mushaf-page-1") {
             Box(Modifier.fillMaxSize().background(PagePalette.Gold.ground)) {
-                MushafPageView(page = p, palette = PagePalette.Gold, surah = surah(1, "سُورَةُ الفَاتِحَةِ"), juz = 1)
+                MushafPageView(
+                    page = p, palette = PagePalette.Gold, surah = surah(1, "سُورَةُ الفَاتِحَةِ"), juz = 1,
+                    ayahCounts = mapOf(1 to 7)
+                )
             }
         }
     }
@@ -386,7 +389,10 @@ class ScreenshotTest {
         val p = page(585)
         render("13-mushaf-page-585-phone") {
             Box(Modifier.fillMaxSize().background(PagePalette.Gold.ground)) {
-                MushafPageView(page = p, palette = PagePalette.Gold, surah = surah(80, "سُورَةُ عَبَسَ"), juz = 30)
+                MushafPageView(
+                    page = p, palette = PagePalette.Gold, surah = surah(80, "سُورَةُ عَبَسَ"), juz = 30,
+                    ayahCounts = mapOf(80 to 42)
+                )
             }
         }
     }
@@ -405,7 +411,8 @@ class ScreenshotTest {
                         112 to "سُورَةُ الإِخْلَاصِ",
                         113 to "سُورَةُ الفَلَقِ",
                         114 to "سُورَةُ النَّاسِ"
-                    )
+                    ),
+                    ayahCounts = mapOf(112 to 4, 113 to 5, 114 to 6)
                 )
             }
         }
@@ -534,7 +541,10 @@ class ScreenshotTest {
         val p = page(585)
         render("17-reading-page-585") {
             Box(Modifier.fillMaxSize().background(PagePalette.Gold.ground)) {
-                MushafPageView(page = p, palette = PagePalette.Gold, surah = surah(80, "سُورَةُ عَبَسَ"), juz = 30)
+                MushafPageView(
+                    page = p, palette = PagePalette.Gold, surah = surah(80, "سُورَةُ عَبَسَ"), juz = 30,
+                    ayahCounts = mapOf(80 to 42)
+                )
                 Surface(
                     color = MaterialTheme.colorScheme.surface.copy(alpha = 0.94f),
                     modifier = Modifier.fillMaxWidth().align(Alignment.TopCenter)
@@ -564,7 +574,10 @@ class ScreenshotTest {
             Column(Modifier.fillMaxSize().background(PagePalette.Gold.ground)) {
                 MushafTopBar(pageNumber = 585, onBack = {}, onOpenIndex = {})
                 Box(Modifier.weight(1f)) {
-                    MushafPageView(page = p, palette = PagePalette.Gold, surah = surah(80, "سُورَةُ عَبَسَ"), juz = 30)
+                    MushafPageView(
+                    page = p, palette = PagePalette.Gold, surah = surah(80, "سُورَةُ عَبَسَ"), juz = 30,
+                    ayahCounts = mapOf(80 to 42)
+                )
                 }
             }
         }

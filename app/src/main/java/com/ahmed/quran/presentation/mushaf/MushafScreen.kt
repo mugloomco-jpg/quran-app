@@ -227,12 +227,14 @@ fun MushafScreen(startWithIndex: Boolean = false, onBack: () -> Unit) {
                 value = viewModel.juzOfPage(page.number)
             }
             val names = remember(state.surahs) { state.surahs.associate { it.number to it.nameArabic } }
+            val counts = remember(state.surahs) { state.surahs.associate { it.number to it.ayahCount } }
             MushafPageView(
                 page = page,
                 palette = palette,
                 surah = pageSurah,
                 juz = juz,
-                surahNames = names
+                surahNames = names,
+                ayahCounts = counts
             )
         }
 
@@ -451,7 +453,8 @@ fun MushafPageView(
     palette: PagePalette,
     surah: Surah?,
     juz: Int? = null,
-    surahNames: Map<Int, String> = emptyMap()
+    surahNames: Map<Int, String> = emptyMap(),
+    ayahCounts: Map<Int, Int> = emptyMap()
 ) {
     val measurer = rememberTextMeasurer()
     val context = LocalContext.current
@@ -543,8 +546,10 @@ fun MushafPageView(
 
         val bandRows = HashMap<Int, Int>()
         val basmalaRows = HashSet<Int>()
+        val firstContentRow = page.lines.indexOfFirst { it.tokens.isNotEmpty() }
         surahStart.forEach { (startRow, surahNumber) ->
-            bandRowOf(startRow)?.let { bandRows[it] = surahNumber }
+            // The surah that opens the page is named in the page header band already.
+            if (startRow != firstContentRow) bandRowOf(startRow)?.let { bandRows[it] = surahNumber }
             // Al-Fatiha's basmala is its first ayah and At-Tawbah has none, so neither
             // gets a basmala row of its own; every other surah does.
             if (surahNumber != 1 && surahNumber != 9) {
@@ -570,6 +575,9 @@ fun MushafPageView(
             } else if (basmalaRows.contains(index)) {
                 drawBasmala(measurer, palette, mushafFont, left, right, baseline, sizePx)
             } else if (line != null && line.tokens.isNotEmpty()) {
+                val lastMarker = line.tokens.filterIsInstance<MushafToken.AyahMarker>().lastOrNull()
+                val endsSurah = lastMarker != null &&
+                    ayahCounts[lastMarker.surahNumber] == lastMarker.ayahNumber
                 drawLine(
                     measurer = measurer,
                     line = line,
@@ -580,7 +588,8 @@ fun MushafPageView(
                     baseline = baseline,
                     sizePx = sizePx,
                     family = mushafFont,
-                    space = space
+                    space = space,
+                    justify = !endsSurah
                 )
             }
         }
@@ -658,7 +667,8 @@ private fun DrawScope.drawLine(
     baseline: Float,
     sizePx: Float,
     family: androidx.compose.ui.text.font.FontFamily,
-    space: Float
+    space: Float,
+    justify: Boolean
 ) {
     val words = lineWords(line)
     if (words.isEmpty()) return
@@ -674,12 +684,13 @@ private fun DrawScope.drawLine(
     val slots = words.count { it.markerAfter != null }
     val natural = widths.sum() + slot * slots + space * (words.size - 1)
     val leftover = available - natural
-    // A line that is nearly the measure is set to it; a line of few words - the end of
-    // a surah - is centred at its own width instead, so no line is pulled apart.
-    val justify = words.size > 1 && leftover <= available * 0.18f
-    val gap = if (justify) space + leftover / (words.size - 1) else space
+    // Every line is set to the full measure, even a short surah's, so the page keeps one
+    // column width. Only the line that carries a surah's last ayah is centred, the way a
+    // printed page centres the closing line of a surah.
+    val spread = justify && words.size > 1
+    val gap = if (spread) space + leftover / (words.size - 1) else space
 
-    var x = if (!justify) left + (available - natural) / 2f else left
+    var x = if (spread) left else left + (available - natural) / 2f
     words.forEachIndexed { i, word ->
         val layout = layouts[i]
         if (layout != null) {
