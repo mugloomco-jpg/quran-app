@@ -62,9 +62,9 @@ class AudioDeviceTest {
             p.play()
             player2 = p
         }
-        Thread.sleep(6_000)
+        Thread.sleep(1_000)
         before = onMain { player2?.currentPosition ?: -1L }
-        Thread.sleep(6_000)
+        Thread.sleep(3_000)
         after = onMain { player2?.currentPosition ?: -1L }
         val playing = onMain { player2?.isPlaying == true }
         onMain { player2?.release() }
@@ -145,6 +145,15 @@ class AudioDeviceTest {
 
     private fun position(): Long = onMain { player.exoPlayer.currentPosition }
 
+    /**
+     * Monotonic progress: the queue is one item per ayah, so the position inside an
+     * item resets each time the recitation moves to the next ayah. Item index plus
+     * position is the measure that keeps rising.
+     */
+    private fun progress(): Long = onMain {
+        player.exoPlayer.currentMediaItemIndex.toLong() * 1_000_000L + player.exoPlayer.currentPosition
+    }
+
     private fun index(): Int = onMain { player.exoPlayer.currentMediaItemIndex }
 
     private fun mediaId(): String? = onMain { player.exoPlayer.currentMediaItem?.mediaId }
@@ -198,15 +207,15 @@ class AudioDeviceTest {
         assertTrue(
             "the emulator's own audio clock does not advance ($control), so nothing can be " +
                 "concluded about the app from this device",
-            controlDelta > 2_000
+            controlDelta > 1_500
         )
 
         // Screen on first, so a stalled audio clock is told apart from a sleeping device.
-        val onBefore = position()
-        Thread.sleep(6_000)
-        val onAfter = position()
+        val onBefore = progress()
+        Thread.sleep(8_000)
+        val onAfter = progress()
         log(
-            "SCREEN ON: position $onBefore -> $onAfter, playing=${isPlaying()}, " +
+            "SCREEN ON: progress $onBefore -> $onAfter, playing=${isPlaying()}, " +
                 "state=${playbackState()}, buffered=${onMain { player.exoPlayer.bufferedPosition }}, " +
                 "duration=${duration()}, volume=${onMain { player.exoPlayer.volume }}"
         )
@@ -215,10 +224,10 @@ class AudioDeviceTest {
         // Screen off, without doze: does the recitation keep moving?
         device.sleep()
         Thread.sleep(2_000)
-        val offBefore = position()
+        val offBefore = progress()
         Thread.sleep(10_000)
-        val offAfter = position()
-        log("SCREEN OFF (no doze): position $offBefore -> $offAfter, playing=${isPlaying()}")
+        val offAfter = progress()
+        log("SCREEN OFF (no doze): progress $offBefore -> $offAfter, playing=${isPlaying()}")
         assertTrue(
             "playback should advance with the screen off",
             offAfter > offBefore + 3_000
@@ -227,13 +236,13 @@ class AudioDeviceTest {
         // Then force the device into doze and measure again.
         shell("dumpsys deviceidle force-idle")
         Thread.sleep(2_000)
-        val dozeBefore = position()
+        val dozeBefore = progress()
         Thread.sleep(12_000)
-        val dozeAfter = position()
+        val dozeAfter = progress()
         val stillPlaying = isPlaying()
         shell("dumpsys deviceidle unforce")
         device.wakeUp()
-        log("DOZE: position $dozeBefore -> $dozeAfter, playing=$stillPlaying, delta=${dozeAfter - dozeBefore}")
+        log("DOZE: progress $dozeBefore -> $dozeAfter, playing=$stillPlaying, delta=${dozeAfter - dozeBefore}")
         assertTrue(
             "playback should advance while the device is in doze",
             dozeAfter > dozeBefore + 3_000
