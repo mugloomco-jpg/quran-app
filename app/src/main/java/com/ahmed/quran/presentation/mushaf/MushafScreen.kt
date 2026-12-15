@@ -921,15 +921,15 @@ private fun DrawScope.drawCartoucheText(
     // Placed by its baseline: the font's line box is far taller than the ink of a
     // short name, so centring the box drops the name out of its cartouche.
     val baseline = rect.top + rect.height * 0.80f
-    clipRect(left = rect.left, top = rect.top, right = rect.right, bottom = rect.bottom) {
-        drawText(
-            textLayoutResult = layout,
-            topLeft = Offset(
-                rect.center.x - layout.size.width / 2f,
-                baseline - layout.firstBaseline
-            )
+    // Drawn whole, not clipped: a name that ran past its cartouche would be cut mid
+    // letter, and a cut letter reads as a wrong letter.
+    drawText(
+        textLayoutResult = layout,
+        topLeft = Offset(
+            rect.center.x - layout.size.width / 2f,
+            baseline - layout.firstBaseline
         )
-    }
+    )
 }
 
 /** Half the height of the page-number ornament, measured the way it is drawn. */
