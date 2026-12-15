@@ -577,12 +577,18 @@ fun MushafPageView(
         // much larger than the body of the book. It takes the largest size its own widest
         // line allows, up to 1.75 times the body size, and never more.
         if (page.number == 1) {
-            val probe = wordStyle(sizePx, mushafFont)
+            // The print sets page 1 at 0.84 of its own line pitch, against 0.50 on page 120,
+            // and its pitch is the same share of the page as ours, so the display size is
+            // taken from the pitch rather than from a multiple of the body size. It is still
+            // capped by what the widest line of the page can hold at that size.
+            val target = rowHeight * 0.84f
+            val probe = wordStyle(target, mushafFont)
             val probeSpace = spaceWidth(measurer, probe)
             val widest = content.maxOf { lineNaturalWidth(measurer, it, probe, rowHeight, probeSpace) }
-            if (widest > 0f) {
-                val fit = sizePx * (available / widest)
-                sizePx = minOf(sizePx * 1.75f, maxOf(sizePx, fit))
+            sizePx = if (widest > 0f && widest > available) {
+                target * (available / widest)
+            } else {
+                target
             }
         }
         val style = wordStyle(sizePx, mushafFont)
