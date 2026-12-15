@@ -149,6 +149,21 @@ class MushafPixelCheckTest {
             }
             out[x] = dark >= need
         }
+        // A rule is a stroke, and its antialiased fringe is a few columns wide and dark in
+        // some rows but not enough to count as the rule itself. Those columns are the rule's
+        // own ink, not the page's, so they are excluded with it: without this the check
+        // reports a line's ink 6.4px outside the bound on page after page when what it found
+        // was the fringe of the frame.
+        return dilate(out, 4)
+    }
+
+    /** [marks] with every position within [radius] of a marked one also marked. */
+    private fun dilate(marks: BooleanArray, radius: Int): BooleanArray {
+        val out = BooleanArray(marks.size)
+        for (i in marks.indices) {
+            if (!marks[i]) continue
+            for (j in maxOf(0, i - radius)..minOf(marks.size - 1, i + radius)) out[j] = true
+        }
         return out
     }
 
@@ -165,7 +180,7 @@ class MushafPixelCheckTest {
             }
             out[y] = dark >= need
         }
-        return out
+        return dilate(out, 4)
     }
 
     /** The centre of the innermost dark run on one side: where the rule itself sits. */
