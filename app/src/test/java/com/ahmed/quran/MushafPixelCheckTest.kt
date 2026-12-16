@@ -345,11 +345,11 @@ class MushafPixelCheckTest {
                 val overhang = maxOf(m0.measureLeft - ink.left, ink.right - m0.measureRight)
                 if (overhang > worstOverhangPx) {
                     worstOverhangPx = overhang
-                    worstOverhangAt = "page $n (ink x ${ink.left}..${ink.right}, measure ${m0.measureLeft}..${m0.measureRight})"
+                    worstOverhangAt = "page $n (ink x ${ink.left}..${ink.right} y ${ink.top}..${ink.bottom}, measure ${m0.measureLeft}..${m0.measureRight})"
                 }
                 // One pixel of antialiasing, as everywhere else in this file.
                 if (overhang > 1f) {
-                    violations.add("text ink ${overhang}px outside the measure on page $n (x ${ink.left}..${ink.right})")
+                    violations.add("text ink ${overhang}px outside the measure on page $n (x ${ink.left}..${ink.right} y ${ink.top}..${ink.bottom})")
                 }
             }
             // The frame is read off the render itself: the columns and rows that are dark
