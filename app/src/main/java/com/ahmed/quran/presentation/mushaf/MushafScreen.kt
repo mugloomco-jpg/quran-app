@@ -106,6 +106,15 @@ import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
 
 /**
+ * The measure, as shares of the page width. The frame draws three rules, at 0.018, 0.051 and
+ * 0.057 of the width; the opening is the innermost, and the text keeps 0.008 clear of it.
+ * These live here so the typography test measures the same measure the page draws, instead
+ * of a copy that goes stale.
+ */
+const val FRAME_OPENING_SHARE = 0.057f
+const val MEASURE_MARGIN_SHARE = 0.008f
+
+/**
  * The mushaf as a book: one printed page per screen, paged sideways. The page
  * opens where the reader stopped, and the same position feeds the home card.
  */
@@ -513,8 +522,8 @@ fun MushafPageView(
         // rule left the text only 2.75px clear of the edge it is meant to clear, which is
         // the ink-outside-the-frame he saw. The measure starts 0.008 of the width inside
         // the opening, so a justified line is correct against both measure and frame.
-        val frameOpening = w * 0.057f
-        val measureMargin = w * 0.008f
+        val frameOpening = w * FRAME_OPENING_SHARE
+        val measureMargin = w * MEASURE_MARGIN_SHARE
         val left = frameOpening + measureMargin
         val right = w - left
         // The print's display page sets its surah band 0.306 of the way down the page and

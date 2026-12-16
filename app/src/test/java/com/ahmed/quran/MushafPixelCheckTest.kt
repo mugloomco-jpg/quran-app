@@ -20,6 +20,7 @@ import java.io.File
 import java.io.FileOutputStream
 import kotlin.math.abs
 import kotlinx.coroutines.runBlocking
+import org.json.JSONArray
 import org.json.JSONObject
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -308,6 +309,7 @@ class MushafPixelCheckTest {
         var worstBigAt = ""
         var worstBigWords = 0
         var worstBigText = ""
+        val leftOverflows = JSONArray()
         // The two trades: how much the type would have to come down, and how far the gap
         // floor would have to come down at today's type, to set every line to the measure.
         var typeFactorNeeded = 1f
@@ -432,6 +434,12 @@ class MushafPixelCheckTest {
                     worstRightEdgeAt = "page $n row ${m.rowIndex + 1}"
                 }
                 val shortfall = band.leftInk - m.measureLeft
+                // Which lines' ink crosses the left end of the measure, and by how much. The
+                // correction has to be derived from this: it is the only place that sees
+                // where the ink actually landed rather than where it was placed.
+                if (shortfall < -1f && leftOverflows.length() < 400) {
+                    leftOverflows.put(JSONObject().put("p", n).put("r", m.rowIndex + 1).put("px", -shortfall))
+                }
                 if (shortfall > 2f) {
                     pageShort++
                     shortLines++
@@ -537,6 +545,7 @@ class MushafPixelCheckTest {
             .put("page1LinesSeparable", page1LinesSeparable)
             .put("violations", violations.size)
             .put("firstViolations", violations.take(40))
+            .put("leftOverflows", leftOverflows)
             .put("perPage", perPage)
         FileOutputStream(File(dir, "mushaf-pixel-check.json")).use {
             it.write(report.toString(1).toByteArray())
