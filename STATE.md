@@ -572,13 +572,26 @@ behind it are identical to seven decimals (page 52 row 4: model places the last 
 agree about the ink, and the earlier diagnosis - that the two engines disagreed by 14-20px on
 kashida-filled words - is wrong.
 
-What the numbers point at now is the check's own row band. `measureBand` scans from 0.36 of a
-row above the baseline to 0.12 of a row below it, so a waqf mark at the end of a row's
-leftmost word - which sits higher than that - is invisible to it, and the row reads short by
-that word's width. Consistent, but unproven: none of the six pages dumped before this carried
-one of the 513 rows. Pages 52 and 115 are dumped from e535883 so the same rows can be measured
-with a full-height band. If they turn out to be real, it is a separate piece of work, after the
-render is accepted, not folded into tonight.
+What the numbers pointed at was the check's own row band: `measureBand` scanned from 0.36 of a
+row above the baseline to 0.12 of a row below it, so a waqf mark at the end of a row's leftmost
+word - which sits higher than that - was invisible to it, and the row read short by that word's
+width.
+
+Settled on 16 Dec by dumping pages 52 and 115 and measuring the same rows both ways. Page 52
+row 4: left ink at x=76 in the check's band, at x=58 over the full row, against a measure of
+58.2. The only ink at x=58 in that row lies between 0.48 and 0.64 of a row above the baseline -
+the waqf mark, and it is the leftmost thing on the line. Page 115 rows 3 and 5 are the same.
+So the ink was on the measure all along and the instrument was looking below it.
+
+The band now runs from 0.70 of a row above the baseline to 0.20 below (96ae47c): 0.70 clears the
+row above's descenders, which reach about 0.75 of a row above this baseline. `shortRowsOther`
+fell from 513 to 3 on the next run, and those three are rows 5, 6 and 7 of page 1 - the display
+page, whose lines are centred on purpose. Nothing else moved: violations 0, unplaceable 0,
+markers 6,236 at worst offset 0, worstRuleOverhangPx -14, minGapShare 0.0468 at page 84 row 10,
+rowsBelowFloorShare 0.
+
+That closes the last measurement question on the pages. There was never a page fault here; the
+513 were the check reading the wrong slice of the row.
 
 ### The text is zero: every word on all 604 pages matches the canonical Uthmani Madani text
 
