@@ -375,6 +375,17 @@ class MushafPixelCheckTest {
             val barePx = pixelsOf(bareBitmap)
             val frameCol = darkFrameColumns(px, bitmap.width, bitmap.height)
             val frameRow = darkFrameRows(px, bitmap.width, bitmap.height)
+            // Saved so a render can be tied to the commit that made it, and compared with the
+            // same page drawn through the app's own screen: if the two ever disagree, the
+            // disagreement is in the arguments, not in the page.
+            if (n == 585) {
+                FileOutputStream(File(dir, "harness-page-585.png")).use {
+                    bitmap.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it)
+                }
+                FileOutputStream(File(dir, "harness-page-585-bare.png")).use {
+                    bareBitmap.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it)
+                }
+            }
             val ink = textInk(px, barePx, bitmap.width, bitmap.height, frameCol, frameRow)
             val textMask = diffMask(px, barePx, bitmap.width, bitmap.height)
             bareBitmap.recycle()
