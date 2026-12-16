@@ -457,6 +457,10 @@ class MushafPixelCheckTest {
         var worstBigText = ""
         val leftOverflows = JSONArray()
         val rightOverflows = JSONArray()
+        // The rows whose ink stops short of the left end of the measure, with the numbers that
+        // say which kind of short it is: a line the print itself leaves short and centres, or a
+        // line that was set to the measure and drawn narrower than it was placed.
+        val shortRows = ArrayList<JSONObject>()
         // The two trades: how much the type would have to come down, and how far the gap
         // floor would have to come down at today's type, to set every line to the measure.
         var typeFactorNeeded = 1f
@@ -645,6 +649,20 @@ class MushafPixelCheckTest {
                         worstShortfallPx = shortfall
                         worstShortfallAt = "page $n row ${m.rowIndex + 1}"
                     }
+                    if (shortRows.size < 600) {
+                        shortRows.add(
+                            JSONObject().put("p", n).put("r", m.rowIndex + 1)
+                                .put("short", shortfall).put("words", m.wordCount)
+                                .put("avail", m.available).put("ink", m.wordsInk)
+                                .put("slots", m.slotTotal).put("floorGaps", m.gapFloorTotal)
+                                .put("span", m.placedSpanPx)
+                                .put("drawn", band.rightInk - band.leftInk)
+                                .put("left", band.leftInk).put("right", band.rightInk)
+                                .put("ml", m.measureLeft).put("mr", m.measureRight)
+                                .put("w", m.leftMostWord).put("pl", m.leftMostPlaced)
+                                .put("bear", m.leftMostInkLeft).put("org", m.leftMostOrigin)
+                        )
+                    }
                 } else {
                     val leftErr = abs(shortfall)
                     if (leftErr > worstLeftEdgePx) {
@@ -751,6 +769,7 @@ class MushafPixelCheckTest {
             .put("page1LinesSeparable", page1LinesSeparable)
             .put("violations", violations.size)
             .put("firstViolations", violations.take(40))
+            .put("worstShortRows", JSONArray(shortRows.sortedByDescending { it.getDouble("short") }.take(12)))
             .put("leftOverflows", leftOverflows)
             .put("rightOverflows", rightOverflows)
             .put("perPage", perPage)

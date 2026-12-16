@@ -1179,14 +1179,20 @@ private fun DrawScope.drawLine(
 
     // The gaps are read back from the placement, not measured again: this is the same
     // arithmetic that drew the line, so the check cannot disagree with the page.
-    // A word is now placed by its pen origin and tiled by its advance, so the gap between two
-    // words is the pen of the right-hand one, less its own advance, less any marker slot,
-    // less the pen of the left-hand one. Reading it as ink edges (the old arithmetic) gave
-    // negative gaps on every line once placement moved to advances.
+    // A word is drawn into the box whose LEFT edge it is given and fills it from that edge, so
+    // the gap between two words is the left edge of the one on the left, less the right edge of
+    // the one on the right, less any marker slot between them:
+    //
+    //     placed[i + 1].left - (placed[i].left + placed[i].width) - slotHere
+    //
+    // The old form read the words as pen origins (left - width - ...), which is one advance out
+    // in the same way the placement itself was: it reported gaps of -0.05 to -1.3 of the pitch
+    // on almost every line of a page whose gaps were 0.068, i.e. it invented a fault and hid
+    // the real one behind 8,915 false violations (16 Dec).
     val minGap = if (placed.size > 1) {
         (0 until placed.size - 1).minOf { i ->
             val slotHere = if (placed[i].marker != null) slot else 0f
-            placed[i].left - placed[i].width - slotHere - placed[i + 1].left
+            placed[i + 1].left - (placed[i].left + placed[i].width) - slotHere
         }
     } else Float.MAX_VALUE
     val leftEdge = placed.minOf { it.left - (if (it.marker != null) slot else 0f) }
