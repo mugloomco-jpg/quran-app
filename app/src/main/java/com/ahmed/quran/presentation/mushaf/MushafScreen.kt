@@ -554,14 +554,7 @@ fun MushafPageView(
         // The print's display page sets its surah band 0.306 of the way down the page and
         // centres the whole page under it; a normal page carries its band at the top.
         val bandTop = if (page.number == 1) h * 0.306f else h * 0.045f
-        // Where the block starts, derived from where the print's ink lands rather than guessed.
-        // The print puts the top of its first line's ink 0.128-0.132 of the way down the page;
-        // a row's ink rises about 0.767 of the type size above its baseline, and the baseline
-        // sits 0.78 of a row below the block top. This used to be a flat 0.075, which put our
-        // ink at 0.099 - a third of a row higher than the page it copies, and left the foot of
-        // the page emptier than the print's by the same amount.
-        val inkAscent = 0.767f * (w * MUSHAF_SIZE_RATIO)
-        var textTop = h * 0.130f + inkAscent - h * 0.049f * 0.78f
+        var textTop = h * 0.075f
 
         val juzLabel = juz?.let { "الجزء ${ArabicText.toArabicDigits(it)}" }
         textTop = drawHeaderBand(
@@ -653,7 +646,19 @@ fun MushafPageView(
             // Land the ink, not the row box: the basmala that opens the page is set at the
             // body size, so its ink sits lower in its row than a display line's would.
             h * 0.378f - firstContentRowIndex.coerceAtLeast(0) * rowHeight - rowHeight * 0.43f
-        } else textTop
+        } else {
+            // Where the print's ink lands, not where the header band happens to end.
+            //
+            // The print puts the top of its first line's ink 0.128-0.132 of the way down the
+            // page. A row's ink rises about 0.767 of the type size above its baseline (measured
+            // off the render: 36.9px at 48.07px), and the baseline sits 0.78 of a row below the
+            // block top, so this is where the block has to start for the ink to land there.
+            // The block used to start wherever the header band ended, which was 0.099 of the
+            // height - a third of a row higher than the page it copies, with the foot of the
+            // page left emptier by the same amount. The band still wins if it is taller.
+            val printInkTop = h * 0.130f + 0.767f * (w * MUSHAF_SIZE_RATIO) - rowHeight * 0.78f
+            maxOf(textTop, printInkTop)
+        }
         val available = right - left
 
         // One glyph size for the whole mushaf, not one size per page: the largest size at
