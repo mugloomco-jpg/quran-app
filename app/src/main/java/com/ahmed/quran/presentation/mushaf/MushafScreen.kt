@@ -668,6 +668,38 @@ fun MushafPageView(
             } else {
                 target
             }
+            // Width is not the only room the display page has to leave: a line's ink, its
+            // diacritics included, runs to about 1.6 em in this face, so at 0.60 of the
+            // pitch the ink filled 0.96 of it and the lines merged into one another, which
+            // is what made the page read as a staircase instead of seven centred lines.
+            // The print leaves 16 to 28px between the rows of its display page. The size is
+            // solved from that room by measuring the ink, not taken as a share of the pitch.
+            val printGap = rowHeight * 0.13f
+            val roomForInk = rowHeight - printGap
+            val inkPaintProbe = android.graphics.Paint().apply {
+                isAntiAlias = true
+                mushafTypeface?.let { typeface = it }
+            }
+            fun lineInkHeight(px: Float): Float {
+                inkPaintProbe.textSize = px
+                var tallest = 0f
+                content.forEach { line ->
+                    lineWords(line).forEach { w ->
+                        if (w.text.isNotEmpty()) {
+                            val r = inkBounds(inkPaintProbe, w.text)
+                            if (r.height().toFloat() > tallest) tallest = r.height().toFloat()
+                        }
+                    }
+                }
+                return tallest
+            }
+            var fitted = sizePx
+            var guard = 0
+            while (fitted > rowHeight * 0.30f && lineInkHeight(fitted) > roomForInk && guard < 40) {
+                fitted *= 0.97f
+                guard++
+            }
+            sizePx = fitted
         }
         val style = wordStyle(sizePx, mushafFont)
         val inkPaint = android.graphics.Paint().apply {
