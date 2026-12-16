@@ -66,10 +66,7 @@ class QuranPlayer(context: Context) {
      */
     private fun ensurePlaybackService() {
         runCatching {
-            ContextCompat.startService(
-                appContext,
-                Intent(appContext, QuranPlaybackService::class.java)
-            )
+            appContext.startService(Intent(appContext, QuranPlaybackService::class.java))
         }.onFailure { Log.w(TAG, "could not start the playback service", it) }
         if (mediaController != null) return
         runCatching {
