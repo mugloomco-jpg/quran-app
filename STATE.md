@@ -159,3 +159,28 @@ State of the tree, ready to run the moment a job starts: eb4270d, Amiri, MUSHAF_
 over-fill stepped down, page-edge column scanned. The first run on it answers two questions at
 once: whether the unclosable rows are gone, and what the ceiling is (0.03674 * typeScaleNeeded
 if they are not, a step up if they are).
+
+## 16 Dec, 17:35: the repo is public, CI runs again, and the size is not what binds
+
+Repo flipped to public at 17:20 on the user's word (main relayed it): no keystore, .env,
+google-services or key material in the tree or in any of the 225 commits; signing only ever
+through Actions secrets. History untouched. Public repos get free Actions minutes, which is
+what unblocked the runs - GitHub had refused to start jobs on the billing limit.
+
+With the kashida over-fill fixed (186b3cd, 970de6b) the harness fit test is clean at last:
+at ratio 0.03674 and again at 0.0325 it reports typeScaleNeeded 1, cannotFit 0, outliers 0,
+antialias 0. But the renders still carry ink outside the measure: worstRuleOverhangPx 35 on
+page 7 with ink at x=0, and page 585's line-end tail across the inner rule.
+
+That 35px has not moved across 0.03815, 0.03674, 0.03549, 0.0325, two faces and both
+anchors. A number that survives a 15 percent type change is not a fit number. It is the drawn
+ink overhanging the advance box the line is anchored on - the known Paint-versus-Compose
+disagreement at a word's end - landing on the rule at the line's end. Page 7's ink at x=0 is
+a separate thing, not yet identified.
+
+Next job, and the last real defect before the pages go to main's eyes: close each line on its
+measured ink instead of its advance box (the per-line ink correction main chose on 15 Dec),
+then measure the ceiling upward from 0.03674 rather than downward, then the page 585 crops,
+the page 3 panel beside the print, and only then the word-by-word check.
+
+b52015b (0.0325) is a measurement build, not a candidate.
