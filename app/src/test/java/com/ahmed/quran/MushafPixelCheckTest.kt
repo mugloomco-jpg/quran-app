@@ -109,7 +109,11 @@ class MushafPixelCheckTest {
     }
 
     private fun measureBand(px: IntArray, w: Int, h: Int, m: MushafLineMeasure): Band? {
-        val x0 = (m.measureLeft - 1f).toInt().coerceAtLeast(1)
+        // The scan starts well left of the measure, not one pixel left of it. Starting at the
+        // measure made the band blind to exactly the ink it was added to find: every row
+        // reported 1.14px, the width of the one column it could see, while the page-level
+        // scan was finding 18px.
+        val x0 = (m.measureLeft - 60f).toInt().coerceAtLeast(1)
         val x1 = (m.measureRight + 1f).toInt().coerceAtMost(w - 2)
         val y0 = (m.baseline - m.rowHeight * 0.36f).toInt().coerceAtLeast(1)
         val y1 = (m.baseline + m.rowHeight * 0.12f).toInt().coerceAtMost(h - 2)
@@ -437,8 +441,12 @@ class MushafPixelCheckTest {
                 // Which lines' ink crosses the left end of the measure, and by how much. The
                 // correction has to be derived from this: it is the only place that sees
                 // where the ink actually landed rather than where it was placed.
-                if (shortfall < -1f && leftOverflows.length() < 400) {
-                    leftOverflows.put(JSONObject().put("p", n).put("r", m.rowIndex + 1).put("px", -shortfall))
+                if (shortfall < -1f && leftOverflows.length() < 900) {
+                    leftOverflows.put(
+                        JSONObject().put("p", n).put("r", m.rowIndex + 1).put("px", -shortfall)
+                            .put("words", m.wordCount).put("avail", m.available).put("ink", m.wordsInk)
+                            .put("left", band.leftInk).put("ml", m.measureLeft)
+                    )
                 }
                 if (shortfall > 2f) {
                     pageShort++
