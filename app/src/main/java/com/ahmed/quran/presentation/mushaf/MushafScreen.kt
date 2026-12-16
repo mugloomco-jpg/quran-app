@@ -648,24 +648,16 @@ fun MushafPageView(
             // body size, so its ink sits lower in its row than a display line's would.
             h * 0.378f - firstContentRowIndex.coerceAtLeast(0) * rowHeight - rowHeight * 0.43f
         } else {
-            // Where the print's ink lands, not where the header band happens to end.
-            //
-            // The print puts the top of its first line's ink 0.128-0.132 of the way down the
-            // page. A row's ink rises about 0.767 of the type size above its baseline (measured
-            // off the render: 36.9px at 48.07px), and the baseline sits 0.78 of a row below the
-            // block top, so this is where the block has to start for the ink to land there.
-            // The block used to start wherever the header band ended, which was 0.099 of the
-            // height - a third of a row higher than the page it copies, with the foot of the
-            // page left emptier by the same amount. The band still wins if it is taller.
-            // 0.767 of the type size is the median rise from baseline to ink top; Amiri's tallest
-            // letters and their marks reach further than that, by a page-dependent amount. Measured
-            // against six print pages with no surah cartouche (25, 84, 200, 280, 454, 585), our
-            // first line's tallest ink sat a mean 21.7px - 0.0081 of the height - above the print's,
-            // so that much is added back. The residual after that is +-0.007 of the height, because
-            // the tallest glyph differs page to page; it is under 20px and does not read.
-            val printInkTop = h * 0.130f + 0.767f * (w * MUSHAF_SIZE_RATIO) - rowHeight * 0.78f +
-                h * 0.0081f
-            maxOf(textTop, printInkTop)
+            // Centred in the space between the header band and the page number, which is what
+            // the print does: on page 84 its block runs from 0.132 to 0.864 of the height, a
+            // 285px margin above and 293px below. Ours started at the band's foot and left
+            // every pixel of the leftover at the bottom - 343px of empty paper on page 221 -
+            // which reads as a top-heavy page even though nothing crosses a rule. The block is
+            // the same height either way; only its start moves, so the pitch and the type are
+            // untouched.
+            val blockHeight = usedRows * rowHeight
+            val room = (footerTop - gap) - textTop
+            textTop + ((room - blockHeight) / 2f).coerceAtLeast(0f)
         }
         val available = right - left
 
@@ -1512,11 +1504,19 @@ private fun DrawScope.drawCartoucheText(
     // right by a share of its own width so the ink, not the box, ends up centred, and it
     // is centred vertically on the cartouche.
     val overhang = layout.size.width * 0.05f
+    // Vertically the INK is centred on the panel, not the box. A layout box is taller than the
+    // letters in it and holds them unevenly - more room above the ascenders than below the
+    // descenders - so centring the box put page 1's name low enough for its descenders to touch
+    // the pill's bottom stroke while page 221's sat clear. Both are now the same relationship.
+    paint.textSize = with(density) { size.toSp().toPx() }
+    val inkNow = inkBounds(paint, text)
+    val inkTopInBox = layout.firstBaseline + inkNow.top
+    val inkBottomInBox = layout.firstBaseline + inkNow.bottom
     drawText(
         textLayoutResult = layout,
         topLeft = Offset(
             rect.center.x - layout.size.width / 2f + overhang,
-            rect.center.y - layout.size.height / 2f
+            rect.center.y - (inkTopInBox + inkBottomInBox) / 2f
         )
     )
 }
