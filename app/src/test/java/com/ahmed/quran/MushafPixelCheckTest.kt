@@ -489,6 +489,12 @@ class MushafPixelCheckTest {
         // floor would have to come down at today's type, to set every line to the measure.
         var typeFactorNeeded = 1f
         var typeFactorAt = ""
+        // How full the fullest line on the page is: its advances, its marker slots and its gaps
+        // at the page's own floor, against the measure. The largest of these over all 8,820 rows
+        // sets the type ceiling, because every one of those three grows with the size:
+        //     ceiling ratio = MUSHAF_SIZE_RATIO / fitLoadMax
+        var fitLoadMax = 0f
+        var fitLoadMaxAt = ""
         var floorNeeded = Float.MAX_VALUE
         var floorNeededAt = ""
         var page1LinesSeparable = false
@@ -596,6 +602,13 @@ class MushafPixelCheckTest {
                     if (m.wordsInk > 0f && roomForWords > 0f) {
                         val factor = roomForWords / m.wordsInk
                         if (factor < typeFactorNeeded) { typeFactorNeeded = factor; typeFactorAt = at }
+                    }
+                    if (m.available > 0f) {
+                        val load = m.naturalAtFloor / m.available
+                        if (load > fitLoadMax) {
+                            fitLoadMax = load
+                            fitLoadMaxAt = "page $n row ${m.rowIndex + 1}"
+                        }
                     }
                     // The gap floor that would make it fit at today's type.
                     val gaps = m.wordCount - 1
@@ -796,6 +809,13 @@ class MushafPixelCheckTest {
             .put("overflowWorstOutlierWords", worstBigWords)
             .put("typeScaleNeeded", typeFactorNeeded)
             .put("typeScaleNeededAt", typeFactorAt)
+            .put("fitLoadMax", fitLoadMax)
+            .put("fitLoadMaxAt", fitLoadMaxAt)
+            .put("sizeRatioNow", com.ahmed.quran.presentation.mushaf.MUSHAF_SIZE_RATIO)
+            .put(
+                "ceilingRatio",
+                if (fitLoadMax > 0f) com.ahmed.quran.presentation.mushaf.MUSHAF_SIZE_RATIO / fitLoadMax else 0f
+            )
             .put("gapFloorNeeded", floorNeeded)
             .put("gapFloorNeededAt", floorNeededAt)
             .put("linesSqueezed", LineFit.squeezed)
