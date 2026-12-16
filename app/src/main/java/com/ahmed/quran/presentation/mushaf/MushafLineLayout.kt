@@ -69,3 +69,88 @@ internal fun placeLine(
     }
     return out
 }
+
+/**
+ * Places one line by the ink it draws, choosing the word gap so the line's INK, not its
+ * boxes, spans the measure exactly.
+ *
+ * Tiling by ink widths is not the same thing as setting a line of type. Two neighbouring
+ * words share the space between them: the left one's final letter overhangs its box into
+ * the gap that is already there, and counting that overhang as width pushes every word
+ * after it further left. On a line of eight or nine words that adds up to 10-30px, which
+ * is what put the left end of a line through the frame while the right end sat correctly
+ * on its margin.
+ *
+ * So the words are laid out by their advances, the way type is set, and only the two ENDS
+ * of the line are corrected by ink: the gap is chosen so that the rightmost ink lands on
+ * the right margin and the leftmost ink lands on the left margin. Everything in between
+ * keeps its natural spacing.
+ *
+ * [inkLefts] and [inkRights] are the words' ink offsets from their own pen origin, so a
+ * letter that overhangs its advance contributes to the end correction and nothing else.
+ */
+internal fun placeLineByInk(
+    words: List<Pair<String, Int?>>,
+    advances: FloatArray,
+    inkLefts: FloatArray,
+    inkRights: FloatArray,
+    slot: Float,
+    space: Float,
+    left: Float,
+    right: Float,
+    justify: Boolean,
+    minGap: Float
+): List<PlacedWord> {
+    if (words.isEmpty()) return emptyList()
+    val n = words.size
+    val available = right - left
+    val gaps = n - 1
+    // Pen origins at zero gap, relative to the first word's pen.
+    val pen = FloatArray(n)
+    for (i in 1 until n) {
+        pen[i] = pen[i - 1] - advances[i - 1] - (if (words[i - 1].second != null) slot else 0f)
+    }
+    fun inkMin(g: Float): Float {
+        var m = Float.MAX_VALUE
+        for (i in 0 until n) {
+            val p = pen[i] - g * i
+            val l = p + inkLefts[i]
+            if (l < m) m = l
+            if (words[i].second != null && p - slot < m) m = p - slot
+        }
+        return m
+    }
+    fun inkMax(g: Float): Float {
+        var m = -Float.MAX_VALUE
+        for (i in 0 until n) {
+            val p = pen[i] - g * i
+            val r = p + inkRights[i]
+            if (r > m) m = r
+        }
+        return m
+    }
+    val span0 = inkMax(0f) - inkMin(0f)
+    val gap = when {
+        !justify || gaps == 0 -> space
+        else -> maxOf((available - span0) / gaps, minGap)
+    }
+    val span = span0 + gap * gaps
+    val lo = inkMin(gap)
+    // A justified line puts its left ink on the left margin; a centred one takes half of
+    // what it leaves on each side.
+    val shift = if (justify && gaps > 0) left - lo else left + (available - span) / 2f - lo
+    val out = ArrayList<PlacedWord>(n)
+    for (i in 0 until n) {
+        val p = pen[i] - gap * i + shift
+        out.add(
+            PlacedWord(
+                text = words[i].first,
+                left = p,
+                width = advances[i],
+                marker = words[i].second,
+                markerCenterX = p - slot / 2f
+            )
+        )
+    }
+    return out
+}

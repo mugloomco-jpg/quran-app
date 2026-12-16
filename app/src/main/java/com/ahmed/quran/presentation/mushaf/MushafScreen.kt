@@ -920,7 +920,12 @@ private fun DrawScope.drawLine(
     }
 
     val layouts = texts.map { if (it.isEmpty()) null else measurer.measure(AnnotatedString(it), inkStyle) }
-    val inkLefts = texts.map { WordInk.measure(it, typeface, sizePx).left }
+    val inkRects = texts.map { WordInk.measure(it, typeface, sizePx) }
+    val inkLefts = inkRects.map { it.left }
+    val inkRights = inkRects.map { it.right }
+    // The advance each word takes up in the line, which is what tiles the line; the ink
+    // rectangle is only used to land the two ends on the margins.
+    val advances = layouts.mapIndexed { i, l -> l?.size?.width?.toFloat()?.takeIf { it > 0f } ?: widths[i] }
     // The row's own ink centre, so each ayah marker can be held to the line it belongs to:
     // a marker that sits half a row above its words reads as a marker floating between rows.
     val rowInkTop = texts.indices.minOfOrNull { inkBounds(inkPaint, texts[it]).top }?.toFloat() ?: 0f
@@ -932,9 +937,15 @@ private fun DrawScope.drawLine(
     // The words are placed right to left by placeLine, which is pure arithmetic and is
     // checked over every page of the mushaf by the unit test, so a mirrored line cannot
     // come back unnoticed. This block only draws what placeLine returns.
-    val placed = placeLine(
+    // The words are set by their advances and the line is closed on the measure by the ink
+    // at its two ends, which is how a line of type is actually set: tiling the words by
+    // their ink counted the overhang of every final letter as extra width, so a line of
+    // nine words drew up to 30px wider than the measure and crossed the frame.
+    val placed = placeLineByInk(
         words = words.mapIndexed { i, w -> texts[i] to w.markerAfter },
-        widths = widths.toFloatArray(),
+        advances = advances.toFloatArray(),
+        inkLefts = inkLefts.toFloatArray(),
+        inkRights = inkRights.toFloatArray(),
         slot = slot,
         space = space,
         left = left,
@@ -945,24 +956,15 @@ private fun DrawScope.drawLine(
     // A centred line keeps its natural width and takes half of what it leaves on each
     // side. The print sets the Fatiha's basmala that way on the display page, and only
     // that line: every other line of page 1, and every line elsewhere, fills the measure.
-    val shift = if (centred || leaveShort) {
-        val minLeft = placed.minOfOrNull { it.left } ?: left
-        val maxRight = placed.maxOfOrNull { it.right } ?: right
-        // A centred line takes half of what it leaves on each side, but centring may never
-        // be what puts its ink outside the measure: the shift is clamped to the room the
-        // line actually has. A line too wide to sit inside the measure is not centred at
-        // all, it is set as it was placed rather than pushed out at both ends.
-        val wanted = (minLeft - left) / 2f
-        val lowest = maxRight - right
-        val highest = minLeft - left
-        if (lowest > highest) 0f else wanted.coerceIn(lowest, highest)
-    } else 0f
+    // Centring is done inside placeLineByInk, on the line's ink, so there is nothing to
+    // shift here and no way for a centred line to be pushed outside the measure.
+    val shift = 0f
     placed.forEachIndexed { i, word ->
         val layout = layouts[i]
         if (layout != null) {
             drawText(
                 textLayoutResult = layout,
-                topLeft = Offset(word.left - shift - inkLefts[i], baseline - layout.firstBaseline)
+                topLeft = Offset(word.left, baseline - layout.firstBaseline)
             )
         }
         if (hizbBefore[i]) {
@@ -972,12 +974,12 @@ private fun DrawScope.drawLine(
             // measure instead, because an ornament is not allowed to leave the frame either.
             val hy = baseline - sizePx * 0.34f
             val hizbRadius = radius * 0.42f
-            val hizbX = (word.right - shift + radius * 0.55f).coerceAtMost(right - hizbRadius)
+            val hizbX = (word.right + radius * 0.55f).coerceAtMost(right - hizbRadius)
             drawRosette(Offset(hizbX, hy), hizbRadius, palette)
         }
         val number = word.marker
         if (number != null) {
-            val cx = word.markerCenterX - shift
+            val cx = word.markerCenterX
             // The marker is the Uthmani ornate pair the mushaf sets round an ayah number,
             // not a disc: the bundled face carries U+FD3E and U+FD3F, so the shape is the
             // one Uthmani texts use rather than a curve of our own. The number is drawn
@@ -1087,8 +1089,8 @@ private fun DrawScope.drawLine(
             placed[i].left - slotHere - placed[i + 1].right
         }
     } else Float.MAX_VALUE
-    val leftEdge = placed.minOf { it.left - (if (it.marker != null) slot else 0f) } - shift
-    val rightEdge = placed.maxOf { it.right } - shift
+    val leftEdge = placed.minOf { it.left - (if (it.marker != null) slot else 0f) }
+    val rightEdge = placed.maxOf { it.right }
     val li = placed.indices.minByOrNull { placed[it].left } ?: 0
     return MushafLineMeasure(
         pageNumber = pageNumber,
@@ -1111,7 +1113,7 @@ private fun DrawScope.drawLine(
         leftMostWord = texts[li],
         leftMostPlaced = placed[li].left,
         leftMostInkLeft = inkLefts[li],
-        leftMostOrigin = placed[li].left - shift - inkLefts[li]
+        leftMostOrigin = placed[li].left
     )
 }
 
