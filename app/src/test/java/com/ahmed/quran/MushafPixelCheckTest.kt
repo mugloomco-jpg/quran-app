@@ -108,7 +108,7 @@ class MushafPixelCheckTest {
         return arr
     }
 
-    private fun measureBand(px: IntArray, w: Int, h: Int, m: MushafLineMeasure, frameCol: BooleanArray? = null): Band? {
+    private fun measureBand(mask: BooleanArray, w: Int, h: Int, m: MushafLineMeasure): Band? {
         // The scan starts well left of the measure, not one pixel left of it. Starting at the
         // measure made the band blind to exactly the ink it was added to find: every row
         // reported 1.14px, the width of the one column it could see, while the page-level
@@ -127,12 +127,7 @@ class MushafPixelCheckTest {
         for (y in y0..y1) {
             val row = y * w
             for (x in x0..x1) {
-                // The frame's own rules are dark in every row of the page, so they are not
-                // ink and are not counted; everything between them is.
-                if (frameCol != null && frameCol[x]) continue
-                val c = px[row + x]
-                val lum = (299 * ((c shr 16) and 0xFF) + 587 * ((c shr 8) and 0xFF) + 114 * (c and 0xFF)) / 1000
-                if (lum < 110) {
+                if (mask[row + x]) {
                     ink++
                     if (x < leftInk) leftInk = x
                     if (x > rightInk) rightInk = x
@@ -253,6 +248,21 @@ class MushafPixelCheckTest {
     /** Where the Qur'an text's ink reaches, by comparing the page with its frame-only twin. */
     private class TextInk(val left: Int, val right: Int, val top: Int, val bottom: Int)
 
+    /**
+     * The page's text alone: the pixels the frame-only page does not have. The per-row scan
+     * reads this instead of raw darkness, because the frame's decorative band sits in the
+     * same rows as the words and a luminance scan cannot tell a star motif from a letter.
+     */
+    private fun diffMask(text: IntArray, bare: IntArray, w: Int, h: Int): BooleanArray {
+        val mask = BooleanArray(w * h)
+        for (i in 0 until w * h) {
+            val lum = lumOf(text[i])
+            if (lum >= 110) continue
+            if (lumOf(bare[i]) - lum > 20) mask[i] = true
+        }
+        return mask
+    }
+
     private fun textInk(text: IntArray, bare: IntArray, w: Int, h: Int): TextInk? {
         var left = Int.MAX_VALUE
         var right = Int.MIN_VALUE
@@ -342,6 +352,7 @@ class MushafPixelCheckTest {
             val bareBitmap = renderPage(page(n), ArrayList(), drawQuranText = false)
             val barePx = pixelsOf(bareBitmap)
             val ink = textInk(px, barePx, bitmap.width, bitmap.height)
+            val textMask = diffMask(px, barePx, bitmap.width, bitmap.height)
             bareBitmap.recycle()
             if (ink != null && measures.isNotEmpty()) {
                 val m0 = measures.first()
@@ -439,7 +450,7 @@ class MushafPixelCheckTest {
                     if (bottomSlack < worstFrameBottomPx) { worstFrameBottomPx = bottomSlack; worstFrameBottomAt = at }
                     if (bottomSlack < 0f) violations.add("ink ${-bottomSlack}px below the bottom rule minus margin on $at")
                 }
-                val band = measureBand(px, bitmap.width, bitmap.height, m, frameCol) ?: continue
+                val band = measureBand(textMask, bitmap.width, bitmap.height, m) ?: continue
                 val rightErr = abs(band.rightInk - m.measureRight)
                 // Kept as a measured figure only: the verdict is the frame's, above.
                 if (rightErr > worstRightEdgePx) {
