@@ -520,7 +520,7 @@ class MushafPixelCheckTest {
             // Pages kept as images: 585 because its line-end tails were the user's own
             // complaint, 1 because the display page is set differently, and 566 and 577
             // because their rows are the fullest on the mushaf and therefore decide the size.
-            if (n in setOf(1, 566, 577, 585)) {
+            if (n in setOf(1, 221, 566, 577, 585)) {
                 FileOutputStream(File(dir, "harness-page-$n.png")).use {
                     bitmap.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it)
                 }
@@ -585,6 +585,18 @@ class MushafPixelCheckTest {
             var pageShort = 0
             for (m in measures) {
                 lines++
+                // Every row, not only the rows that overflow: the ceiling is the largest load
+                // on the mushaf, and the fullest row may well be one that still fits.
+                // Measured on the NATURAL width before kashida - `naturalAtFloor` is taken
+                // after the kashida step, which fills a line to the measure by design, so it
+                // reads about 0.99 of the measure at any size and can never set a ceiling.
+                if (m.available > 0f) {
+                    val load = (m.naturalBeforeKashidaPx + m.slotTotal + m.gapFloorTotal) / m.available
+                    if (load > fitLoadMax) {
+                        fitLoadMax = load
+                        fitLoadMaxAt = "page $n row ${m.rowIndex + 1}"
+                    }
+                }
                 if (m.available > 0f && m.naturalAtFloor > m.available) {
                     val over = m.naturalAtFloor - m.available
                     val at = "page $n row ${m.rowIndex + 1}"
@@ -607,18 +619,6 @@ class MushafPixelCheckTest {
                     if (m.wordsInk > 0f && roomForWords > 0f) {
                         val factor = roomForWords / m.wordsInk
                         if (factor < typeFactorNeeded) { typeFactorNeeded = factor; typeFactorAt = at }
-                    }
-                    if (m.available > 0f) {
-                        // The NATURAL width before kashida. `naturalAtFloor` is measured after
-                        // the kashida step, which fills a line to the measure by design, so it
-                        // reads about 0.99 of the measure at every size and can never set a
-                        // ceiling: the first version of this field reported 0.9934 at 0.0325
-                        // and would have reported the same at any size.
-                        val load = (m.naturalBeforeKashidaPx + m.slotTotal + m.gapFloorTotal) / m.available
-                        if (load > fitLoadMax) {
-                            fitLoadMax = load
-                            fitLoadMaxAt = "page $n row ${m.rowIndex + 1}"
-                        }
                     }
                     // The gap floor that would make it fit at today's type.
                     val gaps = m.wordCount - 1
