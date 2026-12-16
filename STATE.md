@@ -102,3 +102,20 @@ space between two words was counted as extra width and every word after it was p
 Lines are now set by their advances and closed on the measure by the ink of their two END
 words only (placeLineByInk). Before: 900+ rows with ink left of the measure, worst 45.14px.
 After: 0 rows, worst 1.86px.
+
+## 16 Dec, 12:30: the real frame fault, found
+
+On page 585, 10 of the 16 text lines have ink past the measure's right edge (1182.8) and
+several reach the page edge at 1232, clipped, 49px past the measure and 34px past the rule.
+The ink is text: a letterform with its sweeping tail crosses the ornamental band.
+Cause: placeLineByInk sets shift = left - lo, pinning the line's LEFT ink to the measure's
+left and never clamping the right end, so a line whose natural span exceeds the measure
+spills rightwards through the frame. On an RTL page that is the start of the line.
+Why the harness never saw it: textInk() skips every column that is dark for nearly the whole
+page (frameCol), and the page's right edge is such a column, so the worst crossings are
+excluded before the max is taken. That is why worstRuleOverhangPx has been 35 on page 3 at
+every size and every face while the render carried 49px lines on page 585 throughout.
+
+Chosen ratio after the face and floor work: 0.03549 with Amiri and WORD_GAP_FLOOR 0.0559
+(9627c17), the heaviest type the print's own spacing allows. Main has ruled: ship it, no
+more tuning, then word-by-word verification, then the APK.
