@@ -977,10 +977,21 @@ private fun DrawScope.drawLine(
                 val room = (deficit / tatweel).toInt()
                 if (room < 1) continue
                 val want = room.coerceAtMost(sites.size * 3)
-                val beforeAdvance = advanceOf(texts[i])
-                texts[i] = withKashida(texts[i], sites, want)
+                // A tatweel does not always grow a word by exactly one tatweel: in a joined
+                // form it can grow by more. So the request is tried at the cap and stepped
+                // down until the word's actual growth fits what the deficit has left, and a
+                // word that cannot be grown without overshooting is left alone.
+                val before = texts[i]
+                val beforeAdvance = advanceOf(before)
+                var used = 0
+                var grew = 0f
+                for (w in want downTo 1) {
+                    texts[i] = withKashida(before, sites, w)
+                    val g = advanceOf(texts[i]) - beforeAdvance
+                    if (g <= deficit) { used = w; grew = g; break }
+                }
+                if (used == 0) { texts[i] = before; continue }
                 widths[i] = inkWidthOf(texts[i])
-                val grew = advanceOf(texts[i]) - beforeAdvance
                 advanceTotal += grew
                 deficit -= grew
             }
