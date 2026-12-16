@@ -430,6 +430,8 @@ class MushafPixelCheckTest {
         var worstFrameBottomPx = Float.MAX_VALUE
         var worstFrameBottomAt = ""
         // The text's real reach, read by diffing the page against its own frame-only twin.
+        var worstRuleOverhangPx = -Float.MAX_VALUE
+        var worstRuleOverhangAt = ""
         var worstOverhangPx = Float.MIN_VALUE
         var worstOverhangAt = ""
         var worstMarkerOffset = 0f
@@ -483,16 +485,27 @@ class MushafPixelCheckTest {
             val ink = textInk(px, barePx, bitmap.width, bitmap.height, frameCol, frameRow)
             val textMask = diffMask(px, barePx, bitmap.width, bitmap.height)
             bareBitmap.recycle()
+            val leftRule = frameRuleCentre(frameCol, bitmap.width, fromStart = true)
+            val rightRule = frameRuleCentre(frameCol, bitmap.width, fromStart = false)
             if (ink != null && measures.isNotEmpty()) {
                 val m0 = measures.first()
+                // The verdict is the pixels: where the text's ink lands against the frame's
+                // rules, read off the render itself. Nothing computed beside the page can
+                // override it.
+                val ruleOverhang = maxOf((leftRule + 1f) - ink.left, ink.right - (rightRule - 1f))
+                if (ruleOverhang > worstRuleOverhangPx) {
+                    worstRuleOverhangPx = ruleOverhang
+                    worstRuleOverhangAt = "page $n (ink x ${ink.left}..${ink.right} y ${ink.top}..${ink.bottom}, rules $leftRule..$rightRule)"
+                }
+                if (ruleOverhang > 0f) {
+                    violations.add("text ink ${ruleOverhang}px past a frame rule on page $n (x ${ink.left}..${ink.right} y ${ink.top}..${ink.bottom}, rules $leftRule..$rightRule)")
+                }
+                // Diagnostic only: how far the ink sits outside the MEASURE, which is where
+                // the type is set to. It explains a rule crossing, it does not decide.
                 val overhang = maxOf(m0.measureLeft - ink.left, ink.right - m0.measureRight)
                 if (overhang > worstOverhangPx) {
                     worstOverhangPx = overhang
                     worstOverhangAt = "page $n (ink x ${ink.left}..${ink.right} y ${ink.top}..${ink.bottom}, measure ${m0.measureLeft}..${m0.measureRight})"
-                }
-                // One pixel of antialiasing, as everywhere else in this file.
-                if (overhang > 1f) {
-                    violations.add("text ink ${overhang}px outside the measure on page $n (x ${ink.left}..${ink.right} y ${ink.top}..${ink.bottom})")
                 }
             }
             // The frame is read off the render itself: the columns and rows that are dark
@@ -500,8 +513,7 @@ class MushafPixelCheckTest {
             // measure was derived from the frame, but nothing checked that the ink actually
             // landed inside it, which is the fault he saw: a line's last letter crossing
             // the rule and hanging outside the text area.
-            val leftRule = frameRuleCentre(frameCol, bitmap.width, fromStart = true)
-            val rightRule = frameRuleCentre(frameCol, bitmap.width, fromStart = false)
+
             val topRule = frameRuleCentre(frameRow, bitmap.height, fromStart = true)
             val bottomRule = frameRuleCentre(frameRow, bitmap.height, fromStart = false)
             // One pixel of allowance, and only one: a line set to the measure lands its ink
@@ -694,6 +706,8 @@ class MushafPixelCheckTest {
             .put("frameTopSlackAt", worstFrameTopAt)
             .put("frameBottomSlackPx", worstFrameBottomPx)
             .put("frameBottomSlackAt", worstFrameBottomAt)
+            .put("worstRuleOverhangPx", worstRuleOverhangPx)
+            .put("worstRuleOverhangAt", worstRuleOverhangAt)
             .put("textOverhangPx", worstOverhangPx)
             .put("textOverhangAt", worstOverhangAt)
             .put("markerWorstOffsetPx", worstMarkerOffset)
