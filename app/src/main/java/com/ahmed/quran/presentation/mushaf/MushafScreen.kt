@@ -1024,7 +1024,7 @@ private fun DrawScope.drawLine(
         // than the measure. Below the print's own density, so it is a compromise, and it is
         // counted: LineFit records every line that needed it.
         hardMinGap = rowHeight * HARD_WORD_GAP_FLOOR,
-        label = "page " + page.number + " baseline " + baseline.toInt()
+        label = "page " + pageNumber + " row " + rowIndex
     )
     // A centred line keeps its natural width and takes half of what it leaves on each
     // side. The print sets the Fatiha's basmala that way on the display page, and only
