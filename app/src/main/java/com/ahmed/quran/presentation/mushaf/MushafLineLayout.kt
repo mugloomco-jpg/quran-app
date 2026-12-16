@@ -174,6 +174,17 @@ internal fun placeLineByInk(
     // end, and pinning the left end instead threw the first word off the page whenever a
     // line came out wider than the measure. A centred line takes half of what it leaves.
     val shift = if (justify && gaps > 0) right - inkMax(gap) else left + (available - span) / 2f - lo
+    if (label == "page 7 row 13" || label == "page 8 row 8" || label == "page 19 row 3" || label == "page 7 row 14") {
+        println(
+            "INKDBG " + label + " words=" + n + " markers=" + markers + " slot=" + slot +
+                " space=" + space + " justify=" + justify + " advSum=" + advances.sum() +
+                " span0=" + span0 + " needGap=" + needGap + " gap=" + gap +
+                " minGap=" + minGap + " hardMinGap=" + hardMinGap + " span=" + span +
+                " available=" + available + " shift=" + shift +
+                " inkMin=" + inkMin(gap) + " inkMax=" + inkMax(gap) +
+                " left=" + left + " right=" + right
+        )
+    }
     val out = ArrayList<PlacedWord>(n)
     for (i in 0 until n) {
         val p = pen[i] - gap * i + shift
