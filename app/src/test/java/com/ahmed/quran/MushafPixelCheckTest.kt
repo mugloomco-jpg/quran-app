@@ -558,7 +558,7 @@ class MushafPixelCheckTest {
             // Pages kept as images: 585 because its line-end tails were the user's own
             // complaint, 1 because the display page is set differently, and 566 and 577
             // because their rows are the fullest on the mushaf and therefore decide the size.
-            if (n in setOf(1, 221, 223, 566, 568, 577, 585, 587, 602)) {
+            if (n in setOf(1, 52, 115, 221, 223, 566, 568, 577, 585, 587, 602)) {
                 FileOutputStream(File(dir, "harness-page-$n.png")).use {
                     bitmap.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it)
                 }
