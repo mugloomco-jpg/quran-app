@@ -1247,10 +1247,15 @@ private fun DrawScope.drawFrame(palette: PagePalette, w: Float, h: Float) {
     // outer rule at 0.018, and the band with its two edge rules between 0.020 and 0.040.
     // The rules used to be at 0.051 and 0.057, which would have run through the text once
     // the measure was widened to the print's own block.
+    // The print's text block is 0.0472 to 0.9593 of the width: its left margin is 0.0472 and
+    // its RIGHT margin only 0.0407, so the right-hand rules are the tight ones. The outer
+    // rule sits at 0.018 and the band's two edge rules at 0.028 and 0.038, which clears the
+    // print's own right margin by 3.3px and its left by 11px. At 0.040 the right rule fell
+    // 1px outside the print's right margin and the last letter of every line touched it.
     val inset = w * 0.018f
-    val band = w * 0.020f
+    val band = w * 0.010f
     val outerRule = w * 0.0035f
-    val inner = w * 0.020f
+    val inner = w * 0.028f
 
     // The band field, drawn as four strips so the corners stay square.
     drawRect(palette.band.copy(alpha = 0.55f), Offset(inner, inner), Size(w - inner * 2, band))
@@ -1278,9 +1283,9 @@ private fun DrawScope.drawFrame(palette: PagePalette, w: Float, h: Float) {
 
     // Rules: one outside the band, two inside it.
     drawRect(palette.frameOuter, Offset(inset, inset), Size(w - inset * 2, h - inset * 2), style = Stroke(outerRule))
-    val in0 = w * 0.040f
+    val in0 = w * 0.038f
     drawRect(palette.frameOuter, Offset(in0, in0), Size(w - in0 * 2, h - in0 * 2), style = Stroke(outerRule))
-    val in1 = w * 0.020f
+    val in1 = w * 0.028f
     drawRect(palette.frameInner, Offset(in1, in1), Size(w - in1 * 2, h - in1 * 2), style = Stroke(outerRule * 0.5f))
 
     // Corner medallions, on the band's own centre line.
