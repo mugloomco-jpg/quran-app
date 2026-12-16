@@ -821,7 +821,13 @@ private fun lineWords(line: MushafLine): List<LineWord> {
  * held by MushafTypographyTest: if the font, the data or the measure changes, the test
  * fails and the share is measured again rather than drifting.
  */
-internal const val MUSHAF_SIZE_RATIO = 0.03815f
+// Measured, not chosen: the largest size at which every line of the 604 pages sets to the
+// print's own text block (0.0472..0.9593 of the width) at the word-gap floor. Priced in the
+// words' ADVANCES, which is what a line actually occupies, it is 0.9627 of the previous
+// 0.03815, so 0.03674. The gap floor is not lowered to buy room: 0.0856 sits inside the
+// print's measured range (0.05-0.06 tightest, 0.08-0.14 usual) and going below it would set
+// the text tighter than the page it copies.
+internal const val MUSHAF_SIZE_RATIO = 0.03674f
 
 /**
  * The bounds a word actually inks at [sizePx], measured with the same typeface the page
