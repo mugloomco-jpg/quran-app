@@ -35,7 +35,12 @@ internal object WordInk {
     private var bitmap: Bitmap? = null
     private var canvas: Canvas? = null
 
-    /** The word's ink rectangle, relative to the drawing origin (left of the pen, baseline). */
+    /**
+     * The word's ink rectangle, relative to the TOP-LEFT corner of the box the page draws the
+     * word into, which is the point `drawText` is given. That is not the pen origin: an Arabic
+     * word's pen origin is the RIGHT edge of its advance box, and the page passes the box's
+     * left edge. Ink therefore runs from about 0 to about the advance, not from -advance to 0.
+     */
     fun measure(text: String, typeface: Typeface?, sizePx: Float): RectF {
         if (text.isEmpty()) return RectF(0f, 0f, 0f, 0f)
         val key = "$sizePx|${System.identityHashCode(typeface)}|$text"
@@ -43,17 +48,12 @@ internal object WordInk {
         paint.textSize = sizePx
         if (typeface != null) paint.typeface = typeface
         // The frame the ink is measured in, which is the whole point of this class.
-        // A mushaf word is right-to-left and its pen origin is its RIGHT edge: the page sets a
-        // line from the right margin leftwards, so a word's ink hangs to the LEFT of the origin
-        // and `placeLineByInk` reads it that way. `Canvas.drawText` under the default
-        // Align.LEFT anchors a run at its LEFT edge instead, so the same word drawn at x lands
-        // in [x, x + advance] and every rect comes back on the wrong side of the origin by one
-        // advance. That is what inflated the line's right end by 204.93px on page 8 row 8 for a
-        // word of about 205px, made span0 131px wider than the advance sum, drove needGap
-        // negative, pinned the gap to the hard floor, and left 3511 of the 8820 lines drawn
-        // short at the left (16 Dec, run 49840451557). Right-aligning the run puts the origin
-        // where the page puts it, so the rect is [-advance + bearing, +bearing].
-        paint.textAlign = Paint.Align.RIGHT
+        // The page draws a word by handing `drawText` the TOP-LEFT corner of its layout box, so
+        // the ink is measured from that same corner: left-align the run (the default) and the
+        // word occupies [x, x + advance], which is the box the page positions. Measuring it
+        // right-aligned instead reports every word one advance to the left of where it is drawn,
+        // which moved every line off the right edge of the paper when it was tried (16 Dec).
+        paint.textAlign = Paint.Align.LEFT
         val advance = paint.measureText(text)
         val pad = sizePx * PAD_EM
         val w = (advance + pad * 2f).toInt().coerceIn(8, 4096)
@@ -71,10 +71,9 @@ internal object WordInk {
         }
         val c = canvas ?: return RectF(0f, 0f, advance, 0f)
         bmp.eraseColor(0)
-        // The origin sits one advance in from the pad, because the ink now runs leftwards from
-        // it: the word occupies [originX - advance, originX], which is [pad, pad + advance] and
-        // inside the bitmap.
-        val originX = pad + advance
+        // The origin sits one pad in from the left edge, and the ink runs rightwards from it:
+        // the word occupies [originX, originX + advance], inside the bitmap.
+        val originX = pad
         val originY = sizePx * 2.4f
         c.drawText(text, originX, originY, paint)
         // Only the band a word can reach is scanned: type runs about 1.4 em above the

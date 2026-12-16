@@ -3,6 +3,7 @@ package com.ahmed.quran
 import android.graphics.Paint
 import androidx.core.content.res.ResourcesCompat
 import com.ahmed.quran.presentation.mushaf.WordInk
+import kotlin.math.abs
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -12,17 +13,14 @@ import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
 /**
- * The frame the ink is measured in, which has to be the frame the page places words in.
+ * The frame the ink is measured in, which has to be the frame the page draws a word in.
  *
- * A mushaf word is right-to-left and its pen origin is its RIGHT edge: a line is set from the
- * right margin leftwards, so a word's ink hangs to the LEFT of that origin. Measure it the other
- * way round - `Canvas.drawText` does that by default, anchoring a run at its LEFT edge - and the
- * ink comes back one advance to the right of where the page will draw it. Every line's right end
- * is then inflated by about its first word's advance, `needGap` goes negative, the line is placed
- * wider than the measure and the drawn line ends short at the left.
- *
- * That is the fault of 16 Dec 2026: 3511 of 8820 lines short, 2512 unplaceable, and a 131px
- * inflation on page 8 row 8, a row that carries no ayah marker and whose advances total 1066.
+ * The page positions a word by the TOP-LEFT corner of its layout box and the ink fills that box
+ * from its left edge, so a word drawn at x occupies [x, x + advance]: inkLeft is about 0 and
+ * inkRight about the advance. The pen origin of an Arabic word is the RIGHT edge of the same box,
+ * so a rect read as [-advance, 0] is one whole advance away from where the word is drawn; that
+ * mistake moved every line off the right edge of the paper and made the placement's span come out
+ * one word too wide (16 Dec 2026).
  */
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
@@ -30,7 +28,7 @@ import org.robolectric.annotation.GraphicsMode
 class WordInkTest {
 
     @Test
-    fun aWordsInkHangsLeftOfItsPenOrigin() {
+    fun aWordsInkFillsTheBoxThePageDrawsItIn() {
         val context = RuntimeEnvironment.getApplication()
         val typeface = ResourcesCompat.getFont(context, R.font.amiri_quran)
         assertTrue("the bundled Amiri Quran face did not load", typeface != null)
@@ -49,12 +47,8 @@ class WordInkTest {
             assertTrue(
                 "'$word' measured ink " + ink.left + ".." + ink.right +
                     " for an advance of " + advance +
-                    ": the ink must hang to the left of the pen origin",
-                ink.left < 0f && ink.right < advance * 0.5f
-            )
-            assertTrue(
-                "'$word' measured ink " + ink.width() + "px wide for an advance of " + advance + "px",
-                ink.width() > advance * 0.4f && ink.width() < advance * 1.6f
+                    ": the ink must sit in [0, advance], the box the page draws the word in",
+                abs(ink.left) < advance * 0.25f && abs(ink.right - advance) < advance * 0.25f
             )
         }
     }

@@ -102,8 +102,11 @@ internal fun placeLine(
  * the right margin and the leftmost ink lands on the left margin. Everything in between
  * keeps its natural spacing.
  *
- * [inkLefts] and [inkRights] are the words' ink offsets from their own pen origin, so a
- * letter that overhangs its advance contributes to the end correction and nothing else.
+ * [inkLefts] and [inkRights] are the words' ink offsets from the LEFT EDGE of their own layout
+ * box - the point the page hands `drawText` - so a letter that overhangs its advance
+ * contributes to the end correction and nothing else. They are not pen-origin offsets: an
+ * Arabic word's pen origin is the right edge of that box, and reading them as pen offsets is
+ * what made every line's span come out one word too wide.
  */
 internal fun placeLineByInk(
     words: List<Pair<String, Int?>>,
@@ -123,15 +126,26 @@ internal fun placeLineByInk(
     val n = words.size
     val available = right - left
     val gaps = n - 1
-    // Pen origins at zero gap, relative to the first word's pen.
-    val pen = FloatArray(n)
+    // The box each word is drawn into, at zero gap, relative to the first word's box left.
+    //
+    // This is the whole of the line's arithmetic, and it is where the fault of 15-16 Dec lived.
+    // The page does not position a word's PEN, it positions the top-left corner of the word's
+    // layout box, and the ink fills that box from its left edge: a word drawn at x occupies
+    // [x, x + advance]. So the next word's box starts one step of ITS OWN advance to the left,
+    // `- advances[i]`, not the previous word's. Stepping by the previous word's advance (which
+    // is what this did until 16 Dec) leaves every pair of words overlapping or gapped by
+    // advances[i] - advances[i-1], and makes the line's span come out at
+    // advances[0] + advanceSum - advances[last]: the "135px too wide at the right end" that
+    // three sessions chased through getBoundingBox, the ink measurement and the size ratio.
+    // It is not a bearing and no ink figure can correct it; it is one word counted twice.
+    val boxLeft = FloatArray(n)
     for (i in 1 until n) {
-        pen[i] = pen[i - 1] - advances[i - 1] - (if (words[i - 1].second != null) slot else 0f)
+        boxLeft[i] = boxLeft[i - 1] - advances[i] - (if (words[i - 1].second != null) slot else 0f)
     }
     fun inkMin(g: Float): Float {
         var m = Float.MAX_VALUE
         for (i in 0 until n) {
-            val p = pen[i] - g * i
+            val p = boxLeft[i] - g * i
             val l = p + inkLefts[i]
             if (l < m) m = l
             if (words[i].second != null && p - slot < m) m = p - slot
@@ -141,7 +155,7 @@ internal fun placeLineByInk(
     fun inkMax(g: Float): Float {
         var m = -Float.MAX_VALUE
         for (i in 0 until n) {
-            val p = pen[i] - g * i
+            val p = boxLeft[i] - g * i
             val r = p + inkRights[i]
             if (r > m) m = r
         }
@@ -196,7 +210,7 @@ internal fun placeLineByInk(
     }
     val out = ArrayList<PlacedWord>(n)
     for (i in 0 until n) {
-        val p = pen[i] - gap * i + shift
+        val p = boxLeft[i] - gap * i + shift
         out.add(
             PlacedWord(
                 text = words[i].first,

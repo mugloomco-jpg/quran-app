@@ -343,6 +343,11 @@ the same number read from the same wrong frame.
 
 ### What the arithmetic says the frame is
 
+> **Superseded 18:35.** The frame error below is real as a description of what a right-aligned
+> measurement would do, and it is not the fault: the page was already measuring in the frame it
+> draws in, and the span was inflated by one word counted twice in the placement's step. Read the
+> 18:35 section at the end of this file instead.
+
 `span0 = inkMax(0) - inkMin(0)`. On page 8 row 8 the print gives `inkMax(0) = 204.93` and
 `inkMin(0) = -992.07`. With the first word's pen at 0, `inkMax(0)` IS the first word's ink right
 offset: 204.93px for a word whose advance is about 205. And `inkMin(0)` is exactly the last
@@ -384,3 +389,50 @@ word's box in the layout's own [0, width] space, which is the left-anchored fram
    that row cannot be set to the measure at any size above 0.0325 x 1124.6/1066 = 0.0343, however
    honest the ink bound becomes. A clean fit at 0.03674 must not be read as available room: this
    row puts the ceiling near 0.0343, and the ceiling step should find it from the advances.
+
+## 16 Dec, 18:35: the ink frame was a red herring - the span counts one word twice
+
+Two runs settle it, and the second one is mine, so it cost a cycle to learn.
+
+Run 49842765370 (02abcc5) measured each word's ink RIGHT-aligned, so every rect came back as
+[-advance, +bearing] instead of the box the page draws the word in. The result is a clean
+whole-word shift: every line moved right by about its first word's advance and was clipped at
+the page edge (ink x 0..1231 on page 2, rightOverflows on 8,820 rows, all at x=1231), while
+every line came up short at the left (shortLines 8,820 of 8,820). `violation-page-2.png` from
+that run shows it: the words of each line are correctly spaced among themselves and the whole
+line is shoved right until the first word leaves the paper. A bearing cannot do that; one
+advance can.
+
+So the page draws a word into the box whose LEFT edge it is given, ink filling [x, x+advance],
+and `placeLineByInk` was already reading the ink in that frame (inkLeft ~0, inkRight ~advance).
+The ink was never the fault. What is wrong is the STEP: the line advanced by the PREVIOUS word's
+advance instead of the current one's.
+
+    boxLeft[i] = boxLeft[i-1] - advances[i-1]   // wrong, up to 02abcc5
+    boxLeft[i] = boxLeft[i-1] - advances[i]     // fixed 16 Dec, 18:35
+
+Each word is drawn at its box's left edge with its OWN advance, so stepping by the previous
+word's advance leaves every neighbouring pair overlapping or gapped by
+advances[i] - advances[i-1] and makes the line's span `advances[0] + advanceSum - advances[last]`.
+On page 8 row 8 that is 206 + 1066 - 71 = 1201, against an advance sum of 1066: the 131-135px
+"right-end inflation" three sessions chased through getBoundingBox, the ink measurement and the
+size ratio. It is one word counted twice. That is also why the number did not move when the size
+or the face changed by 15 percent, and why both ink APIs agreed with each other - they were
+measuring the same boxes, and the arithmetic around them was wrong.
+
+It explains the two-sided symptom exactly. A row whose first word is longer than its last gets
+span0 > advanceSum, so its gap is squeezed to the hard floor and the drawn line runs off the
+LEFT of the paper (the ~900 left overflows, page 7's ink at x=0). A row whose first word is
+shorter gets span0 < advanceSum, so its gap is over-spread and the drawn line comes up SHORT at
+the left (the 3,511 short lines). Same bug, both signs.
+
+With the step fixed, at 0.0325, page 8 row 8 is 1066 of advances against a measure of 1124.6 and
+needs a gap of 8.37px, above the 7.32px floor. The row that was quoted all evening as proof the
+type was too big fits.
+
+Ceiling, for the step after this: advances scale with the size ratio, so a row totalling 1066 of
+1124.6 at 0.0325 cannot be set above 0.0325 x 1124.6/1066 = 0.0343, whatever the ink says. The
+ceiling has to be found row by row from the advances.
+
+`WordInkTest` now holds the box frame (ink within [0, advance]), so the next reader cannot
+quietly re-measure in the pen frame.
