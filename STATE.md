@@ -146,3 +146,16 @@ eb4270d puts the type back to 0.03674 to measure the ceiling on a clean page.
 CI: runs from 13:15 to 13:22 (970de6b, its retry, eb4270d, and eb4270d's retry) all completed
 in 2-3 seconds with no steps and no runner. The same workflow built and tested normally at
 13:02-13:12. This is GitHub failing to start jobs, not the build.
+
+## 16 Dec, 13:40: parked on GitHub billing
+
+GitHub will not start jobs on this account: the check-run annotation says recent account
+payments failed or the spending limit needs raising. Main has put two routes to the user -
+make the repo public (public repos get free Actions minutes) or fix Billing - and told me to
+stop retrying and park. No wake is set; work resumes on main's word.
+
+State of the tree, ready to run the moment a job starts: eb4270d, Amiri, MUSHAF_SIZE_RATIO
+0.03674, WORD_GAP_FLOOR 0.0559, HARD_WORD_GAP_FLOOR 0.03, right-anchored lines, kashida
+over-fill stepped down, page-edge column scanned. The first run on it answers two questions at
+once: whether the unclosable rows are gone, and what the ceiling is (0.03674 * typeScaleNeeded
+if they are not, a step up if they are).
