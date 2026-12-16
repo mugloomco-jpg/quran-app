@@ -507,6 +507,19 @@ class MushafPixelCheckTest {
         var worstFrameBottomAt = ""
         // The text's real reach, read by diffing the page against its own frame-only twin.
         var worstRuleOverhangPx = -Float.MAX_VALUE
+        // The vertical fit: the same question as the rules at the sides, asked of the rules at
+        // the top and the bottom. Nothing measured it, so a block that grew past the frame would
+        // have been reported clean. Reported in two classes, because a page with a surah band
+        // part-way down has less room than one whose cartouche is at the top.
+        var worstTopOverhangPx = -Float.MAX_VALUE
+        var worstTopOverhangAt = ""
+        var worstBottomOverhangPx = -Float.MAX_VALUE
+        var worstBottomOverhangAt = ""
+        val pagesOverTopRule = ArrayList<Int>()
+        val pagesOverBottomRule = ArrayList<Int>()
+        val pagesOverRuleWithMidPageBand = ArrayList<Int>()
+        var pagesWithMidPageBand = 0
+        var pagesWithTopCartouche = 0
         var worstRuleOverhangAt = ""
         // The pages whose ink crossed a rule, kept as images: a number says how far, only the
         // render says what the ink is.
@@ -611,6 +624,10 @@ class MushafPixelCheckTest {
                         }
                     }
                 }
+                // The vertical half of the same verdict, on the pixels: does the page's ink
+                // cross the frame's top or bottom rule. Read after the rules are found below,
+                // so it is filled in there.
+
                 // Diagnostic only: how far the ink sits outside the MEASURE, which is where
                 // the type is set to. It explains a rule crossing, it does not decide.
                 val overhang = maxOf(m0.measureLeft - ink.left, ink.right - m0.measureRight)
@@ -639,6 +656,42 @@ class MushafPixelCheckTest {
             val margin = 1f
             if (leftRule < 0f || rightRule < 0f || topRule < 0f || bottomRule < 0f) {
                 violations.add("the frame's rules were not found on page $n")
+            }
+            // Which shape of page this is: a surah that opens at the very top carries its
+            // cartouche there, one that opens part-way down carries a band inside the text
+            // area, and the rest carry neither. They have different room for the block.
+            var pageOpensMidPage = false
+            var pageOpensAtTop = false
+            for ((index, line) in page(n).l.withIndex()) {
+                if (line.any { it.startsWith("#") && it.endsWith(":1") }) {
+                    if (index > 0) pageOpensMidPage = true else pageOpensAtTop = true
+                    break
+                }
+            }
+            if (pageOpensMidPage) pagesWithMidPageBand++ else if (pageOpensAtTop) pagesWithTopCartouche++
+            if (ink != null && topRule >= 0f && bottomRule >= 0f) {
+                val topOver = (topRule + 1f) - ink.top
+                val bottomOver = ink.bottom - (bottomRule - 1f)
+                if (topOver > worstTopOverhangPx) {
+                    worstTopOverhangPx = topOver
+                    worstTopOverhangAt = "page $n (ink top ${ink.top}, top rule $topRule)"
+                }
+                if (bottomOver > worstBottomOverhangPx) {
+                    worstBottomOverhangPx = bottomOver
+                    worstBottomOverhangAt = "page $n (ink bottom ${ink.bottom}, bottom rule $bottomRule)"
+                }
+                if (topOver > 0f || bottomOver > 0f) {
+                    if (topOver > 0f) pagesOverTopRule.add(n)
+                    if (bottomOver > 0f) pagesOverBottomRule.add(n)
+                    // A surah that opens part-way down the page carries a band the page above
+                    // it does not, so those pages are counted on their own.
+                    if (pageOpensMidPage) pagesOverRuleWithMidPageBand.add(n)
+                    violations.add(
+                        "text ink crosses the frame on page $n: " +
+                            "${topOver.coerceAtLeast(0f)}px above the top rule, " +
+                            "${bottomOver.coerceAtLeast(0f)}px below the bottom rule"
+                    )
+                }
             }
             var pageShort = 0
             for (m in measures) {
@@ -881,6 +934,17 @@ class MushafPixelCheckTest {
             .put("frameRightSlackPx", worstFrameRightPx)
             .put("frameRightSlackAt", worstFrameRightAt)
             .put("frameTopSlackPx", worstFrameTopPx)
+            .put("worstTopRuleOverhangPx", worstTopOverhangPx)
+            .put("worstTopRuleOverhangAt", worstTopOverhangAt)
+            .put("worstBottomRuleOverhangPx", worstBottomOverhangPx)
+            .put("worstBottomRuleOverhangAt", worstBottomOverhangAt)
+            .put("pagesOverTopRule", pagesOverTopRule.size)
+            .put("pagesOverBottomRule", pagesOverBottomRule.size)
+            .put("pagesOverRuleWithMidPageBand", pagesOverRuleWithMidPageBand.size)
+            .put("pagesWithMidPageBand", pagesWithMidPageBand)
+            .put("pagesWithTopCartouche", pagesWithTopCartouche)
+            .put("pagesOverTopRuleList", JSONArray(pagesOverTopRule.take(40)))
+            .put("pagesOverBottomRuleList", JSONArray(pagesOverBottomRule.take(40)))
             .put("frameTopSlackAt", worstFrameTopAt)
             .put("frameBottomSlackPx", worstFrameBottomPx)
             .put("frameBottomSlackAt", worstFrameBottomAt)
