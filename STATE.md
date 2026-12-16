@@ -119,3 +119,30 @@ every size and every face while the render carried 49px lines on page 585 throug
 Chosen ratio after the face and floor work: 0.03549 with Amiri and WORD_GAP_FLOOR 0.0559
 (9627c17), the heaviest type the print's own spacing allows. Main has ruled: ship it, no
 more tuning, then word-by-word verification, then the APK.
+
+## 16 Dec, 13:20: the kashida over-fill, and where the ceiling stands
+
+The lines that walked off the page were over-filled by the kashida step, not by the fit. It
+computed the deficit, then asked each word for elongation coerced to at least one tatweel and
+up to three per site, so a nearly full line could be filled tens of pixels past the measure.
+With the old left anchor that overflow left through the right band and off the paper on 585.
+Fixed in 186b3cd (cap by the deficit) and 970de6b (a tatweel can grow a word by more than one
+tatweel, so the request is stepped down until the actual growth fits; a word that would
+overshoot is left alone).
+
+Effect, 186b3cd vs cce031c, ratio 0.03549, floor 0.0559: cannotFit 1,093 -> 272, outliers
+10 -> 1, unclosable rows 2,023 -> still ~2,023 with the worst at page 2 row 3 needing a gap of
+minus 14.7px and over by 93px. Those rows carry two or three ayah markers, and a marker slot
+is rosetteSlot = 0.49 of the row pitch, about 65px each, which does not shrink with the type.
+That is the current hypothesis for what still binds; it is not yet measured.
+
+Placement is now anchored on the measure's RIGHT for RTL (placeLineByInk: shift = right -
+inkMax) with a per-line close on the line's own gaps down to HARD_WORD_GAP_FLOOR 0.03, counted
+in LineFit and written into the harness JSON as linesSqueezed / tightestSqueezeGapPx /
+unplaceableLines. The ink scan no longer skips the page-edge column.
+
+eb4270d puts the type back to 0.03674 to measure the ceiling on a clean page.
+
+CI: runs from 13:15 to 13:22 (970de6b, its retry, eb4270d, and eb4270d's retry) all completed
+in 2-3 seconds with no steps and no runner. The same workflow built and tested normally at
+13:02-13:12. This is GitHub failing to start jobs, not the build.
