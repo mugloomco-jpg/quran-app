@@ -519,7 +519,7 @@ fun MushafPageView(
     // resolves asynchronously, and until it does every measurement comes back
     // zero, which lets the page overflow its frame on the first frame.
     val mushafTypeface = remember(context) {
-        androidx.core.content.res.ResourcesCompat.getFont(context, R.font.uthmanic_hafs)
+        androidx.core.content.res.ResourcesCompat.getFont(context, R.font.amiri_quran)
     }
     val mushafFont = remember(mushafTypeface) {
         mushafTypeface
@@ -827,7 +827,7 @@ private fun lineWords(line: MushafLine): List<LineWord> {
 // 0.03815, so 0.03674. The gap floor is not lowered to buy room: 0.0856 sits inside the
 // print's measured range (0.05-0.06 tightest, 0.08-0.14 usual) and going below it would set
 // the text tighter than the page it copies.
-internal const val MUSHAF_SIZE_RATIO = 0.0564f
+internal const val MUSHAF_SIZE_RATIO = 0.03674f
 
 /**
  * The bounds a word actually inks at [sizePx], measured with the same typeface the page
@@ -854,7 +854,7 @@ private fun rosetteRadius(rowHeight: Float): Float = rowHeight * 0.245f
 // of the pitch, with the usual gap at 0.08-0.14. The floor is the value that sets the whole
 // mushaf to the measure at today's type, 0.0856, which sits inside the print's own range.
 // The 0.09 it replaces was our guess and the deviation, not the print's floor.
-internal const val WORD_GAP_FLOOR = 0.0856f
+internal const val WORD_GAP_FLOOR = 0.0559f
 
 private fun rosetteSlot(rowHeight: Float): Float =
     // Measured on the print itself, pages 120 and 144 of the Madani reference: a medallion

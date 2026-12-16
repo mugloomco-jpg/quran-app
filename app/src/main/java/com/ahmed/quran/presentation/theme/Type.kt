@@ -9,7 +9,7 @@ import androidx.compose.ui.unit.sp
 import com.ahmed.quran.R
 
 /** Amiri Quran ships in res/font and is used for the mushaf text. */
-val QuranFontFamily = FontFamily(Font(R.font.uthmanic_hafs, FontWeight.Normal))
+val QuranFontFamily = FontFamily(Font(R.font.amiri_quran, FontWeight.Normal))
 
 val AppTypography = Typography(
     headlineSmall = TextStyle(fontSize = 22.sp, fontWeight = FontWeight.SemiBold),
