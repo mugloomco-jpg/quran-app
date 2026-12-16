@@ -2,6 +2,8 @@ package com.ahmed.quran.data.audio
 
 import android.content.ComponentName
 import android.content.Context
+import android.content.Intent
+import android.util.Log
 import androidx.core.content.ContextCompat
 import androidx.media3.session.MediaController
 import androidx.media3.session.SessionToken
@@ -43,16 +45,72 @@ class QuranPlayer(context: Context) {
      */
     private var mediaController: MediaController? = null
 
+    /** Whether the app has already asked for the service to run in the foreground. */
+    private var foregroundRequested = false
+
+    /**
+     * Creates the playback service and connects a controller to it.
+     *
+     * Two things here were silent before, and both matter for the fault where a locked screen
+     * stops the recitation:
+     *
+     * 1. Nothing in the app ever started the service. A MediaController only *binds*, and a
+     *    bound service is not a foreground one, so the app depended entirely on media3 promoting
+     *    the service on its own. The service is now started explicitly, which makes its existence
+     *    the app's doing rather than a side effect of the bind.
+     * 2. The controller connection was wrapped in `runCatching` and its result thrown away, so a
+     *    failed connection - the app playing with no session, no notification and no foreground
+     *    service - left no trace anywhere. It is logged now, and the controller is kept and used
+     *    for play, pause and seek, so the app's commands travel the same path as the
+     *    notification's.
+     */
     private fun ensurePlaybackService() {
+        runCatching {
+            ContextCompat.startService(
+                appContext,
+                Intent(appContext, QuranPlaybackService::class.java)
+            )
+        }.onFailure { Log.w(TAG, "could not start the playback service", it) }
         if (mediaController != null) return
         runCatching {
             val token = SessionToken(appContext, ComponentName(appContext, QuranPlaybackService::class.java))
             val future = MediaController.Builder(appContext, token).buildAsync()
             future.addListener(
-                { mediaController = runCatching { future.get() }.getOrNull() },
+                {
+                    val controller = runCatching { future.get() }.getOrNull()
+                    if (controller == null) {
+                        Log.e(TAG, "the playback service connected no controller: no session, no notification, no foreground")
+                    } else {
+                        Log.i(TAG, "connected to the playback service")
+                    }
+                    mediaController = controller
+                },
                 ContextCompat.getMainExecutor(appContext)
             )
-        }
+        }.onFailure { Log.e(TAG, "could not build a controller for the playback service", it) }
+    }
+
+    /**
+     * Asks for the service to run in the foreground once playback actually starts.
+     *
+     * media3 does this itself on the first player event that shows it playing, but it catches a
+     * refusal from the system (Android 12 and later refuse a foreground start from the
+     * background) and hands it to the service's listener. Asking here as well means a device
+     * where that promotion is refused still gets a second, explicit attempt, and a failure is
+     * logged rather than invisible. It is only asked for once playback is playing, because a
+     * foreground start that the service does not follow with startForeground within five seconds
+     * is itself a crash.
+     */
+    private fun requestForegroundIfPlaying() {
+        if (foregroundRequested) return
+        if (!exoPlayer.playWhenReady || !exoPlayer.isPlaying) return
+        foregroundRequested = true
+        runCatching {
+            ContextCompat.startForegroundService(
+                appContext,
+                Intent(appContext, QuranPlaybackService::class.java)
+            )
+        }.onFailure { Log.w(TAG, "the system refused a foreground start for the playback service", it) }
     }
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
@@ -116,7 +174,12 @@ class QuranPlayer(context: Context) {
         exoPlayer.addListener(object : Player.Listener {
             override fun onIsPlayingChanged(isPlaying: Boolean) {
                 publish()
-                if (isPlaying) startTicker() else stopTicker()
+                if (isPlaying) {
+                    requestForegroundIfPlaying()
+                    startTicker()
+                } else {
+                    stopTicker()
+                }
             }
 
             override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
@@ -178,19 +241,28 @@ class QuranPlayer(context: Context) {
         publish()
     }
 
+    /** The controller when it is connected, so a command goes through the session. */
+    private fun connectedController(): MediaController? =
+        mediaController?.takeIf { it.isConnected }
+
     fun togglePlayPause() {
-        if (exoPlayer.isPlaying) exoPlayer.pause() else exoPlayer.play()
+        val controller = connectedController()
+        if (controller != null) {
+            if (controller.isPlaying) controller.pause() else controller.play()
+        } else {
+            if (exoPlayer.isPlaying) exoPlayer.pause() else exoPlayer.play()
+        }
         publish()
     }
 
     fun pause() {
-        exoPlayer.pause()
+        connectedController()?.pause() ?: exoPlayer.pause()
         publish()
     }
 
     fun seekTo(index: Int) {
         if (index in 0 until exoPlayer.mediaItemCount) {
-            exoPlayer.seekTo(index, 0L)
+            connectedController()?.seekToDefaultPosition(index) ?: exoPlayer.seekTo(index, 0L)
             publish()
         }
     }
@@ -275,6 +347,7 @@ class QuranPlayer(context: Context) {
         exoPlayer.stop()
         exoPlayer.clearMediaItems()
         currentSurah = 0
+        foregroundRequested = false
         publish()
     }
 
@@ -290,6 +363,7 @@ class QuranPlayer(context: Context) {
 
     private companion object {
         const val RESTART_THRESHOLD_MS = 3_000L
+        const val TAG = "QuranPlayer"
     }
 
     private fun startTicker() {

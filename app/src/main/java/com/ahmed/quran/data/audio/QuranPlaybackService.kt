@@ -1,6 +1,8 @@
 package com.ahmed.quran.data.audio
 
+import android.util.Log
 import androidx.media3.common.ForwardingPlayer
+import androidx.media3.common.util.UnstableApi
 import androidx.media3.common.Player
 import androidx.media3.session.MediaSession
 import androidx.media3.session.MediaSessionService
@@ -18,8 +20,21 @@ class QuranPlaybackService : MediaSessionService() {
 
     private var mediaSession: MediaSession? = null
 
+    @OptIn(UnstableApi::class)
     override fun onCreate() {
         super.onCreate()
+        // The one place the system says it refused to put this service in the foreground, which
+        // Android 12 and later do when the app is in the background. Without this the refusal is
+        // silent: the recitation keeps playing with no foreground service and stops when the
+        // screen locks.
+        setListener(object : MediaSessionService.Listener {
+            override fun onForegroundServiceStartNotAllowedException() {
+                Log.e(
+                    "QuranPlaybackService",
+                    "the system refused a foreground start: playback is running with no foreground service"
+                )
+            }
+        })
         val quranPlayer = (application as QuranApp).serviceLocator.player
         val forwarding = object : ForwardingPlayer(quranPlayer.exoPlayer) {
 
