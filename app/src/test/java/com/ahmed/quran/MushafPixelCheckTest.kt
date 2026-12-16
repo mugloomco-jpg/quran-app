@@ -12,6 +12,8 @@ import androidx.compose.ui.platform.ComposeView
 import com.ahmed.quran.core.DefaultAppDispatchers
 import com.ahmed.quran.data.mushaf.MushafPageRepositoryImpl
 import com.ahmed.quran.domain.model.MushafPage
+import com.ahmed.quran.domain.model.MushafToken
+import com.ahmed.quran.domain.model.Surah
 import com.ahmed.quran.presentation.mushaf.MushafLineMeasure
 import com.ahmed.quran.presentation.mushaf.MushafPageView
 import com.ahmed.quran.presentation.theme.PagePalette
@@ -55,6 +57,64 @@ class MushafPixelCheckTest {
     /** The print's smallest word gap, as a share of the line pitch, pages 120 and 144. */
     private val printMinGapShare = 0.085f
 
+    /** The surah the page opens, found the way the screen finds it. */
+    private fun openingSurahOf(page: MushafPage): Surah? {
+        val number = page.startingSurahs.firstOrNull()
+            ?: page.lines.asSequence()
+                .flatMap { it.tokens.asSequence() }
+                .filterIsInstance<MushafToken.AyahMarker>()
+                .firstOrNull()?.surahNumber
+        if (number == null) return null
+        val arr = surahsJson()
+        for (i in 0 until arr.length()) {
+            val s = arr.getJSONObject(i)
+            if (s.getInt("number") != number) continue
+            return Surah(
+                number = number,
+                nameArabic = s.getString("name"),
+                nameEnglish = s.getString("englishName"),
+                englishTranslation = s.getString("englishTranslation"),
+                revelationType = s.getString("revelationType"),
+                ayahCount = s.getJSONArray("ayahs").length(),
+                startPage = s.getInt("startPage")
+            )
+        }
+        return null
+    }
+
+    private var surahNamesCache: Map<Int, String>? = null
+    private var ayahCountsCache: Map<Int, Int>? = null
+
+    private fun surahsJson(): org.json.JSONArray {
+        val raw = RuntimeEnvironment.getApplication().assets.open("quran/quran.json")
+            .bufferedReader().use { it.readText() }
+        return JSONObject(raw).getJSONArray("surahs")
+    }
+
+    private fun allSurahNames(): Map<Int, String> {
+        surahNamesCache?.let { return it }
+        val arr = surahsJson()
+        val out = HashMap<Int, String>()
+        for (i in 0 until arr.length()) {
+            val s = arr.getJSONObject(i)
+            out[s.getInt("number")] = s.getString("name")
+        }
+        surahNamesCache = out
+        return out
+    }
+
+    private fun allAyahCounts(): Map<Int, Int> {
+        ayahCountsCache?.let { return it }
+        val arr = surahsJson()
+        val out = HashMap<Int, Int>()
+        for (i in 0 until arr.length()) {
+            val s = arr.getJSONObject(i)
+            out[s.getInt("number")] = s.getJSONArray("ayahs").length()
+        }
+        ayahCountsCache = out
+        return out
+    }
+
     private fun page(number: Int): MushafPage = runBlocking {
         MushafPageRepositoryImpl(RuntimeEnvironment.getApplication(), DefaultAppDispatchers).page(number)
     }
@@ -69,11 +129,18 @@ class MushafPixelCheckTest {
             setContent {
                 QuranTheme {
                     Box(Modifier.fillMaxSize().background(PagePalette.Gold.ground)) {
+                        // Drawn with the inputs the app's own screen gives it: the surah that
+                        // opens the page, every surah name, every ayah count. With surah = null
+                        // this test was measuring a page nobody will ever see, and its
+                        // verdicts were worthless on exactly the pages that carry a header or
+                        // a surah-end marker.
                         MushafPageView(
                             page = page,
                             palette = PagePalette.Gold,
-                            surah = null,
+                            surah = openingSurahOf(page),
                             juz = null,
+                            surahNames = allSurahNames(),
+                            ayahCounts = allAyahCounts(),
                             drawQuranText = drawQuranText,
                             onLineMeasured = { sink.add(it) }
                         )
