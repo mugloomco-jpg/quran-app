@@ -64,6 +64,7 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
+import android.graphics.RectF
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
@@ -1051,7 +1052,7 @@ private fun DrawScope.drawLine(
     // 206px of ink for a 71px word on page 8 row 8, which inflated the line's span by 135px,
     // drove the gap to the hard floor and over-placed the line by 104px. Measured off the
     // pixels, this figure agrees with the render to about a pixel at both ends of a line.
-    val inkRects = texts.map { WordInk.measure(it, typeface, sizePx) }
+    val inkRects = layouts.mapIndexed { i, l -> if (l == null) RectF() else WordInk.measure(l, sizePx) }
     val inkLefts = inkRects.map { it.left }
     val inkRights = inkRects.map { it.right }
     // The row's own ink centre, so each ayah marker can be held to the line it belongs to:
