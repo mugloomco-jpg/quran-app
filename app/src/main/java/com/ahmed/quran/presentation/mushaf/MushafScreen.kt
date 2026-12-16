@@ -77,6 +77,7 @@ import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.withStyle
+import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.TextMeasurer
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.drawText
@@ -841,6 +842,43 @@ private fun inkBounds(paint: android.graphics.Paint, text: String): android.grap
     return rect
 }
 
+/**
+ * The ink a word draws, measured by the engine that draws it.
+ *
+ * `TextLayoutResult.getBoundingBox` reports the tight box of each character's glyph, so the
+ * union over a word's characters is the ink that word actually puts on the page, read from
+ * the same shaper Compose draws through. `android.graphics.Paint` measures the same word a
+ * few pixels differently, and that disagreement is why a line closed on Paint ink and a line
+ * closed on its advance boxes both ended with drawn ink past the rule at one end: one of
+ * them was corrected by a figure that is not the ink on the page.
+ *
+ * The offsets are from the word's own pen origin, which is where the page places it.
+ * Cached per word and size: the mushaf's 77,429 words are far fewer distinct shapes.
+ */
+private object ComposeInk {
+    private val cache = android.util.LruCache<String, Rect>(24000)
+
+    fun of(layout: TextLayoutResult, text: String, sizePx: Float): Rect {
+        val key = sizePx.toString() + "|" + text
+        cache.get(key)?.let { return it }
+        var left = Float.MAX_VALUE
+        var right = -Float.MAX_VALUE
+        for (i in text.indices) {
+            val box = layout.getBoundingBox(i)
+            if (box.width <= 0f && box.height <= 0f) continue
+            if (box.left < left) left = box.left
+            if (box.right > right) right = box.right
+        }
+        val rect = if (right < left) {
+            Rect(0f, 0f, layout.size.width.toFloat(), 0f)
+        } else {
+            Rect(left, 0f, right, 0f)
+        }
+        cache.put(key, rect)
+        return rect
+    }
+}
+
 /** Half the rosette's diameter: 0.45 of the line pitch across, the way the print draws it. */
 private fun rosetteRadius(rowHeight: Float): Float = rowHeight * 0.245f
 
@@ -999,12 +1037,16 @@ private fun DrawScope.drawLine(
     }
 
     val layouts = texts.map { if (it.isEmpty()) null else measurer.measure(AnnotatedString(it), inkStyle) }
-    val inkRects = texts.map { WordInk.measure(it, typeface, sizePx) }
+    // The advance each word takes up in the line, which is what tiles it.
+    val advances = layouts.mapIndexed { i, l -> l?.size?.width?.toFloat()?.takeIf { it > 0f } ?: widths[i] }
+    // The ink each word draws, read from the very layout that draws it. The line is closed on
+    // this, so what lands on the page is what was measured; Paint's figure for the same word
+    // is not, and neither is the advance box.
+    val inkRects = layouts.mapIndexed { i, l ->
+        if (l == null) Rect(0f, 0f, advances[i], 0f) else ComposeInk.of(l, texts[i], sizePx)
+    }
     val inkLefts = inkRects.map { it.left }
     val inkRights = inkRects.map { it.right }
-    // The advance each word takes up in the line, which is what tiles the line; the ink
-    // rectangle is only used to land the two ends on the margins.
-    val advances = layouts.mapIndexed { i, l -> l?.size?.width?.toFloat()?.takeIf { it > 0f } ?: widths[i] }
     // The row's own ink centre, so each ayah marker can be held to the line it belongs to:
     // a marker that sits half a row above its words reads as a marker floating between rows.
     val rowInkTop = texts.indices.minOfOrNull { inkBounds(inkPaint, texts[it]).top }?.toFloat() ?: 0f
@@ -1020,18 +1062,18 @@ private fun DrawScope.drawLine(
     // at its two ends, which is how a line of type is actually set: tiling the words by
     // their ink counted the overhang of every final letter as extra width, so a line of
     // nine words drew up to 30px wider than the measure and crossed the frame.
-    // The line is closed on the measure by its ADVANCE boxes, not by measured ink. The ink of
-    // a shaped word is measured by drawing it with a Paint, and Compose draws it through its
-    // own engine: the two disagree by a few pixels on a long word, so a line closed on the
-    // Paint figure lands with its Compose ink past the right margin, which is the tighter of
-    // the print's two margins. Anchoring on the advance box is exact by construction: the
-    // drawn ink then overhangs the measure by at most the first and last letters' side
-    // bearings, a few pixels that the print's own margins absorb.
+    // The line is closed on the ink it draws, measured by the same engine that draws it
+    // (ComposeInk above). Both earlier attempts are known to be wrong: closing on advance
+    // boxes left the drawn ink a few px past the rule at the line's end on every page at
+    // every size, and closing on Paint's ink moved the correction by a figure that disagreed
+    // with the pixels. The ink of every word is handed in, not only the two ends, because the
+    // extreme ink on a line is not always the end word's: a middle word's swash can reach
+    // further than the first or last letter.
     val placed = placeLineByInk(
         words = words.mapIndexed { i, w -> texts[i] to w.markerAfter },
         advances = advances.toFloatArray(),
-        inkLefts = FloatArray(advances.size),
-        inkRights = advances.toFloatArray(),
+        inkLefts = inkLefts.toFloatArray(),
+        inkRights = inkRights.toFloatArray(),
         slot = slot,
         space = space,
         left = left,

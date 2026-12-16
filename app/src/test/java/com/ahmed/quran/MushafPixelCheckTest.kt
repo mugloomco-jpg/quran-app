@@ -435,6 +435,9 @@ class MushafPixelCheckTest {
         // The text's real reach, read by diffing the page against its own frame-only twin.
         var worstRuleOverhangPx = -Float.MAX_VALUE
         var worstRuleOverhangAt = ""
+        // The pages whose ink crossed a rule, kept as images: a number says how far, only the
+        // render says what the ink is.
+        val violationPagesDumped = ArrayList<Int>()
         var worstOverhangPx = Float.MIN_VALUE
         var worstOverhangAt = ""
         var worstMarkerOffset = 0f
@@ -502,6 +505,12 @@ class MushafPixelCheckTest {
                 }
                 if (ruleOverhang > 0f) {
                     violations.add("text ink ${ruleOverhang}px past a frame rule on page $n (x ${ink.left}..${ink.right} y ${ink.top}..${ink.bottom}, rules $leftRule..$rightRule)")
+                    if (violationPagesDumped.size < 8) {
+                        violationPagesDumped.add(n)
+                        FileOutputStream(File(dir, "violation-page-$n.png")).use {
+                            bitmap.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it)
+                        }
+                    }
                 }
                 // Diagnostic only: how far the ink sits outside the MEASURE, which is where
                 // the type is set to. It explains a rule crossing, it does not decide.
@@ -711,6 +720,7 @@ class MushafPixelCheckTest {
             .put("frameBottomSlackAt", worstFrameBottomAt)
             .put("worstRuleOverhangPx", worstRuleOverhangPx)
             .put("worstRuleOverhangAt", worstRuleOverhangAt)
+            .put("violationPagesDumped", violationPagesDumped)
             .put("textOverhangPx", worstOverhangPx)
             .put("textOverhangAt", worstOverhangAt)
             .put("markerWorstOffsetPx", worstMarkerOffset)
