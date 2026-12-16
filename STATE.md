@@ -511,6 +511,14 @@ the type is sized from the width of a proportionally narrower page - and one thi
 glyph differing page to page. Not chased: Main's call, 16 Dec, is that a per-page correction
 would make neighbouring pages differ in a way the print never does.
 
+A trap worth writing down, because it made a crop look at the wrong row and a good page look
+bad: the line index in `pages.json` is not the visual row. A page that opens with empty lines -
+every page whose first row is a surah header, or whose text starts lower - has its text on a
+later visual row than the index suggests. Page 585's block starts at 434.84 (0.163 of the
+height) rather than 303.86, and its data line 8 is not its visual row 8. Always take the block
+top from `perPage.inkTop` and count rows from there, and check a crop against the page's own
+word list before reading anything into it.
+
 Read `perPage.inkTop` in the report carefully: it is the BLOCK top (min over the page's rows of
 baseline - 0.78 * rowHeight), not the top of the ink. The ink top is blockTop + 0.78 *
 rowHeight minus the rise of the tallest glyph on the line, about 67px at this size for a tall
