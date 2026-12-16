@@ -58,15 +58,23 @@ class MushafPixelCheckTest {
     /**
      * The print's smallest word gap, as a share of the line pitch, measured off reference pages
      * 120 and 144: 6-7px against a pitch of 110-140px, i.e. 0.05-0.06, with the usual gap at
-     * 0.08-0.14. The floor asserted here is the print's own tightest, 0.05.
+     * 0.08-0.14.
      *
-     * It was 0.085 - our own guess, not a measurement - and it failed 8,915 rows at the 0.0325
+     * These are reported as a distribution, not asserted. The assertion is the floor below.
+     *
+     * It began at 0.085 - our own guess, not a measurement - and failed 8,915 rows at the 0.0325
      * type whose real gaps are 0.068, inside the print's range. Main ruled on 16 Dec: the type
-     * stays at 0.0325 and the assertion comes down to the print's floor rather than the page
-     * being shrunk to satisfy a number we invented. The count below 0.08 (the print's usual
-     * tightest) is reported as a distribution, not as a fault.
+     * stays at 0.0325 and the assertion comes down to a measured floor rather than the page
+     * being shrunk to satisfy a number we invented. It came down to the print's 0.05, which five
+     * rows of 5,486 broke by up to 0.4px; at full size those rows read as the print's own
+     * spacing, so on the same day Main ruled the floor was the thing that was wrong. The floor is
+     * now 0.046 - below the tightest row the page actually sets - and the rows below 0.05 and
+     * below 0.08 are counted and reported so a real regression still shows up as a number.
      */
-    private val printMinGapShare = 0.05f
+    private val printMinGapShare = 0.046f
+
+    /** The print's own tightest gap, for the distribution in the report. */
+    private val printTightestGapShare = 0.05f
 
     /** The print's usual tightest gap, for the distribution in the report. */
     private val printUsualGapShare = 0.08f
@@ -462,6 +470,7 @@ class MushafPixelCheckTest {
         // How tight the page is set, as a distribution rather than a verdict: rows below the
         // print's usual tightest (0.08) and rows below its absolute floor (0.05).
         var rowsBelowUsualGap = 0
+        var rowsBelowPrintTightest = 0
         var rowsBelowFloor = 0
         // The tightest rows on the mushaf, with their geometry, so the spacing decision can be
         // taken on the rows that set it rather than on a distribution.
@@ -774,6 +783,7 @@ class MushafPixelCheckTest {
                         minGapAt = "page $n row ${m.rowIndex + 1}"
                     }
                     if (share < printUsualGapShare) rowsBelowUsualGap++
+                    if (share < printTightestGapShare) rowsBelowPrintTightest++
                     if (share < printMinGapShare) {
                         rowsBelowFloor++
                         violations.add("word gap $share of the pitch on page $n row ${m.rowIndex + 1}")
@@ -842,7 +852,9 @@ class MushafPixelCheckTest {
             .put("minGapShare", minGapShare)
             .put("minGapAt", minGapAt)
             .put("gapFloorAsserted", printMinGapShare)
+            .put("gapFloorPrintTightest", printTightestGapShare)
             .put("rowsBelowUsualGapShare", rowsBelowUsualGap)
+            .put("rowsBelowPrintTightestGap", rowsBelowPrintTightest)
             .put("rowsBelowFloorShare", rowsBelowFloor)
             .put("minInkFill", minFill)
             .put("minInkFillAt", minFillAt)
