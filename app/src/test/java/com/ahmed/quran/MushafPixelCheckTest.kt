@@ -238,8 +238,17 @@ class MushafPixelCheckTest {
         // reported that page as clean.
         val x0 = 1
         val x1 = w - 2
-        val y0 = (m.baseline - m.rowHeight * 0.36f).toInt().coerceAtLeast(1)
-        val y1 = (m.baseline + m.rowHeight * 0.12f).toInt().coerceAtMost(h - 2)
+        // The band has to reach the top of the row, not the top of the letters. It ran from
+        // 0.36 of a row above the baseline to 0.12 below, which is where a word's body sits -
+        // but a waqf mark at the end of a line sits far higher, 0.48 to 0.64 of a row above the
+        // baseline, and on a row whose leftmost word ends with one it is the leftmost ink on the
+        // row. The band could not see it, so 513 rows were reported as starting inside the
+        // measure's left edge while their ink was on it: page 52 row 4 reads 76 against a
+        // measure of 58.2 in this band and 58 in the full row. 0.70 above clears the row
+        // above's descenders (which reach about 0.75 of a row above this baseline) and still
+        // reaches those marks.
+        val y0 = (m.baseline - m.rowHeight * 0.70f).toInt().coerceAtLeast(1)
+        val y1 = (m.baseline + m.rowHeight * 0.20f).toInt().coerceAtMost(h - 2)
         if (y1 <= y0 || x1 <= x0) return null
         var leftInk = Int.MAX_VALUE
         var rightInk = Int.MIN_VALUE
@@ -366,8 +375,17 @@ class MushafPixelCheckTest {
         frameCol: BooleanArray, frameRow: BooleanArray,
         xFrom: Int, xTo: Int
     ): FrameBand? {
-        val y0 = (m.baseline - m.rowHeight * 0.36f).toInt().coerceAtLeast(1)
-        val y1 = (m.baseline + m.rowHeight * 0.12f).toInt().coerceAtMost(h - 2)
+        // The band has to reach the top of the row, not the top of the letters. It ran from
+        // 0.36 of a row above the baseline to 0.12 below, which is where a word's body sits -
+        // but a waqf mark at the end of a line sits far higher, 0.48 to 0.64 of a row above the
+        // baseline, and on a row whose leftmost word ends with one it is the leftmost ink on the
+        // row. The band could not see it, so 513 rows were reported as starting inside the
+        // measure's left edge while their ink was on it: page 52 row 4 reads 76 against a
+        // measure of 58.2 in this band and 58 in the full row. 0.70 above clears the row
+        // above's descenders (which reach about 0.75 of a row above this baseline) and still
+        // reaches those marks.
+        val y0 = (m.baseline - m.rowHeight * 0.70f).toInt().coerceAtLeast(1)
+        val y1 = (m.baseline + m.rowHeight * 0.20f).toInt().coerceAtMost(h - 2)
         if (y1 <= y0) return null
         var left = Int.MAX_VALUE
         var right = Int.MIN_VALUE
