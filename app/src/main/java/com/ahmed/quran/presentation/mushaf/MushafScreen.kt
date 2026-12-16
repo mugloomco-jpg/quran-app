@@ -856,6 +856,9 @@ private fun rosetteRadius(rowHeight: Float): Float = rowHeight * 0.245f
 // The 0.09 it replaces was our guess and the deviation, not the print's floor.
 internal const val WORD_GAP_FLOOR = 0.0559f
 
+/** The floor a single overflowing line may be closed to, on its own gaps only. */
+internal const val HARD_WORD_GAP_FLOOR = 0.03f
+
 private fun rosetteSlot(rowHeight: Float): Float =
     // Measured on the print itself, pages 120 and 144 of the Madani reference: a medallion
     // is 52px across on a 106.5px line pitch, so 0.49 of the pitch, and the pale field the
@@ -1016,7 +1019,12 @@ private fun DrawScope.drawLine(
         left = left,
         right = right,
         justify = spread,
-        minGap = rowHeight * WORD_GAP_FLOOR
+        minGap = rowHeight * WORD_GAP_FLOOR,
+        // The hard floor a line may be closed to on its own gaps when it comes out wider
+        // than the measure. Below the print's own density, so it is a compromise, and it is
+        // counted: LineFit records every line that needed it.
+        hardMinGap = rowHeight * HARD_WORD_GAP_FLOOR,
+        label = "page " + page.number + " baseline " + baseline.toInt()
     )
     // A centred line keeps its natural width and takes half of what it leaves on each
     // side. The print sets the Fatiha's basmala that way on the display page, and only

@@ -1,5 +1,6 @@
 package com.ahmed.quran
 
+import com.ahmed.quran.presentation.mushaf.LineFit
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.view.View
@@ -385,7 +386,9 @@ class MushafPixelCheckTest {
                 // against the frame-only page should cancel them and mostly does, but a
                 // one-pixel antialias difference on the outermost rule was being reported as
                 // 49px of text outside the measure on every page of the mushaf.
-                if (frameCol != null && frameCol[x]) continue
+                // A column that is dark for the whole page is still a column the text can be
+                // clipped by: skipping the frame's columns hid lines that ran off the paper
+                // at the page's right edge for hours. The diff already cancels the frame.
                 val c = text[row + x]
                 val lum = lumOf(c)
                 if (lum >= 110) continue
@@ -726,6 +729,11 @@ class MushafPixelCheckTest {
             .put("typeScaleNeededAt", typeFactorAt)
             .put("gapFloorNeeded", floorNeeded)
             .put("gapFloorNeededAt", floorNeededAt)
+            .put("linesSqueezed", LineFit.squeezed)
+            .put("linesAtHardFloor", LineFit.atHardFloor)
+            .put("tightestSqueezeGapPx", if (LineFit.tightestGap == Float.MAX_VALUE) -1f else LineFit.tightestGap)
+            .put("unplaceableLineCount", LineFit.unplaceable.size)
+            .put("unplaceableLines", LineFit.unplaceable.take(20))
             .put("page1LinesSeparable", page1LinesSeparable)
             .put("violations", violations.size)
             .put("firstViolations", violations.take(40))

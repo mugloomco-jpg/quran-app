@@ -27,6 +27,22 @@ internal data class PlacedWord(
  * Pure arithmetic with no fonts and no Compose, so the same function that draws the
  * page can be checked on the JVM over every page of the mushaf.
  */
+/**
+ * What closing the lines cost, so the report can count it rather than describe it.
+ */
+internal object LineFit {
+    var squeezed = 0
+    var atHardFloor = 0
+    var tightestGap = Float.MAX_VALUE
+    val unplaceable = ArrayList<String>()
+    fun reset() {
+        squeezed = 0
+        atHardFloor = 0
+        tightestGap = Float.MAX_VALUE
+        unplaceable.clear()
+    }
+}
+
 internal fun placeLine(
     words: List<Pair<String, Int?>>,
     widths: FloatArray,
@@ -99,7 +115,9 @@ internal fun placeLineByInk(
     left: Float,
     right: Float,
     justify: Boolean,
-    minGap: Float
+    minGap: Float,
+    hardMinGap: Float = minGap,
+    label: String = ""
 ): List<PlacedWord> {
     if (words.isEmpty()) return emptyList()
     val n = words.size
@@ -130,15 +148,32 @@ internal fun placeLineByInk(
         return m
     }
     val span0 = inkMax(0f) - inkMin(0f)
-    val gap = when {
+    val needGap = if (gaps > 0) (available - span0) / gaps else space
+    var gap = when {
         !justify || gaps == 0 -> space
-        else -> maxOf((available - span0) / gaps, minGap)
+        else -> maxOf(needGap, minGap)
+    }
+    var overflow = span0 + gap * gaps - available
+    if (justify && gaps > 0 && overflow > 0f) {
+        // Wider than the measure even at the page's gap floor. Close it on its own gaps,
+        // and only its own, down to the hard floor. A line slightly tight is a blemish; a
+        // line drawn off the paper is a fault.
+        gap = maxOf(needGap, hardMinGap)
+        overflow = span0 + gap * gaps - available
+        if (overflow > 0f) {
+            LineFit.unplaceable.add(label + " needs gap " + needGap + "px, still over by " + overflow + "px")
+        } else {
+            LineFit.squeezed++
+            if (gap < LineFit.tightestGap) LineFit.tightestGap = gap
+            if (gap <= hardMinGap + 0.0001f) LineFit.atHardFloor++
+        }
     }
     val span = span0 + gap * gaps
     val lo = inkMin(gap)
-    // A justified line puts its left ink on the left margin; a centred one takes half of
-    // what it leaves on each side.
-    val shift = if (justify && gaps > 0) left - lo else left + (available - span) / 2f - lo
+    // Anchored on the measure's RIGHT for a right-to-left line: the line starts at its right
+    // end, and pinning the left end instead threw the first word off the page whenever a
+    // line came out wider than the measure. A centred line takes half of what it leaves.
+    val shift = if (justify && gaps > 0) right - inkMax(gap) else left + (available - span) / 2f - lo
     val out = ArrayList<PlacedWord>(n)
     for (i in 0 until n) {
         val p = pen[i] - gap * i + shift
