@@ -70,3 +70,35 @@ The fix, if those confirm it: drive playback through the MediaController rather 
 ExoPlayer, so the session owns the play command and the service promotes itself, then verify
 the wake lock is held while playing. Do not change the manifest until the notification check
 says whether the service goes foreground at all.
+
+## 16 Dec, morning: the measure comes from the print, not from our frame
+
+Measured off the reference images (`SakinaDevGroup/mushaf-madani-cdn`, light, 1080x2160)
+across pages 2, 3, 4, 50, 100, 144, 200, 300, 400, 500, 570, 577, 600, 604:
+
+- The reference pages carry NO vertical frame rules. No column is non-background for more
+  than half the page height at thresholds 200/220/240. The only furniture is the surah band
+  and the ayah medallions.
+- The print's text block: leftmost ink 0.0472 of the width (median of the fourteen pages),
+  rightmost 0.9593. Outliers are single lines: page 577 at 0.0361, page 50 at 0.9648. The
+  display page 2 is centred at 0.080..0.915 by design. So the print's measure is 0.912 of
+  the width.
+- Vertical: topmost ink 0.128-0.132 of the page height on ordinary pages, bottom 0.866-0.870.
+  Ours starts at about 0.11. NOT changed: one change at a time.
+- The print's tightest word gap on a dense line is 6-7px at 1080 width against a row pitch of
+  110-140px, i.e. about 0.05-0.06 of the pitch, with common gaps at 0.08-0.14. Our gap floor
+  is 0.09. Not changed.
+
+What changed: the measure is now 0.0472..0.9593 of the width instead of the frame's inner
+rule plus a margin (0.057 + 0.008), which was 28px per side narrower than the print and cost
+every line 53px. The frame keeps three rules and all of them now sit outside the text: the
+outer rule at 0.018, the band and its two edge rules between 0.020 and 0.040.
+
+MUSHAF_SIZE_RATIO 0.03815 and WORD_GAP_FLOOR 0.09 are untouched.
+
+Also fixed the same morning, and the reason the left end of the measure was crossed:
+placeLine tiled each line by the words' INK widths, so every final letter's overhang into the
+space between two words was counted as extra width and every word after it was pushed left.
+Lines are now set by their advances and closed on the measure by the ink of their two END
+words only (placeLineByInk). Before: 900+ rows with ink left of the measure, worst 45.14px.
+After: 0 rows, worst 1.86px.

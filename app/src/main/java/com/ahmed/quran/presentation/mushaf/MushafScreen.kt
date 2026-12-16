@@ -106,13 +106,21 @@ import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
 
 /**
- * The measure, as shares of the page width. The frame draws three rules, at 0.018, 0.051 and
- * 0.057 of the width; the opening is the innermost, and the text keeps 0.008 clear of it.
- * These live here so the typography test measures the same measure the page draws, instead
- * of a copy that goes stale.
+ * The measure, as shares of the page width, taken from the printed page's own text block.
+ *
+ * Measured off the reference images of the Madani print across fourteen pages (2, 3, 4, 50,
+ * 100, 144, 200, 300, 400, 500, 570, 577, 600, 604): the leftmost ink sits at 0.0472 of the
+ * width on every ordinary page and the rightmost at 0.9593, the two outliers being one line
+ * on page 577 (0.0361) and one on page 50 (0.9648). The display page 2 is centred narrower
+ * at 0.080..0.915 by design.
+ *
+ * It used to be the frame's inner rule plus a margin, 0.057 + 0.008, which put the text 28px
+ * per side inside where the print puts it and cost every line 53px of measure. The print's
+ * reference pages carry no vertical rules at all, so there was no print rule to copy: the
+ * 0.057 was ours.
  */
-const val FRAME_OPENING_SHARE = 0.057f
-const val MEASURE_MARGIN_SHARE = 0.008f
+const val MEASURE_LEFT_SHARE = 0.0472f
+const val MEASURE_RIGHT_SHARE = 0.9593f
 
 /**
  * The mushaf as a book: one printed page per screen, paged sideways. The page
@@ -529,10 +537,8 @@ fun MushafPageView(
         // rule left the text only 2.75px clear of the edge it is meant to clear, which is
         // the ink-outside-the-frame he saw. The measure starts 0.008 of the width inside
         // the opening, so a justified line is correct against both measure and frame.
-        val frameOpening = w * FRAME_OPENING_SHARE
-        val measureMargin = w * MEASURE_MARGIN_SHARE
-        val left = frameOpening + measureMargin
-        val right = w - left
+        val left = w * MEASURE_LEFT_SHARE
+        val right = w * MEASURE_RIGHT_SHARE
         // The print's display page sets its surah band 0.306 of the way down the page and
         // centres the whole page under it; a normal page carries its band at the top.
         val bandTop = if (page.number == 1) h * 0.306f else h * 0.045f
@@ -1189,10 +1195,14 @@ private fun DrawScope.drawBasmala(
  * a rosette in each corner, and a chain of small medallions running along it.
  */
 private fun DrawScope.drawFrame(palette: PagePalette, w: Float, h: Float) {
+    // The print's text starts at 0.0472 of the width, so no rule may sit inside that: the
+    // outer rule at 0.018, and the band with its two edge rules between 0.020 and 0.040.
+    // The rules used to be at 0.051 and 0.057, which would have run through the text once
+    // the measure was widened to the print's own block.
     val inset = w * 0.018f
-    val band = w * 0.028f
+    val band = w * 0.020f
     val outerRule = w * 0.0035f
-    val inner = inset + w * 0.005f
+    val inner = w * 0.020f
 
     // The band field, drawn as four strips so the corners stay square.
     drawRect(palette.band.copy(alpha = 0.55f), Offset(inner, inner), Size(w - inner * 2, band))
@@ -1220,9 +1230,9 @@ private fun DrawScope.drawFrame(palette: PagePalette, w: Float, h: Float) {
 
     // Rules: one outside the band, two inside it.
     drawRect(palette.frameOuter, Offset(inset, inset), Size(w - inset * 2, h - inset * 2), style = Stroke(outerRule))
-    val in0 = inner + band
+    val in0 = w * 0.040f
     drawRect(palette.frameOuter, Offset(in0, in0), Size(w - in0 * 2, h - in0 * 2), style = Stroke(outerRule))
-    val in1 = in0 + w * 0.006f
+    val in1 = w * 0.020f
     drawRect(palette.frameInner, Offset(in1, in1), Size(w - in1 * 2, h - in1 * 2), style = Stroke(outerRule * 0.5f))
 
     // Corner medallions, on the band's own centre line.

@@ -16,8 +16,8 @@ import androidx.compose.ui.text.font.Typeface
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.sp
 import androidx.core.content.res.ResourcesCompat
-import com.ahmed.quran.presentation.mushaf.FRAME_OPENING_SHARE
-import com.ahmed.quran.presentation.mushaf.MEASURE_MARGIN_SHARE
+import com.ahmed.quran.presentation.mushaf.MEASURE_LEFT_SHARE
+import com.ahmed.quran.presentation.mushaf.MEASURE_RIGHT_SHARE
 import com.ahmed.quran.presentation.mushaf.MUSHAF_SIZE_RATIO
 import org.json.JSONObject
 import org.junit.Assert.assertTrue
@@ -48,11 +48,9 @@ class MushafTypographyTest {
 
     private val widthPx = 1233f
     private val heightPx = 2673f
-    // The measure the page actually draws on: the frame's inner opening plus its margin.
-    // This used to be a hardcoded 0.053/0.947 copy of the middle rule, which is not the
-    // measure the renderer uses, so the test could pass while the page overflowed.
-    private val left = widthPx * (FRAME_OPENING_SHARE + MEASURE_MARGIN_SHARE)
-    private val right = widthPx - left
+    // The measure the page actually draws on: the printed page's own text block.
+    private val left = widthPx * MEASURE_LEFT_SHARE
+    private val right = widthPx * MEASURE_RIGHT_SHARE
     private val referenceSizePx = 100f
 
     private fun pages(): List<Pair<Int, List<List<String>>>> {
