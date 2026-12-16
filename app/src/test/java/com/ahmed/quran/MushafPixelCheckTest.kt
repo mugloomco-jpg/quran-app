@@ -263,14 +263,27 @@ class MushafPixelCheckTest {
         return mask
     }
 
-    private fun textInk(text: IntArray, bare: IntArray, w: Int, h: Int): TextInk? {
+    private fun textInk(
+        text: IntArray,
+        bare: IntArray,
+        w: Int,
+        h: Int,
+        frameCol: BooleanArray? = null,
+        frameRow: BooleanArray? = null
+    ): TextInk? {
         var left = Int.MAX_VALUE
         var right = Int.MIN_VALUE
         var top = Int.MAX_VALUE
         var bottom = Int.MIN_VALUE
         for (y in 0 until h) {
+            if (frameRow != null && frameRow[y]) continue
             val row = y * w
             for (x in 0 until w) {
+                // The frame's own rules are the page's furniture, not its text. The diff
+                // against the frame-only page should cancel them and mostly does, but a
+                // one-pixel antialias difference on the outermost rule was being reported as
+                // 49px of text outside the measure on every page of the mushaf.
+                if (frameCol != null && frameCol[x]) continue
                 val c = text[row + x]
                 val lum = lumOf(c)
                 if (lum >= 110) continue
@@ -352,7 +365,9 @@ class MushafPixelCheckTest {
             val px = pixelsOf(bitmap)
             val bareBitmap = renderPage(page(n), ArrayList(), drawQuranText = false)
             val barePx = pixelsOf(bareBitmap)
-            val ink = textInk(px, barePx, bitmap.width, bitmap.height)
+            val frameCol = darkFrameColumns(px, bitmap.width, bitmap.height)
+            val frameRow = darkFrameRows(px, bitmap.width, bitmap.height)
+            val ink = textInk(px, barePx, bitmap.width, bitmap.height, frameCol, frameRow)
             val textMask = diffMask(px, barePx, bitmap.width, bitmap.height)
             bareBitmap.recycle()
             if (ink != null && measures.isNotEmpty()) {
@@ -372,8 +387,6 @@ class MushafPixelCheckTest {
             // measure was derived from the frame, but nothing checked that the ink actually
             // landed inside it, which is the fault he saw: a line's last letter crossing
             // the rule and hanging outside the text area.
-            val frameCol = darkFrameColumns(px, bitmap.width, bitmap.height)
-            val frameRow = darkFrameRows(px, bitmap.width, bitmap.height)
             val leftRule = frameRuleCentre(frameCol, bitmap.width, fromStart = true)
             val rightRule = frameRuleCentre(frameCol, bitmap.width, fromStart = false)
             val topRule = frameRuleCentre(frameRow, bitmap.height, fromStart = true)
