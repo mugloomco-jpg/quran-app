@@ -519,7 +519,7 @@ fun MushafPageView(
     // resolves asynchronously, and until it does every measurement comes back
     // zero, which lets the page overflow its frame on the first frame.
     val mushafTypeface = remember(context) {
-        androidx.core.content.res.ResourcesCompat.getFont(context, R.font.amiri_quran)
+        androidx.core.content.res.ResourcesCompat.getFont(context, R.font.uthmanic_hafs)
     }
     val mushafFont = remember(mushafTypeface) {
         mushafTypeface
