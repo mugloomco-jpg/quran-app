@@ -312,6 +312,32 @@ class MushafPixelCheckTest {
     }
 
     /** The centre of the innermost dark run on one side: where the rule itself sits. */
+    /**
+     * The centre of the outermost marked run inside [from, to).
+     *
+     * The frame's rules are found by searching for a row (or column) that is dark across the
+     * page. That is true of the frame's rules and also of a surah band, which is a filled
+     * cartouche across the whole width - so searching from the middle of the page, as this
+     * did, finds the band on any page that opens a surah part-way down. Page 221 does, at
+     * row 6, and every row above it was then reported as ink above the top rule by exactly
+     * the distance from that row to the band. The rules are always in the outer few percent
+     * of the page, so the search is confined there.
+     */
+    private fun frameRuleCentreWithin(marks: BooleanArray, from: Int, to: Int, fromStart: Boolean): Float {
+        var edge = -1
+        if (fromStart) {
+            for (i in from until to) if (marks[i]) { edge = i; break }
+        } else {
+            for (i in to - 1 downTo from) if (marks[i]) { edge = i; break }
+        }
+        if (edge < 0) return -1f
+        var lo = edge
+        var hi = edge
+        while (lo - 1 >= from && marks[lo - 1]) lo--
+        while (hi + 1 < to && marks[hi + 1]) hi++
+        return (lo + hi) / 2f
+    }
+
     private fun frameRuleCentre(marks: BooleanArray, size: Int, fromStart: Boolean): Float {
         var edge = -1
         if (fromStart) {
@@ -437,6 +463,9 @@ class MushafPixelCheckTest {
         // print's usual tightest (0.08) and rows below its absolute floor (0.05).
         var rowsBelowUsualGap = 0
         var rowsBelowFloor = 0
+        // The tightest rows on the mushaf, with their geometry, so the spacing decision can be
+        // taken on the rows that set it rather than on a distribution.
+        val tightRows = ArrayList<JSONObject>()
         var minFill = Float.MAX_VALUE
         var minFillAt = ""
         // The frame assertion: how far each line's ink stays inside the frame's own rule
@@ -533,8 +562,9 @@ class MushafPixelCheckTest {
             val ink = textInk(px, barePx, bitmap.width, bitmap.height, frameCol, frameRow)
             val textMask = diffMask(px, barePx, bitmap.width, bitmap.height)
             bareBitmap.recycle()
-            val leftRule = frameRuleCentre(frameCol, bitmap.width, fromStart = true)
-            val rightRule = frameRuleCentre(frameCol, bitmap.width, fromStart = false)
+            val edgeX = (bitmap.width * 0.08f).toInt()
+            val leftRule = frameRuleCentreWithin(frameCol, 0, edgeX, fromStart = true)
+            val rightRule = frameRuleCentreWithin(frameCol, bitmap.width - edgeX, bitmap.width, fromStart = false)
             if (ink != null && measures.isNotEmpty()) {
                 val m0 = measures.first()
                 // The verdict is the pixels: where the text's ink lands against the frame's
@@ -568,8 +598,9 @@ class MushafPixelCheckTest {
             // landed inside it, which is the fault he saw: a line's last letter crossing
             // the rule and hanging outside the text area.
 
-            val topRule = frameRuleCentre(frameRow, bitmap.height, fromStart = true)
-            val bottomRule = frameRuleCentre(frameRow, bitmap.height, fromStart = false)
+            val edgeY = (bitmap.height * 0.08f).toInt()
+            val topRule = frameRuleCentreWithin(frameRow, 0, edgeY, fromStart = true)
+            val bottomRule = frameRuleCentreWithin(frameRow, bitmap.height - edgeY, bitmap.height, fromStart = false)
             // One pixel of allowance, and only one: a line set to the measure lands its ink
             // exactly on the bound, so the first antialiased pixel of a correct line sits
             // just outside it. That is rasterisation, not a fault. Anything wider than a
@@ -727,6 +758,14 @@ class MushafPixelCheckTest {
                 }
                 if (m.wordCount > 1) {
                     val share = m.minGap / m.rowHeight
+                    if (share < printUsualGapShare && tightRows.size < 400) {
+                        tightRows.add(
+                            JSONObject().put("p", n).put("r", m.rowIndex + 1)
+                                .put("share", share).put("gapPx", m.minGap)
+                                .put("words", m.wordCount).put("markers", m.markerCount)
+                                .put("rowHeight", m.rowHeight)
+                        )
+                    }
                     if (share < minGapShare) {
                         minGapShare = share
                         minGapAt = "page $n row ${m.rowIndex + 1}"
@@ -772,6 +811,18 @@ class MushafPixelCheckTest {
                     .put("inkTop", measures.minOfOrNull { it.baseline - it.rowHeight * 0.78f } ?: 0f)
             )
             bitmap.recycle()
+        }
+
+        // The tightest rows as images: whether one reads as cramped is a question for the eye,
+        // and the eye needs the row, not its share of the pitch.
+        val tightPages = tightRows.sortedBy { it.getDouble("share") }
+            .map { it.getInt("p") }.distinct().take(5)
+        for (p in tightPages) {
+            val bmp = renderPage(page(p), ArrayList())
+            FileOutputStream(File(dir, "tight-page-$p.png")).use {
+                bmp.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it)
+            }
+            bmp.recycle()
         }
 
         val report = JSONObject()
@@ -837,6 +888,7 @@ class MushafPixelCheckTest {
             .put("violations", violations.size)
             .put("firstViolations", violations.take(40))
             .put("worstShortRows", JSONArray(shortRows.sortedByDescending { it.getDouble("short") }.take(12)))
+            .put("tightestRows", JSONArray(tightRows.sortedBy { it.getDouble("share") }.take(10)))
             .put("shortRowsLastRowOfPage", shortLastRow)
             .put("shortRowsMarkerAtLeft", shortMarkerLeft)
             .put("shortRowsOther", shortOther)
