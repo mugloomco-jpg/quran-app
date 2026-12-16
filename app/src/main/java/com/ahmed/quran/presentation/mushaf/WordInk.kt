@@ -45,7 +45,12 @@ internal object WordInk {
         val advance = paint.measureText(text)
         val pad = sizePx * PAD_EM
         val w = (advance + pad * 2f).toInt().coerceIn(8, 4096)
-        val h = (sizePx * 3f).toInt().coerceIn(8, 512)
+        // Four em of height, and the baseline two em down: Amiri Quran's tall ascenders reach
+        // more than 1.4 em above the baseline, and the scan band used to stop there. The
+        // stroke that crosses the frame is exactly that: a thin leaning ascender whose lowest
+        // pixel was inside the old band and whose topmost pixel, the one furthest left, was
+        // outside it, so the word measured narrower than it drew.
+        val h = (sizePx * 4f).toInt().coerceIn(8, 1024)
         var bmp = bitmap
         if (bmp == null || bmp.width < w || bmp.height < h) {
             bmp = Bitmap.createBitmap(maxOf(w, bmp?.width ?: 0), maxOf(h, bmp?.height ?: 0), Bitmap.Config.ARGB_8888)
@@ -55,12 +60,14 @@ internal object WordInk {
         val c = canvas ?: return RectF(0f, 0f, advance, 0f)
         bmp.eraseColor(0)
         val originX = pad
-        val originY = sizePx * 2f
+        val originY = sizePx * 2.4f
         c.drawText(text, originX, originY, paint)
         // Only the band a word can reach is scanned: type runs about 1.4 em above the
         // baseline and 0.8 em below it, and everything outside that is empty.
-        val y0 = (originY - sizePx * 1.4f).toInt().coerceAtLeast(0)
-        val y1 = (originY + sizePx * 0.8f).toInt().coerceAtMost(bmp.height - 1)
+        // The whole bitmap is scanned. A guessed band is what hid the ascender in the first
+        // place: nothing a word can draw is allowed to fall outside the measurement.
+        val y0 = 0
+        val y1 = bmp.height - 1
         val bandH = y1 - y0 + 1
         val px = IntArray(bmp.width * bandH)
         bmp.getPixels(px, 0, bmp.width, 0, y0, bmp.width, bandH)
