@@ -55,8 +55,21 @@ import org.robolectric.shadows.ShadowLooper
 @Config(sdk = [34], qualifiers = "ar-rEG-w411dp-h891dp-xxhdpi")
 class MushafPixelCheckTest {
 
-    /** The print's smallest word gap, as a share of the line pitch, pages 120 and 144. */
-    private val printMinGapShare = 0.085f
+    /**
+     * The print's smallest word gap, as a share of the line pitch, measured off reference pages
+     * 120 and 144: 6-7px against a pitch of 110-140px, i.e. 0.05-0.06, with the usual gap at
+     * 0.08-0.14. The floor asserted here is the print's own tightest, 0.05.
+     *
+     * It was 0.085 - our own guess, not a measurement - and it failed 8,915 rows at the 0.0325
+     * type whose real gaps are 0.068, inside the print's range. Main ruled on 16 Dec: the type
+     * stays at 0.0325 and the assertion comes down to the print's floor rather than the page
+     * being shrunk to satisfy a number we invented. The count below 0.08 (the print's usual
+     * tightest) is reported as a distribution, not as a fault.
+     */
+    private val printMinGapShare = 0.05f
+
+    /** The print's usual tightest gap, for the distribution in the report. */
+    private val printUsualGapShare = 0.08f
 
     /**
      * The juz' the page belongs to: the juz of the first ayah printed on it, which is exactly
@@ -420,6 +433,10 @@ class MushafPixelCheckTest {
         var worstLeftEdgeAt = ""
         var minGapShare = Float.MAX_VALUE
         var minGapAt = ""
+        // How tight the page is set, as a distribution rather than a verdict: rows below the
+        // print's usual tightest (0.08) and rows below its absolute floor (0.05).
+        var rowsBelowUsualGap = 0
+        var rowsBelowFloor = 0
         var minFill = Float.MAX_VALUE
         var minFillAt = ""
         // The frame assertion: how far each line's ink stays inside the frame's own rule
@@ -476,6 +493,9 @@ class MushafPixelCheckTest {
             val bitmap = renderPage(page(n), raw)
             // The canvas draws twice, so each line is reported twice; keep one per row.
             val measures = raw.groupBy { it.rowIndex }.values.map { it.last() }.sortedBy { it.rowIndex }
+            // The page's last content row is the one row the print is allowed to leave short
+            // and centre, so a short line there is the print's own behaviour and not a fault.
+            val lastContentRow = measures.maxOfOrNull { it.rowIndex } ?: -1
             val px = pixelsOf(bitmap)
             val bareBitmap = renderPage(page(n), ArrayList(), drawQuranText = false)
             val barePx = pixelsOf(bareBitmap)
@@ -661,6 +681,7 @@ class MushafPixelCheckTest {
                                 .put("ml", m.measureLeft).put("mr", m.measureRight)
                                 .put("w", m.leftMostWord).put("pl", m.leftMostPlaced)
                                 .put("bear", m.leftMostInkLeft).put("org", m.leftMostOrigin)
+                                .put("lastRowOfPage", m.rowIndex == lastContentRow)
                         )
                     }
                 } else {
@@ -676,7 +697,9 @@ class MushafPixelCheckTest {
                         minGapShare = share
                         minGapAt = "page $n row ${m.rowIndex + 1}"
                     }
+                    if (share < printUsualGapShare) rowsBelowUsualGap++
                     if (share < printMinGapShare) {
+                        rowsBelowFloor++
                         violations.add("word gap $share of the pitch on page $n row ${m.rowIndex + 1}")
                     }
                     if (band.fill < minFill) {
@@ -730,6 +753,9 @@ class MushafPixelCheckTest {
             .put("worstLeftEdgeAt", worstLeftEdgeAt)
             .put("minGapShare", minGapShare)
             .put("minGapAt", minGapAt)
+            .put("gapFloorAsserted", printMinGapShare)
+            .put("rowsBelowUsualGapShare", rowsBelowUsualGap)
+            .put("rowsBelowFloorShare", rowsBelowFloor)
             .put("minInkFill", minFill)
             .put("minInkFillAt", minFillAt)
             .put("frameLeftSlackPx", worstFrameLeftPx)
