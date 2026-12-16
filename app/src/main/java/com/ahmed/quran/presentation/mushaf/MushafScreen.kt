@@ -969,7 +969,14 @@ private fun DrawScope.drawLine(
                 if (deficit <= tatweel * 0.5f) break
                 val sites = kashidaSites(texts[i])
                 if (sites.isEmpty()) continue
-                val want = (deficit / tatweel).toInt().coerceIn(1, sites.size * 3)
+                // Never ask for more elongation than the deficit has room for. The old form
+                // coerced the request up to at least one tatweel and up to three per site, so
+                // a nearly full line could be over-filled by tens of pixels. That overshoot is
+                // what set lines wider than the measure and pushed the start word through the
+                // frame on the right.
+                val room = (deficit / tatweel).toInt()
+                if (room < 1) continue
+                val want = room.coerceAtMost(sites.size * 3)
                 val beforeAdvance = advanceOf(texts[i])
                 texts[i] = withKashida(texts[i], sites, want)
                 widths[i] = inkWidthOf(texts[i])
