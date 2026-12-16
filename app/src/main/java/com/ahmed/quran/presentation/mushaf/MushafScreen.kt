@@ -488,6 +488,10 @@ data class MushafLineMeasure(
     val available: Float = 0f,
     /** The width the line's words' ink takes. */
     val wordsInk: Float = 0f,
+    /** The line's natural width before any kashida was added, in advances. This is the width
+     *  a size ceiling must be measured on: kashida fills the line to the measure, so the
+     *  post-kashida sum is about the measure whatever size the page is set at. */
+    val naturalBeforeKashidaPx: Float = 0f,
     /** The width the line's ayah markers take. */
     val slotTotal: Float = 0f,
     /** The width the line's word gaps take at the floor. */
@@ -829,13 +833,21 @@ private fun lineWords(line: MushafLine): List<LineWord> {
  * held by MushafTypographyTest: if the font, the data or the measure changes, the test
  * fails and the share is measured again rather than drifting.
  */
-// Measured, not chosen: the largest size at which every line of the 604 pages sets to the
-// print's own text block (0.0472..0.9593 of the width) at the word-gap floor. Priced in the
-// words' ADVANCES, which is what a line actually occupies, it is 0.9627 of the previous
-// 0.03815, so 0.03674. The gap floor is not lowered to buy room: 0.0856 sits inside the
-// print's measured range (0.05-0.06 tightest, 0.08-0.14 usual) and going below it would set
-// the text tighter than the page it copies.
-internal const val MUSHAF_SIZE_RATIO = 0.0325f
+// Measured, not chosen, and re-measured on 16 Dec once the placement was honest.
+//
+// The ceiling is set by the fullest line of the 8,820: its words' ADVANCES, its marker slots
+// and its gaps at the floor, against the measure. Measured from the font itself (natural
+// advances before any kashida, which fills a line to the measure by design and therefore
+// cannot be used to ask whether the text fits), the largest ratio at which every row still
+// fits is 0.0394, and the binding row is page 566 row 1. Main set the shipped value one
+// percent inside that ceiling, at 0.0390, so a real device rasterising differently cannot
+// tip the fullest line over.
+//
+// What the old 0.0325 was: the fit measured with the placement counting one word twice, which
+// understated the room by 16 percent and set the whole mushaf that much smaller than the
+// print. At 0.0390 the page's line ink matches the print's own (measured on pages 3 and 585
+// at 0.083 of the page width against our 0.067 at 0.0325).
+internal const val MUSHAF_SIZE_RATIO = 0.0390f
 
 /**
  * The bounds a word actually inks at [sizePx], measured with the same typeface the page
@@ -959,6 +971,10 @@ private fun DrawScope.drawLine(
     // Kashida first: the print fills a line by elongating inside its long words, not by
     // pulling the words apart. The elongation exists only in these strings, which are
     // drawn and thrown away; the page data is never touched.
+    // The line's natural width before any kashida. Kashida fills a line to the measure by
+    // design, so a post-kashida sum is always about the measure and can never say whether the
+    // text fits at a given size; this is the figure a size ceiling has to be measured on.
+    var naturalAdvanceSum = 0f
     if (spread) {
         val tatweel = inkWidthOf(KASHIDA.toString()).coerceAtLeast(1f)
         // The elongation may fill the line only down to the floor a word gap must keep:
@@ -971,6 +987,7 @@ private fun DrawScope.drawLine(
             if (t.isEmpty()) 0f else measurer.measure(AnnotatedString(t), inkStyle).size.width.toFloat()
         val floorTotal = rowHeight * WORD_GAP_FLOOR * (texts.size - 1)
         var advanceTotal = texts.sumOf { advanceOf(it).toDouble() }.toFloat()
+        naturalAdvanceSum = advanceTotal
         var deficit = room - advanceTotal - floorTotal
         if (deficit > tatweel * 0.5f) {
             for (i in texts.indices.sortedByDescending { texts[it].length }) {
@@ -1009,6 +1026,7 @@ private fun DrawScope.drawLine(
     val layouts = texts.map { if (it.isEmpty()) null else measurer.measure(AnnotatedString(it), inkStyle) }
     // The advance each word takes up in the line, which is what tiles it.
     val advances = layouts.mapIndexed { i, l -> l?.size?.width?.toFloat()?.takeIf { it > 0f } ?: widths[i] }
+    if (!spread) naturalAdvanceSum = advances.sum()
     // The ink each word draws, read by rasterising it at the size the page draws it. Nothing
     // the text engine reports can stand in for this: TextLayoutResult.getBoundingBox returned
     // 206px of ink for a 71px word on page 8 row 8, which inflated the line's span by 135px,
@@ -1227,6 +1245,7 @@ private fun DrawScope.drawLine(
         // their ink. Tiling a line by ink under-counts it, because a final letter's overhang
         // sits in the gap beside it rather than adding to the line.
         wordsInk = advances.sum(),
+        naturalBeforeKashidaPx = naturalAdvanceSum,
         slotTotal = slot * markers,
         gapFloorTotal = rowHeight * WORD_GAP_FLOOR * (texts.size - 1),
         leftMostWord = texts[li],

@@ -19,6 +19,7 @@ import androidx.core.content.res.ResourcesCompat
 import com.ahmed.quran.presentation.mushaf.MEASURE_LEFT_SHARE
 import com.ahmed.quran.presentation.mushaf.MEASURE_RIGHT_SHARE
 import com.ahmed.quran.presentation.mushaf.MUSHAF_SIZE_RATIO
+import com.ahmed.quran.presentation.mushaf.WORD_GAP_FLOOR
 import org.json.JSONObject
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -105,7 +106,11 @@ class MushafTypographyTest {
         // The printed page's leading: fifteen lines at 0.049 of the page height.
         val rowHeight = heightPx * 0.049f
         val available = right - left
-        val slot = rowHeight * 0.245f * 2f + 2f * rowHeight * 0.09f
+        // The page's own slot, rosetteSlot(rowHeight): 0.49 of the pitch, measured off the
+        // print's medallions. It was 0.67 here, a share the page no longer uses, which made
+        // this test reserve room a line does not lose and recommend a smaller size than the
+        // page can actually take.
+        val slot = rowHeight * 0.49f
 
         // The face is settled: KFGQPC Uthmanic Hafs gave a 0.217 ink share of the pitch at
         // its own largest size, Amiri Quran gives 0.238 at a larger size (45.7px against
@@ -128,7 +133,12 @@ class MushafTypographyTest {
                     var unit = 0f
                     for (t in texts) unit += m.measure(AnnotatedString(t), st).size.width.toFloat() / referenceSizePx
                     if (unit <= 0f) continue
-                    val sMax = (available - slot * markers) / unit
+                    // The gaps at the floor are a fixed cost per line, in pixels, whatever
+                    // the type size: they must come out of the room before the words are
+                    // priced, or the optimum is the size at which the words alone fill the
+                    // measure with no space between them.
+                    val floorGaps = rowHeight * WORD_GAP_FLOOR * (texts.size - 1)
+                    val sMax = (available - slot * markers - floorGaps) / unit
                     if (sMax < best) { best = sMax; bind = "page $pageNumber line ${lineIndex + 1}" }
                 }
             }
@@ -165,7 +175,8 @@ class MushafTypographyTest {
                 }
                 val denominator = unit
                 if (denominator <= 0f) continue
-                val sMax = (available - slot * markers) / denominator
+                val floorGaps = rowHeight * WORD_GAP_FLOOR * (texts.size - 1)
+                val sMax = (available - slot * markers - floorGaps) / denominator
                 if (sMax < best) {
                     best = sMax
                     binding = "page $pageNumber line ${lineIndex + 1}"

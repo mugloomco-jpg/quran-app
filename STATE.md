@@ -436,3 +436,58 @@ ceiling has to be found row by row from the advances.
 
 `WordInkTest` now holds the box frame (ink within [0, advance]), so the next reader cannot
 quietly re-measure in the pen frame.
+
+
+## 16 Dec, 19:30: the type was set 16 percent too small, and the ceiling is measured
+
+The ceiling is not an ink figure and not a post-kashida figure. Kashida fills a line to the
+measure by design, so `advances.sum()` - and therefore `naturalAtFloor`, and the first version
+of the fit-load field added at 19:25 - is always about the measure: it read 0.9934 of the
+measure at 0.0325 and would read the same at any size. That is the number that made 0.040 look
+unreachable, and it was wrong.
+
+Measured from the fonts themselves instead: HarfBuzz shaping over the app's own page data
+(natural advances, no kashida), against the page's geometry (measure 1124.6px, rowHeight
+131.0, slot 64.2, floor gaps 0.0559 of the pitch):
+
+| face and size | fullest row | binding row | rows over the measure |
+|---|---|---|---|
+| Amiri 0.0325 | 0.860 | page 577 row 10 (11 words, 3 markers) | 0 |
+| Amiri 0.0400 | 1.013 | page 566 row 1 (11 words, 1 marker) | 2 of 8,820 |
+| KFGQPC Hafs 0.0400 | 1.032 | page 123 row 8 (10 words, 1 marker) | 2 of 8,820 |
+
+Largest ratio at which every row still fits: Amiri 0.0394, KFGQPC Hafs 0.0386.
+
+So the page had 16 percent of headroom that nothing was using, and the old 0.0325 was the fit
+measured with the placement counting one word twice.
+
+Main's decision, 16 Dec 19:30: Amiri stays; `MUSHAF_SIZE_RATIO` 0.0325 -> 0.0390, one percent
+inside the 0.0394 ceiling so a device that rasterises differently cannot tip the fullest line
+over; and `MushafTypographyTest`'s optimum is re-derived from the natural width so it stops
+recommending 0.0325.
+
+How small the page has been reading: measured off the print's own images for pages 3 and 585,
+its line ink is 0.083 of the page width against our 0.067 at 0.0325, so his page reads about
+19 percent larger. At 0.0390 ours is 0.081: the print's size.
+
+### The face question, answered and closed
+
+The repo already bundles KFGQPC HAFS Uthmanic Script v2.2
+(`app/src/main/res/font/uthmanic_hafs.ttf`), which is the print's own family. Its licence
+travels inside the font (name table, ELECTRONIC END-USER LICENSE AGREEMENT): permission, free
+of cost, to use, copy and distribute, on condition that the font is not sold, modified,
+altered, translated, reverse engineered, decompiled, disassembled or reproduced, and it comes
+AS IS. Shipping it in a free APK is use and distribution, not sale; the practical obligations
+are not to subset or convert the file, and to ship the licence, which the font carries itself.
+
+It is missing one character of the 72 the page data uses: U+0622 (alef with madda above), in
+three words, pages 568, 587 and 602. The face has U+0653 (madda above), so those words can be
+written as alef plus madda at draw time; left alone they fall back to a system font.
+
+Not adopted. Amiri is OFL 1.1, complete for the text, and fits slightly larger (0.0394 against
+0.0386), so switching would buy the print's letterforms at a cost in size and in three words
+that need normalising.
+
+`MushafTypographyTest` was also carrying two stale numbers of its own: a marker slot of 0.67 of
+the pitch where the page uses 0.49, and no gap floor in its room. Both are fixed; its optimum
+is now the same quantity the ceiling above is measured on.

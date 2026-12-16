@@ -517,12 +517,17 @@ class MushafPixelCheckTest {
             // Saved so a render can be tied to the commit that made it, and compared with the
             // same page drawn through the app's own screen: if the two ever disagree, the
             // disagreement is in the arguments, not in the page.
-            if (n == 585) {
-                FileOutputStream(File(dir, "harness-page-585.png")).use {
+            // Pages kept as images: 585 because its line-end tails were the user's own
+            // complaint, 1 because the display page is set differently, and 566 and 577
+            // because their rows are the fullest on the mushaf and therefore decide the size.
+            if (n in setOf(1, 566, 577, 585)) {
+                FileOutputStream(File(dir, "harness-page-$n.png")).use {
                     bitmap.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it)
                 }
-                FileOutputStream(File(dir, "harness-page-585-bare.png")).use {
-                    bareBitmap.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it)
+                if (n == 585) {
+                    FileOutputStream(File(dir, "harness-page-585-bare.png")).use {
+                        bareBitmap.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it)
+                    }
                 }
             }
             val ink = textInk(px, barePx, bitmap.width, bitmap.height, frameCol, frameRow)
@@ -604,7 +609,12 @@ class MushafPixelCheckTest {
                         if (factor < typeFactorNeeded) { typeFactorNeeded = factor; typeFactorAt = at }
                     }
                     if (m.available > 0f) {
-                        val load = m.naturalAtFloor / m.available
+                        // The NATURAL width before kashida. `naturalAtFloor` is measured after
+                        // the kashida step, which fills a line to the measure by design, so it
+                        // reads about 0.99 of the measure at every size and can never set a
+                        // ceiling: the first version of this field reported 0.9934 at 0.0325
+                        // and would have reported the same at any size.
+                        val load = (m.naturalBeforeKashidaPx + m.slotTotal + m.gapFloorTotal) / m.available
                         if (load > fitLoadMax) {
                             fitLoadMax = load
                             fitLoadMaxAt = "page $n row ${m.rowIndex + 1}"
