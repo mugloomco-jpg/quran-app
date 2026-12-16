@@ -70,23 +70,61 @@ Reported by the user, and it predates this work. What the code does today:
   `setHandleAudioBecomingNoisy(true)`, and builds a `MediaController` against the service's
   `SessionToken` in `ensurePlaybackService()`.
 
-The parts are all there, so the fault is in how they are used. The one thing visibly wrong:
-playback is driven on the ExoPlayer directly (`exoPlayer.setMediaItems`, `exoPlayer.play()` in
-`QuranPlayer`) while the MediaController that would make the session the thing being told to
-play is built and then not used for playback. The session exists without ever being the player
-that was asked to play, so the service has no reason to hold the foreground.
+Read against media3 1.5.1's own source on 16 Dec, the earlier reading above was wrong and is
+kept only so the mistake is not repeated. Playback being driven on the ExoPlayer directly is
+*not* the fault: `MediaSession.Builder(this, forwarding)` wraps that same instance, so every
+`play()` on it is a player event the session sees, and the foreground service is not something
+the app asks for at all.
 
-First checks on a device, in this order:
-1. While the recitation plays, is there a media notification? No notification means the
-   service never went to the foreground, which is the whole fault.
-2. `adb shell dumpsys activity services com.ahmed.quran` - is the service running and
-   foreground, `isForeground=true`?
-3. Logcat around the screen lock for `MediaSessionService`, `ForegroundService`, `AudioFocus`.
+What the library actually does, from `MediaSessionService.java` and `MediaNotificationManager.java`
+at 1.5.1:
 
-The fix, if those confirm it: drive playback through the MediaController rather than the
-ExoPlayer, so the session owns the play command and the service promotes itself, then verify
-the wake lock is held while playing. Do not change the manifest until the notification check
-says whether the service goes foreground at all.
+- `MediaNotificationManager` builds its *own* MediaController per session (`controllerMap`,
+  lines 87-99) and decides the foreground from it, not from any controller the app holds:
+  `shouldRunInForeground` returns true when that controller has `playWhenReady` and the state is
+  READY or BUFFERING (lines 187-194).
+- On any `EVENT_PLAYBACK_STATE_CHANGED`, `EVENT_PLAY_WHEN_READY_CHANGED`,
+  `EVENT_MEDIA_METADATA_CHANGED` or `EVENT_TIMELINE_CHANGED` it calls
+  `onUpdateNotificationInternal`, which calls `startForeground` (lines 344-358, 218-219), and
+  `startForeground` itself does `ContextCompat.startForegroundService(...)` (line 363).
+- If that call is refused - Android 12+ when the app is in the background - it is caught and
+  logged as "Failed to start foreground" and handed to `onForegroundServiceStartNotAllowedException`
+  (lines 618-632). Playback then continues with no foreground service, and the app is frozen
+  when the screen locks.
+
+So on paper this app's wiring is enough, and the app cannot be blamed for the service not being
+started: it never has to start it. What the app does have is a silent path - the controller it
+builds in `ensurePlaybackService()` is never checked, never used and never logged, so nothing in
+the app can tell a session that exists from one that does not.
+
+That leaves three causes, and the code cannot separate them:
+
+1. The foreground service is refused on the device. OEM battery policy is the common case, and
+   Android 12+ refuses a foreground start from the background. Check: while the recitation
+   plays, is there a media notification, and does
+   `adb shell dumpsys activity services com.ahmed.quran` say `isForeground=true`?
+2. Audio focus. The player is built with `setAudioAttributes(..., handleAudioFocus = true)`, so
+   media3's own `AudioFocusManager` pauses on `AUDIOFOCUS_LOSS` and on a transient loss it may
+   stay paused. Check: `adb logcat | grep -i audiofocus` around the lock, and whether playback
+   resumes on its own.
+3. The process is killed or frozen for another reason. Check the app's PID before and after the
+   lock (`adb shell pidof com.ahmed.quran`).
+
+The fix, in the order it should be tried, none of it touching the page:
+
+- Start the service explicitly on the first play - `ContextCompat.startForegroundService(context,
+  Intent(context, QuranPlaybackService::class.java))` - so the foreground no longer depends on
+  media3 winning a race with an OEM policy, and register
+  `MediaSessionService.Listener.onForegroundServiceStartNotAllowedException` so a refusal is
+  logged instead of silent.
+- Keep the MediaController the app builds and use it for play, pause and seek, so the app's
+  commands travel the same path the notification's do, and log whether it connected.
+- Only if those leave playback stopping: take audio focus out of media3's hands
+  (`setAudioAttributes(attrs, false)`) and handle gain and loss in the app, so a transient loss
+  ducks and resumes instead of pausing for good.
+
+The device check is what decides it. Nothing here should be changed until one of the three is
+confirmed, because two of the three fixes would not touch the fault.
 
 ## 16 Dec, morning: the measure comes from the print, not from our frame
 
