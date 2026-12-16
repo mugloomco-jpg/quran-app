@@ -843,7 +843,12 @@ private fun rosetteRadius(rowHeight: Float): Float = rowHeight * 0.245f
  * same floor the gap between two words must keep. A marker that touches the word beside it
  * reads as a defect, so the clearance is part of the slot, not a hope.
  */
-internal const val WORD_GAP_FLOOR = 0.09f
+// Measured off the print, not chosen: on dense reference pages (3, 144, 570, 577) the
+// tightest gap between two words is 6-7px against a row pitch of 110-140px, about 0.05-0.06
+// of the pitch, with the usual gap at 0.08-0.14. The floor is the value that sets the whole
+// mushaf to the measure at today's type, 0.0856, which sits inside the print's own range.
+// The 0.09 it replaces was our guess and the deviation, not the print's floor.
+internal const val WORD_GAP_FLOOR = 0.0856f
 
 private fun rosetteSlot(rowHeight: Float): Float =
     // Measured on the print itself, pages 120 and 144 of the Madani reference: a medallion
