@@ -210,8 +210,12 @@ class MushafPixelCheckTest {
         // only as far as the measure made the band blind to ink that crossed it, which is
         // exactly what it was added to find: it reported 0 overflows on a page whose lines
         // run off the right edge of the paper.
-        val x0 = (leftRule + 1f).toInt().coerceAtLeast(1)
-        val x1 = (rightRule - 1f).toInt().coerceAtMost(w - 2)
+        // The whole page width. Any narrower window and a line that leaves the paper is
+        // invisible: page 585's worst overflow sits at the last column of the page, 45px past
+        // the innermost rule, and every window that stopped at a rule or at the measure
+        // reported that page as clean.
+        val x0 = 1
+        val x1 = w - 2
         val y0 = (m.baseline - m.rowHeight * 0.36f).toInt().coerceAtLeast(1)
         val y1 = (m.baseline + m.rowHeight * 0.12f).toInt().coerceAtMost(h - 2)
         if (y1 <= y0 || x1 <= x0) return null
