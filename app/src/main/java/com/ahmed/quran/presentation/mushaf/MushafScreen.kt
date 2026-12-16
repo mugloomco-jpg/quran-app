@@ -656,7 +656,14 @@ fun MushafPageView(
             // The block used to start wherever the header band ended, which was 0.099 of the
             // height - a third of a row higher than the page it copies, with the foot of the
             // page left emptier by the same amount. The band still wins if it is taller.
-            val printInkTop = h * 0.130f + 0.767f * (w * MUSHAF_SIZE_RATIO) - rowHeight * 0.78f
+            // 0.767 of the type size is the median rise from baseline to ink top; Amiri's tallest
+            // letters and their marks reach further than that, by a page-dependent amount. Measured
+            // against six print pages with no surah cartouche (25, 84, 200, 280, 454, 585), our
+            // first line's tallest ink sat a mean 21.7px - 0.0081 of the height - above the print's,
+            // so that much is added back. The residual after that is +-0.007 of the height, because
+            // the tallest glyph differs page to page; it is under 20px and does not read.
+            val printInkTop = h * 0.130f + 0.767f * (w * MUSHAF_SIZE_RATIO) - rowHeight * 0.78f +
+                h * 0.0081f
             maxOf(textTop, printInkTop)
         }
         val available = right - left
