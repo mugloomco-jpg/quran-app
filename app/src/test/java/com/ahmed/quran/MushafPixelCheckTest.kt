@@ -452,6 +452,8 @@ class MushafPixelCheckTest {
                         JSONObject().put("p", n).put("r", m.rowIndex + 1).put("px", -shortfall)
                             .put("words", m.wordCount).put("avail", m.available).put("ink", m.wordsInk)
                             .put("left", band.leftInk).put("ml", m.measureLeft)
+                            .put("w", m.leftMostWord).put("pl", m.leftMostPlaced)
+                            .put("bear", m.leftMostInkLeft).put("org", m.leftMostOrigin)
                     )
                 }
                 if (shortfall > 2f) {

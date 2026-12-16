@@ -483,7 +483,14 @@ data class MushafLineMeasure(
     /** The width the line's ayah markers take. */
     val slotTotal: Float = 0f,
     /** The width the line's word gaps take at the floor. */
-    val gapFloorTotal: Float = 0f
+    val gapFloorTotal: Float = 0f,
+    /** The leftmost word on the line, as placed and as drawn, so a line that lands left of
+     *  the measure can be read without guessing: the word itself, where its pen origin was
+     *  put, and the left bearing the ink measurement gave it. */
+    val leftMostWord: String = "",
+    val leftMostPlaced: Float = 0f,
+    val leftMostInkLeft: Float = 0f,
+    val leftMostOrigin: Float = 0f
 )
 
 @Composable
@@ -1082,6 +1089,7 @@ private fun DrawScope.drawLine(
     } else Float.MAX_VALUE
     val leftEdge = placed.minOf { it.left - (if (it.marker != null) slot else 0f) } - shift
     val rightEdge = placed.maxOf { it.right } - shift
+    val li = placed.indices.minByOrNull { placed[it].left } ?: 0
     return MushafLineMeasure(
         pageNumber = pageNumber,
         rowIndex = rowIndex,
@@ -1099,7 +1107,11 @@ private fun DrawScope.drawLine(
         available = available,
         wordsInk = widths.sum(),
         slotTotal = slot * markers,
-        gapFloorTotal = rowHeight * WORD_GAP_FLOOR * (texts.size - 1)
+        gapFloorTotal = rowHeight * WORD_GAP_FLOOR * (texts.size - 1),
+        leftMostWord = texts[li],
+        leftMostPlaced = placed[li].left,
+        leftMostInkLeft = inkLefts[li],
+        leftMostOrigin = placed[li].left - shift - inkLefts[li]
     )
 }
 
