@@ -220,7 +220,7 @@ class MushafPixelCheckTest {
     }
 
     private fun inkInBand(
-        px: IntArray, w: Int, h: Int, m: MushafLineMeasure,
+        mask: BooleanArray, w: Int, h: Int, m: MushafLineMeasure,
         frameCol: BooleanArray, frameRow: BooleanArray,
         xFrom: Int, xTo: Int
     ): FrameBand? {
@@ -236,7 +236,11 @@ class MushafPixelCheckTest {
             val row = y * w
             for (x in xFrom until xTo) {
                 if (frameCol[x]) continue
-                if (lumOf(px[row + x]) < 110) {
+                // The text-only mask, so the frame's own rules and the ornaments in its band
+                // are not counted as text. Scanning raw darkness and stopping at the
+                // innermost rule is how page 585 passed a check while its lines ran off the
+                // paper.
+                if (mask[row + x]) {
                     if (x < left) left = x
                     if (x > right) right = x
                     if (y < top) top = y
@@ -452,9 +456,9 @@ class MushafPixelCheckTest {
                 }
                 val frameBand = if (leftRule >= 0f && rightRule >= 0f && topRule >= 0f && bottomRule >= 0f) {
                     inkInBand(
-                        px, bitmap.width, bitmap.height, m, frameCol, frameRow,
-                        xFrom = (leftRule + 1f).toInt(),
-                        xTo = (rightRule - 1f).toInt()
+                        textMask, bitmap.width, bitmap.height, m, frameCol, frameRow,
+                        xFrom = (bitmap.width * 0.004f).toInt(),
+                        xTo = (bitmap.width * 0.996f).toInt()
                     )
                 } else null
                 if (frameBand != null) {
