@@ -499,7 +499,11 @@ data class MushafLineMeasure(
     val leftMostWord: String = "",
     val leftMostPlaced: Float = 0f,
     val leftMostInkLeft: Float = 0f,
-    val leftMostOrigin: Float = 0f
+    val leftMostOrigin: Float = 0f,
+    /** The width the placement arithmetic says the line occupies, slot included. Compared
+     *  against the width the pixels actually show, it separates a line that was PLACED too
+     *  wide from one that was drawn wider than it was placed. */
+    val placedSpanPx: Float = 0f
 )
 
 @Composable
@@ -1253,6 +1257,7 @@ private fun DrawScope.drawLine(
         slotTotal = slot * markers,
         gapFloorTotal = rowHeight * WORD_GAP_FLOOR * (texts.size - 1),
         leftMostWord = texts[li],
+        placedSpanPx = placed.maxOf { it.right } - placed.minOf { it.left - (if (it.marker != null) slot else 0f) },
         leftMostPlaced = placed[li].left,
         leftMostInkLeft = inkLefts[li],
         leftMostOrigin = placed[li].left

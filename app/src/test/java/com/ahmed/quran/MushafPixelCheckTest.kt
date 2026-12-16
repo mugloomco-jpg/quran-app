@@ -619,6 +619,8 @@ class MushafPixelCheckTest {
                         JSONObject().put("p", n).put("r", m.rowIndex + 1)
                             .put("px", band.rightInk - m.measureRight).put("right", band.rightInk)
                             .put("mr", m.measureRight)
+                            .put("span", m.placedSpanPx)
+                            .put("drawn", band.rightInk - band.leftInk)
                     )
                 }
                 val shortfall = band.leftInk - m.measureLeft
@@ -632,6 +634,8 @@ class MushafPixelCheckTest {
                             .put("left", band.leftInk).put("ml", m.measureLeft)
                             .put("w", m.leftMostWord).put("pl", m.leftMostPlaced)
                             .put("bear", m.leftMostInkLeft).put("org", m.leftMostOrigin)
+                            .put("span", m.placedSpanPx)
+                            .put("drawn", band.rightInk - band.leftInk)
                     )
                 }
                 if (shortfall > 2f) {
