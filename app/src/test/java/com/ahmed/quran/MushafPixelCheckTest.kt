@@ -662,8 +662,11 @@ class MushafPixelCheckTest {
             // area, and the rest carry neither. They have different room for the block.
             var pageOpensMidPage = false
             var pageOpensAtTop = false
-            for ((index, line) in page(n).l.withIndex()) {
-                if (line.any { it.startsWith("#") && it.endsWith(":1") }) {
+            for ((index, line) in page(n).lines.withIndex()) {
+                val opensSurah = line.tokens.any {
+                    it is MushafToken.AyahMarker && it.ayahNumber == 1
+                }
+                if (opensSurah) {
                     if (index > 0) pageOpensMidPage = true else pageOpensAtTop = true
                     break
                 }
