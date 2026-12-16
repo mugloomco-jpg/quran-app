@@ -941,18 +941,27 @@ private fun DrawScope.drawLine(
         val tatweel = inkWidthOf(KASHIDA.toString()).coerceAtLeast(1f)
         // The elongation may fill the line only down to the floor a word gap must keep:
         // kashida that eats the space between words runs them together.
+        // What the elongation fills is measured in ADVANCES, not ink. A line is set by the
+        // advance each word takes up, so a deficit worked out from ink widths asks for more
+        // elongation than the measure has room for, and the line then runs off the page at
+        // the right end. This is what put page 585's lines through the edge of the paper.
+        fun advanceOf(t: String): Float =
+            if (t.isEmpty()) 0f else measurer.measure(AnnotatedString(t), inkStyle).size.width.toFloat()
         val floorTotal = rowHeight * WORD_GAP_FLOOR * (texts.size - 1)
-        var deficit = room - widths.sum() - floorTotal
+        var advanceTotal = texts.sumOf { advanceOf(it).toDouble() }.toFloat()
+        var deficit = room - advanceTotal - floorTotal
         if (deficit > tatweel * 0.5f) {
             for (i in texts.indices.sortedByDescending { texts[it].length }) {
                 if (deficit <= tatweel * 0.5f) break
                 val sites = kashidaSites(texts[i])
                 if (sites.isEmpty()) continue
                 val want = (deficit / tatweel).toInt().coerceIn(1, sites.size * 3)
-                val before = widths[i]
+                val beforeAdvance = advanceOf(texts[i])
                 texts[i] = withKashida(texts[i], sites, want)
                 widths[i] = inkWidthOf(texts[i])
-                deficit -= (widths[i] - before)
+                val grew = advanceOf(texts[i]) - beforeAdvance
+                advanceTotal += grew
+                deficit -= grew
             }
         }
     }
