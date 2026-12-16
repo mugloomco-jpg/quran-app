@@ -657,7 +657,15 @@ fun MushafPageView(
             // untouched.
             val blockHeight = usedRows * rowHeight
             val room = (footerTop - gap) - textTop
-            textTop + ((room - blockHeight) / 2f).coerceAtLeast(0f)
+            // Centring the GRID is not centring the INK. A row's tallest ascender starts about
+            // 0.35 of a row below the top of its box, and the last row's descenders hang about
+            // 0.22 of a row below the bottom of it, so the ink sits low in the grid by about
+            // 0.13 of a row - measured on the render: with the grid centred, page 52 had 195px
+            // of paper above the first line's ink and 143px below the last. Half that
+            // difference is taken off, which makes the two margins equal the way the print's
+            // are (285px above, 293px below on its page 84).
+            val inkSitsLowInItsGrid = rowHeight * 0.13f
+            textTop + ((room - blockHeight) / 2f).coerceAtLeast(0f) - inkSitsLowInItsGrid
         }
         val available = right - left
 
