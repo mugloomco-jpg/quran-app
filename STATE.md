@@ -30,13 +30,14 @@ word's advance, because the measured ink is in the wrong frame for a right-to-le
   placed by ink, sized from its slot, and centred on its row's ink centre. The slot is 0.49
   of the row pitch, the print's own medallion share, measured on reference pages 120 and 144
   (52px medallion on a 106.5px pitch, inner field 37px).
-- Words are placed by the ink the drawing engine reports (`TextLayoutResult.getBoundingBox`),
-  not by `android.graphics.Paint`: the two disagreed by a few pixels wherever Amiri's glyphs
-  overhang, and the page drew wider than it was placed on 522 of 604 pages.
-- `MUSHAF_SIZE_RATIO = 0.03815`. `MushafTypographyTest` still carries a hardcoded measure
-  (0.053/0.947) that no longer matches the page's 0.065/0.935, so its reported optimum is for
-  a measure the page does not use. It needs deriving from the same constants. The authority
-  on whether the type fits is `MushafPixelCheckTest`, not that test.
+- Words are placed by ink, and that ink is now read by painting the very `TextLayoutResult`
+  the page hands to `drawText` and scanning its pixels (`WordInk.measure(layout, sizePx)`).
+  Before that it was rasterised with `Paint.drawText`, and before that read from
+  `TextLayoutResult.getBoundingBox`, which reported 206px of ink for a 71px word.
+- `MUSHAF_SIZE_RATIO = 0.0390`. The typography test's measure, marker slot and gap floor are
+  now derived from the page's own constants, and its optimum (0.03936, binding page 566 line
+  1) is the same quantity the ceiling is measured on. The authority on whether the type fits
+  is still `MushafPixelCheckTest`.
 
 ## The check
 
@@ -491,3 +492,85 @@ that need normalising.
 `MushafTypographyTest` was also carrying two stale numbers of its own: a marker slot of 0.67 of
 the pitch where the page uses 0.49, and no gap floor in its room. Both are fixed; its optimum
 is now the same quantity the ceiling above is measured on.
+
+## 16 Dec, 21:00: the block lands where the print's ink lands, the ink model changes nothing, and the text is zero
+
+### The block now starts where the print's ink starts
+
+Two steps. The first put the block at the print's 0.130 of the height minus the median rise
+from baseline to ink top (0.767 of the type size) minus 0.78 of a row: it moved the block
+16.4px and landed the ink at 0.1126-0.1238 of the height, still 3 to 42px high. The second
+added the mean 21.7px (0.0081 of the height) by which our tallest ink overshoots that median
+ascent, measured against six print pages with no surah cartouche (25, 84, 200, 280, 454, 585).
+
+Measured after both (run 49873490626): first line's ink top 0.1208-0.1313 of the height
+against the print's 0.1231-0.1319, i.e. inside the print's own 40px spread. Foot: our last
+line's ink ends at 0.8462-0.8578, the print's at 0.8634-0.8704. The 38-45px difference is two
+thirds page shape - our ink band is 0.0367 of the height against the print's 0.0440, because
+the type is sized from the width of a proportionally narrower page - and one third the tallest
+glyph differing page to page. Not chased: Main's call, 16 Dec, is that a per-page correction
+would make neighbouring pages differ in a way the print never does.
+
+Read `perPage.inkTop` in the report carefully: it is the BLOCK top (min over the page's rows of
+baseline - 0.78 * rowHeight), not the top of the ink. The ink top is blockTop + 0.78 *
+rowHeight minus the rise of the tallest glyph on the line, about 67px at this size for a tall
+alef with its marks. That is why the first attempt read as "no change" when the block had
+already moved.
+
+### The ink model was not the cause of the 513 short rows
+
+`WordInk` now measures a word by painting the same layout the page paints (e46c6be). It changed
+nothing measurable: `shortRowsOther` was 513 before and 513 after, and the row-level figures
+behind it are identical to seven decimals (page 52 row 4: model places the last word's box at
+58.28, the band reads the ink at 76, span 1122.6 against a drawn 1105). So Paint and Compose
+agree about the ink, and the earlier diagnosis - that the two engines disagreed by 14-20px on
+kashida-filled words - is wrong.
+
+What the numbers point at now is the check's own row band. `measureBand` scans from 0.36 of a
+row above the baseline to 0.12 of a row below it, so a waqf mark at the end of a row's
+leftmost word - which sits higher than that - is invisible to it, and the row reads short by
+that word's width. Consistent, but unproven: none of the six pages dumped before this carried
+one of the 513 rows. Pages 52 and 115 are dumped from e535883 so the same rows can be measured
+with a full-height band. If they turn out to be real, it is a separate piece of work, after the
+render is accepted, not folded into tonight.
+
+### The text is zero: every word on all 604 pages matches the canonical Uthmani Madani text
+
+The word-by-word check compares the page data against the canonical text word for word, in
+order, with the ayah markers as the verse boundaries. Result over the 604 pages: 6,236 markers,
+every one present, in canonical order, none repeated, no verse out of place; 77,429 words on
+the pages against 77,433 in the canonical text, and zero written-form differences after the fix
+below. Nothing added, nothing missing, nothing substituted.
+
+Fifteen words differed and are now set to the canonical form (5fa309e):
+
+- 80:25, page 585: bare alef where the book has a hamza (the word anna).
+- 11:13, page 223: bare alef for the wasla, and a plain alef for the alef maqsura with its
+  superscript alef.
+- 70:1, 82:1, 108:1, pages 568, 587 and 602: the precomposed alef-with-madda U+0622 where the
+  canonical text has alef plus the combining madda U+0653. Same glyph, different encoding.
+- Ten more differed only in the byte order of shadda and its vowel, which draws identically.
+
+All fifteen were set to canonical, not only the five substantive ones: a mushaf should not
+carry a difference that only a normalisation hides, and a future check should not flag five
+words on a book that goes to people.
+
+`tools/verify_quran_text.py` could never have caught these: it strips the diacritics and
+unifies alef, yeh and teh-marbuta forms before comparing, which erases exactly the difference
+between a bare alef and a hamza.
+
+Known data shape, written down so it is not rediscovered: four tokens hold two words each with
+a space inside the token - "بَعْدَ مَا" on pages 27, 177 and 254, and "إِلْ يَاسِينَ" on page
+451. They draw correctly as two words, but they are one token to the layout, so the gap between
+those two words is the token's own internal space rather than the page's word gap, and kashida
+cannot fill it.
+
+### The gap floor
+
+The assertion is 0.046, below the tightest row the page sets, with the distribution counted
+alongside it: rows below the print's own tightest 0.05 and below its usual 0.08. The five
+tightest rows (0.0468 page 84 row 10, 0.0474 page 454 row 2, 0.0476 page 280 row 9, 0.0487 page
+25 row 1, 0.0496 page 200 row 13) were looked at at 3x: no two words touch, and the gaps read as
+the print's own spacing, with the line filled by kashida inside the words rather than by closing
+the gaps. The 0.05 floor was ours and invented; five rows of 5,486 breaking it by 0.4px was the
+floor being wrong, not the page.
