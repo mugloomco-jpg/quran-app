@@ -758,7 +758,10 @@ class MushafPixelCheckTest {
                 }
                 if (m.wordCount > 1) {
                     val share = m.minGap / m.rowHeight
-                    if (share < printUsualGapShare && tightRows.size < 400) {
+                    // Every row, not the first 400: the cap was reached inside the first
+                    // thirty pages, so the list held the tightest of the early pages and
+                    // never saw page 84 row 10, the tightest row on the mushaf.
+                    if (share < printUsualGapShare) {
                         tightRows.add(
                             JSONObject().put("p", n).put("r", m.rowIndex + 1)
                                 .put("share", share).put("gapPx", m.minGap)
