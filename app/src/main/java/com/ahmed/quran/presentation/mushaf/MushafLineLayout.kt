@@ -176,7 +176,7 @@ internal fun placeLineByInk(
     val shift = if (justify && gaps > 0) right - inkMax(gap) else left + (available - span) / 2f - lo
     if (label == "page 7 row 13" || label == "page 8 row 8" || label == "page 19 row 3" || label == "page 7 row 14") {
         println(
-            "INKDBG " + label + " words=" + n + " markers=" + markers + " slot=" + slot +
+            "INKDBG " + label + " words=" + n + " markers=" + words.count { it.second != null } + " slot=" + slot +
                 " space=" + space + " justify=" + justify + " advSum=" + advances.sum() +
                 " span0=" + span0 + " needGap=" + needGap + " gap=" + gap +
                 " minGap=" + minGap + " hardMinGap=" + hardMinGap + " span=" + span +
