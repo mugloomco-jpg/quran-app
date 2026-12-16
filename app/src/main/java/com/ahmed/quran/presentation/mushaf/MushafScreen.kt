@@ -1168,7 +1168,9 @@ private fun DrawScope.drawLine(
         rowHeight = rowHeight,
         markerWorstOffset = markerWorstOffset,
         markerCount = markerCount,
-        naturalAtFloor = naturalAtFloor,
+        // Reported in advances: the line is set by them, so this is the narrowest the line
+        // can be, and the fit test is only honest if it uses the same figure the setting does.
+        naturalAtFloor = advances.sum() + slot * markers + rowHeight * WORD_GAP_FLOOR * (texts.size - 1),
         available = available,
         // The width the line's words take up as they are actually set: their advances, not
         // their ink. Tiling a line by ink under-counts it, because a final letter's overhang
