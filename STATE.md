@@ -2,6 +2,22 @@
 
 Written after the typography session of 15 Dec. Read this before touching the page code.
 
+**Read the last two sections (18:05 and 18:20) first. This file is a chronological record, and
+three of its earlier parts are now known to be wrong:**
+
+- the 17:35 section's claim that the residual 35px is "drawn ink overhanging the advance box" is
+  disproved (18:05, and the run of 18:20 measures what it really is);
+- the "Next job in detail: close each line on its measured ink" recipe is VOID: it is built on
+  that claim, and its per-line shift would correct the symptom on the drawn line while the
+  placement arithmetic stayed wrong;
+- the "Where the page renderer stands" bullet that says words are placed by
+  `TextLayoutResult.getBoundingBox` is stale: 1854404 reverted that and the page measures ink by
+  rasterising the word (`WordInk`).
+
+The state in one line: the line's ink span is inflated at its right end by about the first
+word's advance, because the measured ink is in the wrong frame for a right-to-left word. The
+18:20 section has the run's numbers and the arithmetic.
+
 ## Where the page renderer stands
 
 - `MushafScreen.kt` draws the printed 15-row Madani table row by row from
@@ -173,10 +189,14 @@ antialias 0. But the renders still carry ink outside the measure: worstRuleOverh
 page 7 with ink at x=0, and page 585's line-end tail across the inner rule.
 
 That 35px has not moved across 0.03815, 0.03674, 0.03549, 0.0325, two faces and both
-anchors. A number that survives a 15 percent type change is not a fit number. It is the drawn
-ink overhanging the advance box the line is anchored on - the known Paint-versus-Compose
-disagreement at a word's end - landing on the rule at the line's end. Page 7's ink at x=0 is
-a separate thing, not yet identified.
+anchors. A number that survives a 15 percent type change is not a fit number.
+
+> **VOID, 16 Dec 18:05 and 18:20.** The sentence that stood here - that the 35px is "the drawn
+> ink overhanging the advance box the line is anchored on" - is wrong. Nothing is drawn
+> outside the measure: the line is PLACED outside it, because the ink bound it is placed by is
+> inflated at the right end by about the first word's advance (131px on page 8 row 8, a row with
+> no marker). Page 7's ink at x=0 is the same fault seen at the other end, not a separate thing.
+> See the last section.
 
 Next job, and the last real defect before the pages go to main's eyes: close each line on its
 measured ink instead of its advance box (the per-line ink correction main chose on 15 Dec),
@@ -186,6 +206,12 @@ the page 3 panel beside the print, and only then the word-by-word check.
 b52015b (0.0325) is a measurement build, not a candidate.
 
 ### Next job in detail: close each line on its measured ink
+
+> **VOID - do not do this.** Written on the disproved premise that the drawn ink overhangs the
+> advance box by a few px. The real inflation is in the measured ink bound itself (18:05, 18:20),
+> so shifting each line by its own overhang would move the drawing to hide a placement that is
+> still computed from a wrong width, and the next page would carry the same fault. The
+> replacement is in the last section.
 
 Where: `MushafScreen.kt`, `DrawScope.drawLine`, right after `val placed = placeLineByInk(...)`
 and before the `placed.forEachIndexed { i, word -> drawText(...) }` loop. Everything needed is
@@ -273,3 +299,88 @@ edge (ink from x=0, word placed at x=-24.7) and page 7 row 15 is drawn centred,
 Next: read run 49840451557 (1854404). If worstRuleOverhangPx is 0 or 1, go to
 the ceiling step; if it is still 35, the remaining inflation is not the ink bound
 and the INKDBG lines say which figure moved.
+
+## 16 Dec, 18:20: run 49840451557 (1854404) - the revert did not move the inflation
+
+1854404 reverts the getBoundingBox ink and anchors on WordInk, the rasterised ink. Its run
+(49840451557, run 236) finished at 16:08:18Z with BUILD FAILED, and it is a failed assertion,
+not a compile failure: 41 tests, 2 failed,
+`MushafPixelCheckTest.everyPageOfTheMushafIsSetToTheMeasure` at line 762 (edge or gap
+violations) and `MushafTypographyTest` at line 194.
+
+The four numbers, read together:
+
+| number | value |
+|---|---|
+| worstRuleOverhangPx | 35, page 7 (ink x 0..1182, rules 34..1198) |
+| unplaceableLineCount | 2512 |
+| linesSqueezed | 1346 |
+| shortLines | 3511 of 8820, on all 604 pages, worst shortfall 531.8px (page 2 row 8) |
+
+35 is not 0 or 1, so the end anchoring is not honest yet. Everything else that was clean stays
+clean: 6236 markers, worst offset 0, none off their row; page 1's lines still come apart.
+
+The placement-derived buckets are all 0 (antialias 0, cannotFit 0, outliers 0, typeScaleNeeded
+1) and they are not evidence of anything here: they are computed from the same inflated span.
+
+### The inflation survived the revert
+
+INKDBG from this run, beside the same rows on 658db78 (getBoundingBox):
+
+| row | words | markers | advSum | span0 now | span0 then |
+|---|---|---|---|---|---|
+| page 7 row 13 | 11 | 1 | 978 | 1171.18 | 1211.5 |
+| page 8 row 8 | 8 | 0 | 1066 | 1197.0 | 1201.0 |
+| page 19 row 3 | 10 | 0 | 1053 | 1176.0 | 1212.4 |
+
+(The 18:05 table called these rows p7 r14 and p19 r4; the harness labels them row 13 and row 3.
+Same rows, one row apart in the label - do not go looking for a missing line.)
+
+Page 8 row 8 carries no marker, so its span at zero gap must be its advance sum plus the two end
+bearings: a few px. It is 1197 against 1066, and it was 1201 under getBoundingBox. Four px of
+change. So `TextLayoutResult.getBoundingBox` was not what inflated the span: both figures are
+the same number read from the same wrong frame.
+
+### What the arithmetic says the frame is
+
+`span0 = inkMax(0) - inkMin(0)`. On page 8 row 8 the print gives `inkMax(0) = 204.93` and
+`inkMin(0) = -992.07`. With the first word's pen at 0, `inkMax(0)` IS the first word's ink right
+offset: 204.93px for a word whose advance is about 205. And `inkMin(0)` is exactly the last
+word's pen, -992.07 = 1066 - 74, i.e. the last word's ink left offset contributes 0.
+
+So every word's ink is being reported as [0, advance] instead of [-advance, 0]. That is what
+`android.graphics.Canvas.drawText(String, x, y, paint)` does with a right-to-left word: with
+`Paint.Align.LEFT`, the run is anchored at its LEFT edge, so the word occupies [x, x+advance]
+and the ink the rasteriser sees lies to the RIGHT of the pen origin. `placeLineByInk` assumes the
+opposite - a word's ink hangs to the LEFT of its pen origin, which is where it is on the page.
+
+The same arithmetic closes on the other two rows:
+
+- page 7 row 13: 169.0 (first word) + 978 - 40 (last word) + 64.18 (the marker slot) = 1171.2 = span0.
+- page 19 row 3: 163.9 + 1053 - 40.9 = 1176.0 = span0.
+
+That is the 135px the 18:05 section found at the right end of page 8 row 8. It is why `needGap`
+comes out negative (-10.34 on that row), why the gap is pinned to the hard floor, why the line is
+placed 100px wider than the measure (span 1224.5 against 1124.6) and why the drawn line, whose
+real ink is narrower, then ends short at the left. The 3511 short lines and the 2512 unplaceable
+lines are this one fault counted from its two sides.
+
+`getBoundingBox`'s "206px of ink for a 71px word" is the same thing again: Compose reports a
+word's box in the layout's own [0, width] space, which is the left-anchored frame too.
+
+### Next, in this order
+
+1. Measure the ink in the right-to-left frame: `paint.textAlign = Paint.Align.RIGHT` in
+   `WordInk.measure` (or subtract the advance from both bounds), so a word's ink comes back as
+   [-advance + bearing, +bearing].
+2. Do not trust it on the strength of this arithmetic alone. Print, for the four INKDBG rows,
+   each word's advance, inkLeft and inkRight. If the frame is right, inkLeft is near -advance and
+   inkRight is a few px, `span0 - advSum` on page 8 row 8 falls from 131 to a few px, and needGap
+   is positive.
+3. Then the numbers that matter: worstRuleOverhangPx 0 or 1, unplaceableLineCount 0, shortLines
+   down to the lines the print itself leaves short, linesSqueezed sane.
+4. Then the ceiling. The tree is at MUSHAF_SIZE_RATIO 0.0325 (b52015b, a measurement build), not
+   0.03674. At 0.0325 page 8 row 8's advances alone total 1066 against a measure of 1124.6, so
+   that row cannot be set to the measure at any size above 0.0325 x 1124.6/1066 = 0.0343, however
+   honest the ink bound becomes. A clean fit at 0.03674 must not be read as available room: this
+   row puts the ceiling near 0.0343, and the ceiling step should find it from the advances.
