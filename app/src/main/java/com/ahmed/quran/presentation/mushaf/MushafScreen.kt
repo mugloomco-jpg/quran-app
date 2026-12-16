@@ -499,6 +499,10 @@ data class MushafLineMeasure(
     val leftMostPlaced: Float = 0f,
     val leftMostInkLeft: Float = 0f,
     val leftMostOrigin: Float = 0f,
+    /** True when the leftmost thing on the line is an ayah marker's slot, not a word's box.
+     *  A rosette's ink is narrower than the slot the placement reserves for it, so a line that
+     *  ends in a marker reads a few px short of the measure without being set short. */
+    val leftMostIsMarkerSlot: Boolean = false,
     /** The width the placement arithmetic says the line occupies, slot included. Compared
      *  against the width the pixels actually show, it separates a line that was PLACED too
      *  wide from one that was drawn wider than it was placed. */
@@ -1183,7 +1187,11 @@ private fun DrawScope.drawLine(
     // the gap between two words is the left edge of the one on the left, less the right edge of
     // the one on the right, less any marker slot between them:
     //
-    //     placed[i + 1].left - (placed[i].left + placed[i].width) - slotHere
+    //     placed[i].left - (placed[i + 1].left + placed[i + 1].width) - slotHere
+    //
+    // (word i is the RIGHT-hand one, so the space between the pair is its left edge less the
+    // right edge of the word to its left. Written the other way round it comes out as minus the
+    // sum of two advances and reported -1.4 to -5.3 of the pitch on every row of the mushaf.)
     //
     // The old form read the words as pen origins (left - width - ...), which is one advance out
     // in the same way the placement itself was: it reported gaps of -0.05 to -1.3 of the pitch
@@ -1192,7 +1200,7 @@ private fun DrawScope.drawLine(
     val minGap = if (placed.size > 1) {
         (0 until placed.size - 1).minOf { i ->
             val slotHere = if (placed[i].marker != null) slot else 0f
-            placed[i + 1].left - (placed[i].left + placed[i].width) - slotHere
+            placed[i].left - (placed[i + 1].left + placed[i + 1].width) - slotHere
         }
     } else Float.MAX_VALUE
     val leftEdge = placed.minOf { it.left - (if (it.marker != null) slot else 0f) }
@@ -1225,7 +1233,8 @@ private fun DrawScope.drawLine(
         placedSpanPx = placed.maxOf { it.right } - placed.minOf { it.left - (if (it.marker != null) slot else 0f) },
         leftMostPlaced = placed[li].left,
         leftMostInkLeft = inkLefts[li],
-        leftMostOrigin = placed[li].left
+        leftMostOrigin = placed[li].left,
+        leftMostIsMarkerSlot = placed[li].marker != null
     )
 }
 

@@ -478,6 +478,13 @@ class MushafPixelCheckTest {
         // say which kind of short it is: a line the print itself leaves short and centres, or a
         // line that was set to the measure and drawn narrower than it was placed.
         val shortRows = ArrayList<JSONObject>()
+        // Which kind of short each short row is. A line the print leaves short and centres, and
+        // a line whose leftmost item is an ayah marker's slot (a rosette's ink is narrower than
+        // the slot reserved for it), are both the print's own behaviour. Anything else is a line
+        // set narrower than the measure and is a fault.
+        var shortLastRow = 0
+        var shortMarkerLeft = 0
+        var shortOther = 0
         // The two trades: how much the type would have to come down, and how far the gap
         // floor would have to come down at today's type, to set every line to the measure.
         var typeFactorNeeded = 1f
@@ -669,6 +676,9 @@ class MushafPixelCheckTest {
                         worstShortfallPx = shortfall
                         worstShortfallAt = "page $n row ${m.rowIndex + 1}"
                     }
+                    if (m.rowIndex == lastContentRow) shortLastRow++
+                    else if (m.leftMostIsMarkerSlot) shortMarkerLeft++
+                    else shortOther++
                     if (shortRows.size < 600) {
                         shortRows.add(
                             JSONObject().put("p", n).put("r", m.rowIndex + 1)
@@ -682,6 +692,7 @@ class MushafPixelCheckTest {
                                 .put("w", m.leftMostWord).put("pl", m.leftMostPlaced)
                                 .put("bear", m.leftMostInkLeft).put("org", m.leftMostOrigin)
                                 .put("lastRowOfPage", m.rowIndex == lastContentRow)
+                                .put("markerLeft", m.leftMostIsMarkerSlot)
                         )
                     }
                 } else {
@@ -796,6 +807,16 @@ class MushafPixelCheckTest {
             .put("violations", violations.size)
             .put("firstViolations", violations.take(40))
             .put("worstShortRows", JSONArray(shortRows.sortedByDescending { it.getDouble("short") }.take(12)))
+            .put("shortRowsLastRowOfPage", shortLastRow)
+            .put("shortRowsMarkerAtLeft", shortMarkerLeft)
+            .put("shortRowsOther", shortOther)
+            .put(
+                "worstUnexplainedShortRows",
+                JSONArray(
+                    shortRows.filter { !it.getBoolean("lastRowOfPage") && !it.getBoolean("markerLeft") }
+                        .sortedByDescending { it.getDouble("short") }.take(8)
+                )
+            )
             .put("leftOverflows", leftOverflows)
             .put("rightOverflows", rightOverflows)
             .put("perPage", perPage)
