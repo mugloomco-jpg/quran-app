@@ -184,6 +184,15 @@ internal fun placeLineByInk(
                 " inkMin=" + inkMin(gap) + " inkMax=" + inkMax(gap) +
                 " left=" + left + " right=" + right
         )
+        // The per-word figures behind span0, so the frame the ink was measured in can be read
+        // off the report instead of inferred from the totals: a word's inkLeft must be about
+        // -advance and its inkRight a few px. If inkLeft is ~0 and inkRight ~advance, the
+        // measurement is left-anchored and the whole line is placed by a width it does not have.
+        println(
+            "INKWORDS " + label + " adv=[" + advances.joinToString(",") +
+                "] inkL=[" + inkLefts.joinToString(",") +
+                "] inkR=[" + inkRights.joinToString(",") + "]"
+        )
     }
     val out = ArrayList<PlacedWord>(n)
     for (i in 0 until n) {

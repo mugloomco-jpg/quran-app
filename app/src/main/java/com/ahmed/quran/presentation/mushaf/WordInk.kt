@@ -42,6 +42,18 @@ internal object WordInk {
         cache.get(key)?.let { return it }
         paint.textSize = sizePx
         if (typeface != null) paint.typeface = typeface
+        // The frame the ink is measured in, which is the whole point of this class.
+        // A mushaf word is right-to-left and its pen origin is its RIGHT edge: the page sets a
+        // line from the right margin leftwards, so a word's ink hangs to the LEFT of the origin
+        // and `placeLineByInk` reads it that way. `Canvas.drawText` under the default
+        // Align.LEFT anchors a run at its LEFT edge instead, so the same word drawn at x lands
+        // in [x, x + advance] and every rect comes back on the wrong side of the origin by one
+        // advance. That is what inflated the line's right end by 204.93px on page 8 row 8 for a
+        // word of about 205px, made span0 131px wider than the advance sum, drove needGap
+        // negative, pinned the gap to the hard floor, and left 3511 of the 8820 lines drawn
+        // short at the left (16 Dec, run 49840451557). Right-aligning the run puts the origin
+        // where the page puts it, so the rect is [-advance + bearing, +bearing].
+        paint.textAlign = Paint.Align.RIGHT
         val advance = paint.measureText(text)
         val pad = sizePx * PAD_EM
         val w = (advance + pad * 2f).toInt().coerceIn(8, 4096)
@@ -59,7 +71,10 @@ internal object WordInk {
         }
         val c = canvas ?: return RectF(0f, 0f, advance, 0f)
         bmp.eraseColor(0)
-        val originX = pad
+        // The origin sits one advance in from the pad, because the ink now runs leftwards from
+        // it: the word occupies [originX - advance, originX], which is [pad, pad + advance] and
+        // inside the bitmap.
+        val originX = pad + advance
         val originY = sizePx * 2.4f
         c.drawText(text, originX, originY, paint)
         // Only the band a word can reach is scanned: type runs about 1.4 em above the
