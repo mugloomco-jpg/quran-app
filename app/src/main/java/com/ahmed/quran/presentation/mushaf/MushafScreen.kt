@@ -857,8 +857,7 @@ private fun DrawScope.drawLine(
     val inkStyle = style.copy(color = palette.ink)
 
     fun inkWidthOf(t: String): Float {
-        val r = inkBounds(inkPaint, t)
-        val w = r.width().toFloat()
+        val w = WordInk.width(t, typeface, sizePx)
         return if (w > 0f) w else measurer.measure(AnnotatedString(t), inkStyle).size.width.toFloat()
     }
 
@@ -905,7 +904,7 @@ private fun DrawScope.drawLine(
     }
 
     val layouts = texts.map { if (it.isEmpty()) null else measurer.measure(AnnotatedString(it), inkStyle) }
-    val inkLefts = texts.map { inkBounds(inkPaint, it).left.toFloat() }
+    val inkLefts = texts.map { WordInk.measure(it, typeface, sizePx).left }
     // The row's own ink centre, so each ayah marker can be held to the line it belongs to:
     // a marker that sits half a row above its words reads as a marker floating between rows.
     val rowInkTop = texts.indices.minOfOrNull { inkBounds(inkPaint, texts[it]).top }?.toFloat() ?: 0f
