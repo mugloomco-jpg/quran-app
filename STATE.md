@@ -184,3 +184,47 @@ then measure the ceiling upward from 0.03674 rather than downward, then the page
 the page 3 panel beside the print, and only then the word-by-word check.
 
 b52015b (0.0325) is a measurement build, not a candidate.
+
+### Next job in detail: close each line on its measured ink
+
+Where: `MushafScreen.kt`, `DrawScope.drawLine`, right after `val placed = placeLineByInk(...)`
+and before the `placed.forEachIndexed { i, word -> drawText(...) }` loop. Everything needed is
+already in scope there: `inkRects` (WordInk.measure per word, the drawn ink), `inkLefts`,
+`inkRights`, `slot`, `markers`, and the `placed` list whose entries carry `left` and `width`.
+
+What to do: the line is placed so its advance boxes land on the measure. The drawn ink of the
+end words overhangs those boxes by a few px, which is what still crosses the rule. So measure
+the line's real ink after placement, and shift the whole line by the amount it sticks out:
+
+  first = placed.first()  // rightmost word, RTL
+  last  = placed.last()
+  inkRight = first.left + inkRights[placed.indexOf(first)]
+  inkLeft  = last.left + inkLefts[placed.indexOf(last)]
+  overRight = inkRight - right
+  overLeft  = left - inkLeft
+  correction = when {
+      overRight > 0f -> -overRight          // pull the line left, back inside the measure
+      overLeft  > 0f -> overLeft            // push it right
+      else -> 0f
+  }
+then add `correction` to every word's `left` (and to `markerCenterX`) as they are drawn, the
+same way the existing `val shift = 0f` is applied.
+
+Then, in `MushafPixelCheckTest`, keep the page-edge column scan as it is (it must stay on),
+and read `worstRuleOverhangPx`: it should fall to 0 or 1. If it does not, the correction is
+being computed from Paint ink that Compose disagrees with, and the next step is to bake the
+per-line correction from the diff mask the harness already produces (one number per line,
+measured off the render, not a constant).
+
+After that passes on all 604 pages: raise MUSHAF_SIZE_RATIO from 0.03674 in 2 percent steps
+until the rendered overhang leaves 0 again, and report that size as the ceiling. Then the page
+585 crops at 6x on both edges, the page 3 panel beside /downloads/panel-ref-p3.png, and only
+then the word-by-word check.
+
+Runs: the workflow is `screens.yml`, dispatch it with
+  curl -X POST -H "Authorization: token $T" -d '{"ref":"main"}'
+  https://api.github.com/repos/mugloomco-jpg/quran-app/actions/workflows/screens.yml/dispatches
+The artifact is `screens`; the report JSON is inside
+`reports/tests/testDebugUnitTest/classes/com.ahmed.quran.MushafPixelCheckTest.html`, starting
+at `{ "pages"` after HTML unescaping. First cold run on a fresh runner can fail resolving the
+KSP plugin; a rerun clears it.
