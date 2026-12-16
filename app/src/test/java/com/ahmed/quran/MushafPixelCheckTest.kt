@@ -57,6 +57,29 @@ class MushafPixelCheckTest {
     /** The print's smallest word gap, as a share of the line pitch, pages 120 and 144. */
     private val printMinGapShare = 0.085f
 
+    /**
+     * The juz' the page belongs to: the juz of the first ayah printed on it, which is exactly
+     * what the screen reads through the repository, taken here from the same quran.json so the
+     * harness does not depend on the database being seeded.
+     */
+    private fun juzOf(pageNumber: Int): Int? {
+        val arr = surahsJson()
+        var bestAyah = Int.MAX_VALUE
+        var juz: Int? = null
+        for (i in 0 until arr.length()) {
+            val ayahs = arr.getJSONObject(i).getJSONArray("ayahs")
+            for (k in 0 until ayahs.length()) {
+                val a = ayahs.getJSONObject(k)
+                if (a.getInt("p") != pageNumber) continue
+                if (a.getInt("n") < bestAyah) {
+                    bestAyah = a.getInt("n")
+                    juz = a.getInt("j")
+                }
+            }
+        }
+        return juz
+    }
+
     /** The surah the page opens, found the way the screen finds it. */
     private fun openingSurahOf(page: MushafPage): Surah? {
         val number = page.startingSurahs.firstOrNull()
@@ -138,7 +161,7 @@ class MushafPixelCheckTest {
                             page = page,
                             palette = PagePalette.Gold,
                             surah = openingSurahOf(page),
-                            juz = null,
+                            juz = juzOf(page.number),
                             surahNames = allSurahNames(),
                             ayahCounts = allAyahCounts(),
                             drawQuranText = drawQuranText,
