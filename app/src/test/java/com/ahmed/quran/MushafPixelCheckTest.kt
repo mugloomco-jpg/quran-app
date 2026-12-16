@@ -113,7 +113,10 @@ class MushafPixelCheckTest {
         // measure made the band blind to exactly the ink it was added to find: every row
         // reported 1.14px, the width of the one column it could see, while the page-level
         // scan was finding 18px.
-        val x0 = (m.measureLeft - 60f).toInt().coerceAtLeast(1)
+        // Far enough left to see ink that crosses the frame's innermost rule, and no further:
+        // the frame's decorative band is not ink and is not counted, and starting out at the
+        // page's outer rule made every row report the same decoration column.
+        val x0 = (m.measureLeft - 17f).toInt().coerceAtLeast(1)
         val x1 = (m.measureRight + 1f).toInt().coerceAtMost(w - 2)
         val y0 = (m.baseline - m.rowHeight * 0.36f).toInt().coerceAtLeast(1)
         val y1 = (m.baseline + m.rowHeight * 0.12f).toInt().coerceAtMost(h - 2)
