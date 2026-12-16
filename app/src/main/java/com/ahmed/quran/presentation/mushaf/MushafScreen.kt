@@ -827,7 +827,7 @@ private fun lineWords(line: MushafLine): List<LineWord> {
 // 0.03815, so 0.03674. The gap floor is not lowered to buy room: 0.0856 sits inside the
 // print's measured range (0.05-0.06 tightest, 0.08-0.14 usual) and going below it would set
 // the text tighter than the page it copies.
-internal const val MUSHAF_SIZE_RATIO = 0.03549f
+internal const val MUSHAF_SIZE_RATIO = 0.03674f
 
 /**
  * The bounds a word actually inks at [sizePx], measured with the same typeface the page
