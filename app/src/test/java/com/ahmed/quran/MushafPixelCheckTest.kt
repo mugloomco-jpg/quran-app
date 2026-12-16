@@ -382,7 +382,11 @@ class MushafPixelCheckTest {
             // exactly on the bound, so the first antialiased pixel of a correct line sits
             // just outside it. That is rasterisation, not a fault. Anything wider than a
             // pixel is a real page fault and must be fixed, not tolerated.
-            val margin = bitmap.width * 0.008f - 1f
+            // One pixel of antialias, and no more. The margin used to be 0.008 of the width
+            // because the measure itself was the frame's opening plus that margin; the
+            // measure now comes from the printed page's own text block, so the only question
+            // left at the frame is whether a letter touches a rule.
+            val margin = 1f
             if (leftRule < 0f || rightRule < 0f || topRule < 0f || bottomRule < 0f) {
                 violations.add("the frame's rules were not found on page $n")
             }
