@@ -1149,7 +1149,10 @@ private fun DrawScope.drawLine(
         markerCount = markerCount,
         naturalAtFloor = naturalAtFloor,
         available = available,
-        wordsInk = widths.sum(),
+        // The width the line's words take up as they are actually set: their advances, not
+        // their ink. Tiling a line by ink under-counts it, because a final letter's overhang
+        // sits in the gap beside it rather than adding to the line.
+        wordsInk = advances.sum(),
         slotTotal = slot * markers,
         gapFloorTotal = rowHeight * WORD_GAP_FLOOR * (texts.size - 1),
         leftMostWord = texts[li],

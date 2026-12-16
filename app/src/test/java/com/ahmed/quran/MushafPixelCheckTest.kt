@@ -108,7 +108,7 @@ class MushafPixelCheckTest {
         return arr
     }
 
-    private fun measureBand(mask: BooleanArray, w: Int, h: Int, m: MushafLineMeasure): Band? {
+    private fun measureBand(mask: BooleanArray, w: Int, h: Int, m: MushafLineMeasure, leftRule: Float, rightRule: Float): Band? {
         // The scan starts well left of the measure, not one pixel left of it. Starting at the
         // measure made the band blind to exactly the ink it was added to find: every row
         // reported 1.14px, the width of the one column it could see, while the page-level
@@ -116,8 +116,12 @@ class MushafPixelCheckTest {
         // Far enough left to see ink that crosses the frame's innermost rule, and no further:
         // the frame's decorative band is not ink and is not counted, and starting out at the
         // page's outer rule made every row report the same decoration column.
-        val x0 = (m.measureLeft - 17f).toInt().coerceAtLeast(1)
-        val x1 = (m.measureRight + 1f).toInt().coerceAtMost(w - 2)
+        // The whole text area between the frame's own rules, not just the measure. Scanning
+        // only as far as the measure made the band blind to ink that crossed it, which is
+        // exactly what it was added to find: it reported 0 overflows on a page whose lines
+        // run off the right edge of the paper.
+        val x0 = (leftRule + 1f).toInt().coerceAtLeast(1)
+        val x1 = (rightRule - 1f).toInt().coerceAtMost(w - 2)
         val y0 = (m.baseline - m.rowHeight * 0.36f).toInt().coerceAtLeast(1)
         val y1 = (m.baseline + m.rowHeight * 0.12f).toInt().coerceAtMost(h - 2)
         if (y1 <= y0 || x1 <= x0) return null
@@ -468,7 +472,7 @@ class MushafPixelCheckTest {
                     if (bottomSlack < worstFrameBottomPx) { worstFrameBottomPx = bottomSlack; worstFrameBottomAt = at }
                     if (bottomSlack < 0f) violations.add("ink ${-bottomSlack}px below the bottom rule minus margin on $at")
                 }
-                val band = measureBand(textMask, bitmap.width, bitmap.height, m) ?: continue
+                val band = measureBand(textMask, bitmap.width, bitmap.height, m, leftRule, rightRule) ?: continue
                 val rightErr = abs(band.rightInk - m.measureRight)
                 // Kept as a measured figure only: the verdict is the frame's, above.
                 if (rightErr > worstRightEdgePx) {
