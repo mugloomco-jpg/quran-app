@@ -228,3 +228,48 @@ The artifact is `screens`; the report JSON is inside
 `reports/tests/testDebugUnitTest/classes/com.ahmed.quran.MushafPixelCheckTest.html`, starting
 at `{ "pages"` after HTML unescaping. First cold run on a fresh runner can fail resolving the
 KSP plugin; a rerun clears it.
+
+## 16 Dec, 18:05: the premise in the section above is wrong, and here is the proof
+
+The 35px is not drawn ink overhanging an advance box, and it is not a fitting
+failure that a per-line shift could correct. It is the line's right-end ink bound
+being inflated, which sets the line wider than the measure and then throws its
+left end off the paper.
+
+The page now prints its own placement arithmetic for four named rows (label
+`INKDBG` in the test report). Run 49839225651, three of them:
+
+| row | words | markers | advance sum | span at zero gap | needGap | gap used | span | measure |
+|-----|-------|---------|-------------|------------------|---------|----------|------|---------|
+| p7 r14 | 11 | 1 | 978 | 1172.2 | -4.76 | 3.93 | 1211.5 | 1124.6 |
+| p8 r8 | 8 | 0 | 1066 | 1201.0 | -10.9 | 3.93 | 1228.5 | 1124.6 |
+| p19 r4 | 10 | 0 | 1053 | 1177.0 | -5.82 | 3.93 | 1212.4 | 1124.6 |
+
+Page 8 row 8 carries no ayah marker, so its span at zero gap must equal the
+advance sum, 1066. It came out 1201: 135px too wide, all of it at the right end.
+That drives needGap negative, pins the gap to HARD_WORD_GAP_FLOOR and places the
+line 104px wider than the measure. All 900 left overflows have this shape, and
+`shortLines` (6770 of 8820, worst 531px) is the same arithmetic seen from the
+other side, not a separate cosmetic fault.
+
+Where the inflation came from: `TextLayoutResult.getBoundingBox`, tried in
+62963ab. It is not the glyph ink - it reported 206px of ink for a 71px word - so
+it must not be used for the end anchoring. 1854404 reverts it and anchors on the
+rasterised ink (WordInk) again, which is the only figure that has matched the
+render: p7 r1 measured 1.9px of left bearing against 2.5px drawn, p7 r9 measured
+-4.1 against -3.2 drawn.
+
+Also worth knowing before the next pass: `TextLayoutResult.size.width` is what
+the line is tiled by and it is an Int, so per-word rounding is at most 1px; the
+ink arrays are the ends' correction and nothing else. `placedSpanPx` in
+MushafLineMeasure is the width the placement computed, `drawn` in the report's
+overflow rows is the width the pixels show - compare those two first on any row
+that misbehaves.
+
+Nothing is shippable: page 7 row 14 has its last word sliced off at the paper
+edge (ink from x=0, word placed at x=-24.7) and page 7 row 15 is drawn centred,
+690px wide on a 1124px measure, on a page whose print runs mid-sentence.
+
+Next: read run 49840451557 (1854404). If worstRuleOverhangPx is 0 or 1, go to
+the ceiling step; if it is still 35, the remaining inflation is not the ink bound
+and the INKDBG lines say which figure moved.
