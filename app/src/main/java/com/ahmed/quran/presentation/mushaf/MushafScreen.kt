@@ -993,11 +993,18 @@ private fun DrawScope.drawLine(
     // at its two ends, which is how a line of type is actually set: tiling the words by
     // their ink counted the overhang of every final letter as extra width, so a line of
     // nine words drew up to 30px wider than the measure and crossed the frame.
+    // The line is closed on the measure by its ADVANCE boxes, not by measured ink. The ink of
+    // a shaped word is measured by drawing it with a Paint, and Compose draws it through its
+    // own engine: the two disagree by a few pixels on a long word, so a line closed on the
+    // Paint figure lands with its Compose ink past the right margin, which is the tighter of
+    // the print's two margins. Anchoring on the advance box is exact by construction: the
+    // drawn ink then overhangs the measure by at most the first and last letters' side
+    // bearings, a few pixels that the print's own margins absorb.
     val placed = placeLineByInk(
         words = words.mapIndexed { i, w -> texts[i] to w.markerAfter },
         advances = advances.toFloatArray(),
-        inkLefts = inkLefts.toFloatArray(),
-        inkRights = inkRights.toFloatArray(),
+        inkLefts = FloatArray(advances.size),
+        inkRights = advances.toFloatArray(),
         slot = slot,
         space = space,
         left = left,
