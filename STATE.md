@@ -633,3 +633,46 @@ tightest rows (0.0468 page 84 row 10, 0.0474 page 454 row 2, 0.0476 page 280 row
 the print's own spacing, with the line filled by kashida inside the words rather than by closing
 the gaps. The 0.05 floor was ours and invented; five rows of 5,486 breaking it by 0.4px was the
 floor being wrong, not the page.
+
+## 16 Dec, 22:40: the block was never outside the frame - it was anchored at the top of its room
+
+He looked at page 1 and page 221 and rejected both. Two of the three things he named turned out
+to be one thing, and one turned out not to be a page fault at all.
+
+### The vertical fit, measured on the pixels over all 604 pages
+
+`MushafPixelCheckTest` now measures each page's text ink, isolated by the same diff against its
+frame-only twin, against the frame's top and bottom rule centres, and counts a crossing as a
+violation. Result on 604 pages: **no page puts ink outside either rule.** The worst top overhang
+is -338px (page 17, ink top 373 against a top rule at 34) and the worst bottom -278px (page 587,
+ink bottom 2359 against a bottom rule at 2638).
+
+So the block was never taller than the frame. What he was reading as the top line crowding the
+band and a void at the foot was the block being ANCHORED at the header band's foot, with every
+spare pixel going to the bottom: page 221 ran 275px above its block and 343px below. The print
+centres its block - on its page 84, 285px above and 293px below.
+
+The block is now centred, in two steps: half the spare room above, then back up by 0.13 of a row
+because the ink sits low in its grid (a row's ascenders start about 0.35 of a row below the top of
+its box, and the last row's descenders hang about 0.22 below the bottom of it). Measured after
+both: page 52 177/160, page 221 148/145, page 587 172/124, against 275/343 before. The block top
+went from 303.9 to 357.8. Pitch, type and every horizontal figure are untouched.
+
+The report's split of pages by shape - mid-page band against top cartouche - is NOT reliable and
+should not be quoted: it classifies a page by whether an ayah-1 marker lands on row 0, and for
+most surahs ayah 1 ends on a later row, so it reported 98 mid-page bands and no top cartouches.
+The crossing counts do not depend on it.
+
+### The cartouche
+
+The surah name was centred on its panel by its layout BOX, which is taller than the letters and
+holds them unevenly, so page 1's name sat low enough for its descenders to touch the pill's
+bottom stroke while page 221's sat clear. It is centred by its INK now, so every cartouche has
+the same relationship.
+
+### Still open on page 1
+
+Its ayah medallions sit above or below their lines instead of inline on the baseline, and the
+display page's verses break where the print's do but read as though they do not because the
+medallions are not in the line. That is the next job, on Main's word, and it is page 1's own
+geometry - the other 603 pages do not have the problem.
