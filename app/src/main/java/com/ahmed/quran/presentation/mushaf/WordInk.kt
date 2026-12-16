@@ -23,7 +23,10 @@ import android.graphics.Typeface
  */
 internal object WordInk {
 
-    private const val PAD = 24f
+    // The pad is a full em on each side: Amiri's diacritics and final letters overhang the
+    // advance by more than a few pixels, and a word clipped by the bitmap edge measures
+    // narrower than it draws, which is the fault this class exists to remove.
+    private const val PAD_EM = 1.0f
     private val cache = android.util.LruCache<String, RectF>(24000)
     private val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         color = android.graphics.Color.BLACK
@@ -40,7 +43,8 @@ internal object WordInk {
         paint.textSize = sizePx
         if (typeface != null) paint.typeface = typeface
         val advance = paint.measureText(text)
-        val w = (advance + PAD * 2f).toInt().coerceIn(8, 4096)
+        val pad = sizePx * PAD_EM
+        val w = (advance + pad * 2f).toInt().coerceIn(8, 4096)
         val h = (sizePx * 3f).toInt().coerceIn(8, 512)
         var bmp = bitmap
         if (bmp == null || bmp.width < w || bmp.height < h) {
@@ -50,7 +54,7 @@ internal object WordInk {
         }
         val c = canvas ?: return RectF(0f, 0f, advance, 0f)
         bmp.eraseColor(0)
-        val originX = PAD
+        val originX = pad
         val originY = sizePx * 2f
         c.drawText(text, originX, originY, paint)
         // Only the band a word can reach is scanned: type runs about 1.4 em above the
