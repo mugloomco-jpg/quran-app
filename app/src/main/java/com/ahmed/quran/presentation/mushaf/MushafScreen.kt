@@ -210,10 +210,31 @@ fun MushafScreen(startWithIndex: Boolean = false, onBack: () -> Unit) {
             )
         }
         Box(Modifier.weight(1f)) {
+        // A pinch reaches the page as a drag with two fingers down, and the pager's own
+        // horizontal scroll claimed that drag before the zoom handler saw it, which left
+        // the +/- as the only way to zoom. Counting the fingers on the INITIAL pass - before
+        // the scroll can take the gesture - and turning the pager's scroll off while two are
+        // down is what lets the pinch through; the chrome comes up so the +/- show with it.
+        var twoFingersDown by remember { mutableStateOf(false) }
         HorizontalPager(
             state = pagerState,
+            userScrollEnabled = !twoFingersDown,
             modifier = Modifier
                 .fillMaxSize()
+                .pointerInput(Unit) {
+                    awaitPointerEventScope {
+                        while (true) {
+                            val event = awaitPointerEvent(
+                                androidx.compose.ui.input.pointer.PointerEventPass.Initial
+                            )
+                            val multi = event.changes.count { it.pressed } > 1
+                            if (multi != twoFingersDown) {
+                                twoFingersDown = multi
+                                if (multi) chromeVisible = true
+                            }
+                        }
+                    }
+                }
                 .pointerInput(chromeVisible) {
                     detectTapGestures {
                         // While the chrome is hidden a tap only brings it back; it
