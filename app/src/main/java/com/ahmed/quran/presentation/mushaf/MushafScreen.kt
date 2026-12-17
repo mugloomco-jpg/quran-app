@@ -973,6 +973,10 @@ private fun lineWords(line: MushafLine): List<LineWord> {
 // at 0.083 of the page width against our 0.067 at 0.0325).
 internal const val MUSHAF_SIZE_RATIO = 0.0390f
 
+/** The unnumbered basmala that stands at the head of a surah. */
+internal const val BASMALA_TEXT =
+    "\u0628\u0650\u0633\u0645\u0650 \u0671\u0644\u0644\u064E\u0651\u0647\u0650 \u0671\u0644\u0631\u064E\u0651\u062D\u0645\u064E\u0670\u0646\u0650 \u0671\u0644\u0631\u064E\u0651\u062D\u0650\u064A\u0645\u0650"
+
 /**
  * The bounds a word actually inks at [sizePx], measured with the same typeface the page
  * draws with. An Arabic word's final letter overhangs the box the text engine reports, so
