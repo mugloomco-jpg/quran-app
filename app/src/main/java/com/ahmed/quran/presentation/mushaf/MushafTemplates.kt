@@ -200,7 +200,11 @@ internal fun DrawScope.drawTemplatePageNumber(
             drawRosette(Offset(cx, cy), w * 0.026f, palette)
             putAt(layoutOf(palette.ink))
         }
-        PageFurniture.Revival -> putAt(layoutOf(palette.pageNumber))
+        PageFurniture.Revival -> {
+            drawLine(palette.frameInner, Offset(cx - w * 0.024f, cy - w * 0.020f), Offset(cx + w * 0.024f, cy - w * 0.020f), w * 0.0009f)
+            drawLine(palette.frameInner, Offset(cx - w * 0.024f, cy + w * 0.020f), Offset(cx + w * 0.024f, cy + w * 0.020f), w * 0.0009f)
+            putAt(layoutOf(palette.pageNumber))
+        }
         PageFurniture.SurahHead -> {
             val label = layoutOf(palette.ink)
             val halfH = label.size.height * 0.34f + w * 0.004f
@@ -236,7 +240,9 @@ internal fun DrawScope.drawTemplateMarker(
         // A gold lozenge, the page-number ornament in miniature.
         PageFurniture.Revival -> {
             val halfW = slot * 0.44f
-            val halfH = pairHeight * 0.50f
+            // Taken from the slot, not from the crescent pair's own height: a dense page's pair is
+            // shorter, and a lozenge cut to it left a three-digit number poking out of its points.
+            val halfH = slot * 0.46f
             val path = Path().apply {
                 moveTo(cx, cy - halfH); lineTo(cx + halfW, cy); lineTo(cx, cy + halfH); lineTo(cx - halfW, cy); close()
             }
