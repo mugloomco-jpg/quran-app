@@ -833,10 +833,10 @@ fun MushafPageView(
             // the same. Centring would put a short page's basmala hundreds of pixels down the
             // paper, which is why this is placed from the ink rather than centred.
             // Measured on the phone at 1233 wide: on a page where the surah opens part-way
-            // down, the basmala's ink starts 20px under the band's ink. This puts the
-            // basmala the same 20px under the running header's ink; the header's box ends
-            // about 8px below its ink, so the gap from the box is 12px.
-            val openingGap = h * 0.0045f
+            // down, the basmala's ink starts 20px under the band's ink (page 106: band to
+            // 984, basmala from 1004). The header's box ends where its ink does, so the same
+            // 20px is what these pages get: 20/2673 of the page height.
+            val openingGap = h * 0.0075f
             val firstRow = (basmalaRows.minOrNull() ?: bandRows.keys.minOrNull() ?: 0)
             val inkTop = if (basmalaRows.isNotEmpty()) {
                 inkBounds(bodyInkPaint, BASMALA_TEXT).top.toFloat()
