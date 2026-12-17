@@ -954,6 +954,16 @@ private fun rosetteRadius(rowHeight: Float): Float = rowHeight * 0.245f
 internal const val WORD_GAP_FLOOR = 0.0559f
 
 /**
+ * How much larger the ayah medallion's ink is drawn than the slot the line reserved for it.
+ * The extra comes out of the word gap either side of the slot, which is the line's own
+ * clearance and is never less than the word-gap floor, so the growth is bounded: at 1.12 the
+ * medallion's ink reaches 0.06 of the slot past each edge, about 3.9px, against a floor of
+ * 7.3px on the tightest rows. Nothing is re-fitted: the slot, and so every line's width, is
+ * unchanged.
+ */
+internal const val MARKER_INK_GROWTH = 1.12f
+
+/**
  * How far above its row's ink centre an ayah medallion's centre sits, as a share of the
  * pitch. Zero: the reader wants the bracket and its number exactly in the middle of the
  * words it closes, on the same line, not lifted above them. The print's page 1 does set its
@@ -1227,7 +1237,14 @@ private fun DrawScope.drawLine(
             // clearance either side of the medallion is the line's own word gap, which is
             // still kept: a line never draws its medallion against a word. Filling it is
             // what makes both the ornament and the number inside it readable at phone size.
-            val roomInSlot = slot
+            //
+            // The reader asked for a little more on top of that, and the room for it is the
+            // word gap either side, not the measure: the slot is unchanged, so no line is
+            // re-fitted, and the medallion's ink grows into the clearance its neighbours
+            // already keep. On the tightest rows of the book that clearance is the word-gap
+            // floor, 0.056 of the pitch, so the growth is held to a share that still leaves
+            // air between the medallion and the words beside it.
+            val roomInSlot = slot * MARKER_INK_GROWTH
             val refEm = 100f
             val refDigitEm = (arcInk * refEm * 0.50f) / digitInk
             val refArc = inkRectOf("\uFD3E", refEm)
