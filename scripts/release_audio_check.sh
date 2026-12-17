@@ -57,6 +57,19 @@ tap_text() {
   return 1
 }
 
+tap_desc() {
+  dump_ui
+  local coords
+  coords=$(python3 scripts/find_desc.py "$1" out/ui.xml || true)
+  if [ -n "$coords" ]; then
+    echo "tap [$1] at $coords" | tee -a out/notes.txt
+    adb shell input tap $coords
+    return 0
+  fi
+  echo "no button described: $1" | tee -a out/notes.txt
+  return 1
+}
+
 tap_nth() {
   dump_ui
   local coords
@@ -96,18 +109,20 @@ for i in $(seq 1 24); do
 done
 dump_ui && cp out/ui.xml out/ui-after-download.xml
 shot release-audio-downloaded.png
-tap_nth "تشغيل" 0
-sleep 12
+# "تشغيل" is the row's play button; the top bar's label "لم يبدأ التشغيل" also holds
+# the word and is not clickable, so the button is found by its exact description.
+tap_desc "تشغيل"
+sleep 18
 shot release-playing.png
 
 # 4. what the system shows while it plays
 adb shell dumpsys notification --noredact > out/notif-playing.txt
 adb shell dumpsys media_session > out/media-playing.txt
 adb shell dumpsys activity services com.ahmed.quran > out/service-playing.txt
-echo "--- media session while playing ---" | tee -a out/notes.txt
-grep -E "com.ahmed.quran|state=PlaybackState|position=" out/media-playing.txt | head -20 | tee -a out/notes.txt
+echo "--- our media session while playing ---" | tee -a out/notes.txt
+grep -A14 "com.ahmed.quran" out/media-playing.txt | head -40 | tee -a out/notes.txt
 echo "--- notification while playing ---" | tee -a out/notes.txt
-grep -E "pkg=com.ahmed.quran|android.title|android.text" out/notif-playing.txt | head -20 | tee -a out/notes.txt
+grep -A12 "pkg=com.ahmed.quran" out/notif-playing.txt | head -30 | tee -a out/notes.txt
 
 # 5. lock the screen and read the same things twice
 adb shell input keyevent 26
@@ -119,12 +134,12 @@ adb shell dumpsys activity services com.ahmed.quran > out/service-locked.txt
 sleep 15
 adb shell dumpsys media_session > out/media-locked-2.txt
 adb shell dumpsys notification --noredact > out/notif-locked-2.txt
-echo "--- media session while locked, first ---" | tee -a out/notes.txt
-grep -E "state=PlaybackState|position=" out/media-locked-1.txt | head -10 | tee -a out/notes.txt
-echo "--- media session while locked, 15s later ---" | tee -a out/notes.txt
-grep -E "state=PlaybackState|position=" out/media-locked-2.txt | head -10 | tee -a out/notes.txt
+echo "--- our media session while locked, first ---" | tee -a out/notes.txt
+grep -A14 "com.ahmed.quran" out/media-locked-1.txt | head -30 | tee -a out/notes.txt
+echo "--- our media session while locked, 15s later ---" | tee -a out/notes.txt
+grep -A14 "com.ahmed.quran" out/media-locked-2.txt | head -30 | tee -a out/notes.txt
 echo "--- notification while locked ---" | tee -a out/notes.txt
-grep -E "pkg=com.ahmed.quran|android.title|android.text" out/notif-locked-2.txt | head -20 | tee -a out/notes.txt
+grep -A12 "pkg=com.ahmed.quran" out/notif-locked-2.txt | head -30 | tee -a out/notes.txt
 
 # 6. unlock and see whether the recitation is still there
 adb shell input keyevent 26
@@ -134,8 +149,8 @@ sleep 6
 shot release-after-unlock.png
 adb shell dumpsys media_session > out/media-after-unlock.txt
 adb shell dumpsys audio > out/audio-after-unlock.txt
-echo "--- media session after unlock ---" | tee -a out/notes.txt
-grep -E "state=PlaybackState|position=" out/media-after-unlock.txt | head -10 | tee -a out/notes.txt
+echo "--- our media session after unlock ---" | tee -a out/notes.txt
+grep -A14 "com.ahmed.quran" out/media-after-unlock.txt | head -30 | tee -a out/notes.txt
 
 adb logcat -d > out/logcat.txt
 echo "--- crashes ---" | tee -a out/notes.txt
