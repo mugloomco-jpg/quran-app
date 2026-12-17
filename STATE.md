@@ -724,3 +724,35 @@ ink is about 0.38 of the pitch - three quarters of the print's. A one-digit numb
 a three-digit one is squeezed to a few pixels because the two arcs take most of the width.
 Changing that means either drawing the medallion as the print's disc or widening the slot,
 and widening the slot re-fits every line of all 604 pages. Both are Main's call.
+
+## 17 Dec, 11:50: the release APK on an emulator, a recitation through a screen lock
+
+The release APK is built and driven through its own UI by
+`.github/workflows/release-audio.yml` + `scripts/release_audio_check.sh`, on an API 34
+google_apis emulator. Run 50023786501 at ae1b588:
+
+- installs ("Streamed Install / Success"), opens cold in 1410ms, no FATAL EXCEPTION;
+- the mushaf screen renders page 1;
+- Al-Fatiha and Al-Imran download from the app's own audio screen, and Al-Imran plays:
+  `state=PLAYING(3)`, queue 200, metadata "سُورَةُ آلِ عِمْرَانَ · آية ٣";
+- the media notification is in the shade: id 1001, category=transport,
+  groupKey=media3_group_key, vis=PUBLIC;
+- 25s after the screen goes off (the screencap is black, so the display really was off)
+  it is still `PLAYING(3)` on آية ٤, and 30s after that still `PLAYING(3)` on آية ٦, with
+  the notification in the shade both times; after unlocking it is still playing on آية ٧;
+- `QuranPlaybackService` is running as a foreground service, `types=00000002`
+  (mediaPlayback), `foregroundId=1001`, through the lock.
+
+The check taps buttons by their exact content description. The first attempt tapped the
+top bar's label "لم يبدأ التشغيل", which contains the word تشغيل and is not clickable, and
+concluded nothing. It also read every media session on the device rather than ours, which
+buried our session among YouTube Music's.
+
+### The storage figure said 0.0 with a surah downloaded and playing
+
+`AudioViewModel` read `totalBytesUsed()` once, in init, and that function summed the
+download table's `bytes` column. A surah downloaded after the screen opened left the
+figure reading 0.0 MB on a screen the reader looks at. It walks `files/audio` now, so it
+reports what is on disk, and it is re-read whenever the set of downloaded surahs changes.
+Checked on the emulator: "المساحة المستخدمة: 80.1 ميجابايت" with Al-Fatiha and Al-Imran
+on disk.
