@@ -17,8 +17,11 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.onEach
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
@@ -140,19 +143,25 @@ class MushafViewModel(
             if (files.isEmpty()) {
                 _downloadingSurah.value = ayah.surahNumber
                 _message.value = "جاري تنزيل تلاوة $name"
-                val watcher = launch {
-                    audio.observeDownload(reciter.id, ayah.surahNumber).collect { download ->
-                        if (download != null && download.state == DownloadState.DOWNLOADING) {
-                            val percent = (download.progress * 100f).toInt()
-                            _message.value = "جاري تنزيل تلاوة $name $percent٪"
+                // downloadSurah starts the fetch in the repository's own scope and returns at
+                // once, so its completion has to be read from the download's own state rather
+                // than from the call. Reading it from the call is what made the button report
+                // a failed download a moment after it started one.
+                audio.downloadSurah(reciter, ayah.surahNumber)
+                withTimeoutOrNull(300_000L) {
+                    audio.observeDownload(reciter.id, ayah.surahNumber)
+                        .filterNotNull()
+                        .onEach { download ->
+                            if (download.state == DownloadState.DOWNLOADING) {
+                                val percent = (download.progress * 100f).toInt()
+                                _message.value = "جاري تنزيل تلاوة $name $percent٪"
+                            }
                         }
-                    }
+                        .first { it.state == DownloadState.DOWNLOADED || it.state == DownloadState.FAILED }
                 }
-                val ok = runCatching { audio.downloadSurah(reciter, ayah.surahNumber) }.isSuccess
-                watcher.cancel()
                 _downloadingSurah.value = null
                 files = audio.localFiles(reciter, ayah.surahNumber)
-                if (!ok || files.isEmpty()) {
+                if (files.isEmpty()) {
                     _message.value = "تعذّر تنزيل تلاوة $name. تحقّق من الاتصال وأعد المحاولة."
                     return@launch
                 }
