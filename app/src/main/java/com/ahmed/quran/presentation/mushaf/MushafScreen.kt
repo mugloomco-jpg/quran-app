@@ -554,7 +554,10 @@ fun MushafPageView(
         val right = w * MEASURE_RIGHT_SHARE
         // The print's display page sets its surah band 0.306 of the way down the page and
         // centres the whole page under it; a normal page carries its band at the top.
-        val bandTop = if (page.number == 1) h * 0.306f else h * 0.045f
+        // The band sits at the top of the frame on every page, the display page included.
+        // Page 1 used to carry it at 0.306 of the height, which left a third of the paper
+        // empty above it and made the page read as a block pasted into the middle.
+        val bandTop = h * 0.045f
         var textTop = h * 0.075f
 
         val juzLabel = juz?.let { "الجزء ${ArabicText.toArabicDigits(it)}" }
@@ -634,19 +637,20 @@ fun MushafPageView(
         // centred in the space between the header band and the page number, so the page
         // keeps the print's leading instead of stretching to whatever room is left.
         val area = textBottom - textTop
-        // The print's display page carries seven lines from 0.378 to 0.714 of the page: six
-        // pitches of 0.05 with the last line's ink under the seventh.
-        val rowHeight = if (page.number == 1) h * 0.050f else minOf(h * 0.049f, area / usedRows)
-        // The print's display page puts the top of its first line's ink 0.306 of the way
-        // down the page; a normal page starts at the top of the text area. Page 1 opens on
-        // a blank row, and a row's ink starts just inside its box, so both are taken off
-        // the target to land the ink where the print has it.
         val firstContentRowIndex = page.lines.indexOfFirst { it.tokens.isNotEmpty() }
         val lastContentRowIndex = page.lines.indexOfLast { it.tokens.isNotEmpty() }
-        val blockTop = if (page.number == 1) {
-            // Land the ink, not the row box: the basmala that opens the page is set at the
-            // body size, so its ink sits lower in its row than a display line's would.
-            h * 0.378f - firstContentRowIndex.coerceAtLeast(0) * rowHeight - rowHeight * 0.43f
+        // The rows this page's own text uses, blank leading rows excluded: the display page
+        // is set out over the rows it has, not over fifteen.
+        val contentRows = (lastContentRowIndex - firstContentRowIndex + 1).coerceAtLeast(1)
+        // A normal page keeps the print's fifteen lines at 0.049 of the height. The display
+        // page is seven lines of the Fatiha on a page with no other text: its pitch is the
+        // text area shared over its own rows, so the Fatiha fills the page from the band to
+        // the foot instead of sitting in the top half of it with a third of the paper empty.
+        val rowHeight = if (page.number == 1) area / contentRows else minOf(h * 0.049f, area / usedRows)
+        var blockTop = if (page.number == 1) {
+            // Placed below, once the display size is known: the block starts at the band's
+            // foot, and where that is depends on the height of the first line's ink.
+            textTop
         } else {
             // Centred in the space between the header band and the page number, which is what
             // the print does: on page 84 its block runs from 0.132 to 0.864 of the height, a
@@ -752,6 +756,22 @@ fun MushafPageView(
             isAntiAlias = true
             textSize = with(density) { bodySizePx.toSp().toPx() }
             mushafTypeface?.let { typeface = it }
+        }
+        if (page.number == 1) {
+            // The display page's block starts at the band's foot, not at a share of the page.
+            // It is placed from the INK of its first line: the basmala is set at the body
+            // size, so how far its ink sits above its baseline is measured rather than
+            // assumed, and the row's own box offset is taken off so that ink lands one
+            // small gap below the band.
+            val firstLine = content.firstOrNull()
+            val firstInkTop = if (firstLine == null) -0.7f * bodySizePx else {
+                lineWords(firstLine)
+                    .filter { it.text.isNotEmpty() }
+                    .minOfOrNull { inkBounds(bodyInkPaint, it.text).top.toFloat() }
+                    ?: (-0.7f * bodySizePx)
+            }
+            blockTop = textTop + gap - firstInkTop -
+                (firstContentRowIndex.coerceAtLeast(0) + 0.78f) * rowHeight
         }
 
         rows.forEachIndexed { index, line ->
@@ -895,6 +915,13 @@ private fun rosetteRadius(rowHeight: Float): Float = rowHeight * 0.245f
 // mushaf to the measure at today's type, 0.0856, which sits inside the print's own range.
 // The 0.09 it replaces was our guess and the deviation, not the print's floor.
 internal const val WORD_GAP_FLOOR = 0.0559f
+
+/**
+ * How far above its row's ink centre an ayah medallion's centre sits, as a share of the
+ * pitch. Measured on the print's page 1 over its seven rows: 14, 24, 20, 18.5, 14.5 and
+ * 19.5px above the row's ink centre on a 106.5px pitch, mean 19px, 0.18 of the pitch.
+ */
+internal const val MARKER_RAISE = 0.18f
 
 /** The floor a single overflowing line may be closed to, on its own gaps only. */
 internal const val HARD_WORD_GAP_FLOOR = 0.03f
@@ -1137,22 +1164,33 @@ private fun DrawScope.drawLine(
             // bidi algorithm reorders the arcs and the number depending on the text around
             // them, which put the number outside its arcs on some lines; placed by hand the
             // number is always between them and centred.
-            // The pair sits on the row's own ink centre. It used to hang at a fixed share
-            // of the type size above the baseline, which put it half a row above its words
-            // and read as a marker floating between two rows.
-            val opticalCentre = rowInkCentre
+            // The pair sits ON the line, not under it: its centre is the row's ink centre
+            // raised by the share of the pitch the print puts its medallion above that
+            // centre. Measured on the print's own page 1 over seven rows: the medallion's
+            // centre is 14 to 24px above its row's ink centre on a 106.5px pitch, mean 19px,
+            // which is 0.18 of the pitch. Without that raise the number hangs in the lower
+            // half of the line, which is what the reader was seeing.
+            val opticalCentre = rowInkCentre - rowHeight * MARKER_RAISE
             val arcInk = 1.163f    // the ornate pair's ink height, in em, in this face
             val digitInk = 0.662f  // an Arabic-Indic digit's ink height, in em
             // The pair is sized from the slot, which is the print's own share of the pitch,
             // rather than from the type size: the size that makes the pair's ink fill the
             // slot is measured here at a reference size and scaled.
-            val roomInSlot = (slot - 2f * rowHeight * WORD_GAP_FLOOR).coerceAtLeast(rowHeight * 0.1f)
+            // It fills the slot EDGE TO EDGE now, where it used to leave a word-gap floor
+            // clear on each side. The slot is room the line has already given up, and the
+            // clearance either side of the medallion is the line's own word gap, which is
+            // still kept: a line never draws its medallion against a word. Filling it is
+            // what makes both the ornament and the number inside it readable at phone size.
+            val roomInSlot = slot
             val refEm = 100f
             val refDigitEm = (arcInk * refEm * 0.50f) / digitInk
             val refArc = inkRectOf("\uFD3E", refEm)
             val refDigit = inkRectOf(digits, refDigitEm)
             val refWidth = refArc.width() + refArc.width() + refDigit.width()
-            val emArc = (refEm * roomInSlot / refWidth.toFloat().coerceAtLeast(1f)).coerceAtMost(sizePx)
+            // No cap against the type size: the pair's size is the slot's, and the slot is
+            // already the print's share of the pitch, so a cap could only make a medallion
+            // smaller than the room its own line reserved for it.
+            val emArc = refEm * roomInSlot / refWidth.toFloat().coerceAtLeast(1f)
             val pairHeight = arcInk * emArc
             val emDigit = (pairHeight * 0.50f) / digitInk
             val arcLayout = measurer.measure(
@@ -1172,18 +1210,23 @@ private fun DrawScope.drawLine(
             // its arcs. Centring the ink on the ink is what the print does.
             val arcInkRect = inkRectOf("\uFD3E", emArc)
             val arcInkRectEnd = inkRectOf("\uFD3F", emArc)
-            // How far the pair's ink reaches past the ink of the words on its own row: the
-            // measure of whether a marker sits on its line or floats between two of them.
+            // How far the pair's ink reaches past its own row's BOX: the measure of whether
+            // a marker sits on its line or has been pushed into the row above or below.
+            // Measured against the row's box rather than the row's ink, because the marker
+            // is deliberately raised above the words' ink centre and a tall pair therefore
+            // rises above the tallest diacritic on its line without leaving the line.
             val pairInkH = maxOf(arcInkRect.height(), arcInkRectEnd.height()).toFloat()
+            val rowBoxTop = baseline - rowHeight * 0.78f
+            val rowBoxBottom = baseline + rowHeight * 0.22f
             val stickOut = maxOf(
-                (baseline + rowInkTop) - (opticalCentre - pairInkH / 2f),
-                (opticalCentre + pairInkH / 2f) - (baseline + rowInkBottom)
+                rowBoxTop - (opticalCentre - pairInkH / 2f),
+                (opticalCentre + pairInkH / 2f) - rowBoxBottom
             )
             if (stickOut > markerWorstOffset) markerWorstOffset = stickOut
             var digitEm = emDigit
             var digitInkRect = inkRectOf(digits, digitEm)
             // The pair may not run into its neighbours: it is held inside its own slot.
-            val room = slot - 2f * rowHeight * WORD_GAP_FLOOR
+            val room = slot
             val inkTotal = arcInkRect.width() + arcInkRectEnd.width() + digitInkRect.width()
             if (inkTotal > room && inkTotal > 0f) {
                 val forDigit = (room - arcInkRect.width() - arcInkRectEnd.width()).coerceAtLeast(1f)

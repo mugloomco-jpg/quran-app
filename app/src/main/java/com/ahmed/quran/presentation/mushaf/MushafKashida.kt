@@ -17,6 +17,23 @@ private val NON_JOINING = setOf(
     '\u0629', '\u0649', '\u0621'                       // ta marbuta, alif maqsura, hamza
 )
 
+/** The alef family: alef, alef with hamza above and below, alef with madda, alef wasla. */
+private val ALEF_FAMILY = setOf('\u0627', '\u0623', '\u0625', '\u0622', '\u0671')
+
+/**
+ * True when an elongation at this point would pull apart letters the script joins into one
+ * glyph of its own.
+ *
+ * Lam followed by alef is the lam-alef ligature: it is ONE shape, and a tatweel between the
+ * two letters draws a stretched lam with a separate alef beside it, which reads as two lams.
+ * The same goes for the lam-lam-heh of the Divine name. This is what put two lams in every
+ * "فلا" and every "إلا" in the mushaf: the elongation was offered between the lam and the
+ * alef because both are letters and the lam joins forward. The canonical text was never
+ * wrong, and the face shapes the ligature correctly; the drawn string was wrong.
+ */
+private fun breaksLigature(before: Char, after: Char): Boolean =
+    before == '\u0644' && (after in ALEF_FAMILY || after == '\u0644' || after == '\u0647')
+
 private fun isMark(c: Char): Boolean = when (c) {
     in '\u064B'..'\u065F', in '\u0610'..'\u061A', in '\u06D6'..'\u06ED', '\u0670', '\u0640' -> true
     else -> false
@@ -38,7 +55,9 @@ internal fun kashidaSites(word: String): List<Int> {
         if (!isArabicLetter(c)) { i++; continue }
         var j = i + 1
         while (j < word.length && isMark(word[j])) j++
-        if (j < word.length && isArabicLetter(word[j]) && c !in NON_JOINING) sites.add(j)
+        if (j < word.length && isArabicLetter(word[j]) && c !in NON_JOINING &&
+            !breaksLigature(c, word[j])
+        ) sites.add(j)
         i = j
     }
     return sites

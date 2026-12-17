@@ -80,4 +80,109 @@ class MushafKashidaTest {
         assertTrue("no word offered an elongation site", sitesTotal > 0)
         assertEquals("every line was checked", 8820, all.size)
     }
+
+    /**
+     * The lam-alef ligature, over every word of every page.
+     *
+     * Lam followed by alef is one glyph. An elongation inserted between the two letters
+     * draws a stretched lam with a separate alef beside it, which the reader sees as two
+     * lams - the fault he found in "فلا" and "إلا" and everywhere else. This walks the whole
+     * book and checks two things on every word: no site is offered between a lam and an
+     * alef (or inside the Divine name), and no string the drawing can produce contains a
+     * lam, a tatweel and an alef in that order. It also counts the occurrences, so the size
+     * of the problem is a number and not an impression.
+     */
+    @Test
+    fun noElongationBreaksLamAlef() {
+        var words = 0
+        var lamAlef = 0
+        var lamAlefWords = 0
+        var sitesBetweenLamAndAlef = 0
+        var drawnWithLamAlef = 0
+        val pagesWithLamAlef = HashSet<Int>()
+        for ((page, wordsInLine) in lines()) {
+            for (w in wordsInLine) {
+                words++
+                val here = countLamAlef(w)
+                if (here > 0) {
+                    lamAlef += here
+                    lamAlefWords++
+                    pagesWithLamAlef.add(page)
+                }
+                val sites = kashidaSites(w)
+                for (pos in sites) {
+                    if (breaksLamAlef(w, pos)) {
+                        sitesBetweenLamAndAlef++
+                        throw AssertionError(
+                            "page $page: an elongation site sits between a lam and an alef in «$w»"
+                        )
+                    }
+                }
+                if (sites.isEmpty()) continue
+                for (count in 1..sites.size * 3) {
+                    val drawn = withKashida(w, sites, count)
+                    if (countLamAlefBrokenByTatweel(drawn)) {
+                        drawnWithLamAlef++
+                        throw AssertionError(
+                            "page $page: the drawn word «$drawn» pulls a lam-alef apart"
+                        )
+                    }
+                }
+            }
+        }
+        println(
+            "lam-alef check: words=$words lamAlef=$lamAlef lamAlefWords=$lamAlefWords " +
+                "pages=${pagesWithLamAlef.size} sitesBetweenLamAndAlef=$sitesBetweenLamAndAlef " +
+                "drawnWithLamAlef=$drawnWithLamAlef"
+        )
+        assertEquals("every page that carries a lam-alef was checked", 602, pagesWithLamAlef.size)
+        assertEquals("no site may sit between a lam and an alef", 0, sitesBetweenLamAndAlef)
+        assertEquals("no drawn word may pull a lam-alef apart", 0, drawnWithLamAlef)
+        assertTrue("the book must contain lam-alef: found $lamAlef", lamAlef > 4000)
+    }
+
+    /** How many lam-alef ligatures [word] carries, marks between the two letters ignored. */
+    private fun countLamAlef(word: String): Int {
+        var n = 0
+        var i = 0
+        while (i < word.length) {
+            if (word[i] != '\u0644') { i++; continue }
+            var j = i + 1
+            while (j < word.length && isMark(word[j])) j++
+            if (j < word.length && word[j] in ALEF_FAMILY) n++
+            i = j
+        }
+        return n
+    }
+
+    /** True when [pos] in [word] sits between a lam and an alef. */
+    private fun breaksLamAlef(word: String, pos: Int): Boolean {
+        var i = pos - 1
+        while (i >= 0 && isMark(word[i])) i--
+        return i >= 0 && word[i] == '\u0644' && pos < word.length && word[pos] in ALEF_FAMILY
+    }
+
+    /** True when [drawn] holds a lam, then only marks and tatweel, then an alef. */
+    private fun countLamAlefBrokenByTatweel(drawn: String): Boolean {
+        var i = 0
+        while (i < drawn.length) {
+            if (drawn[i] != '\u0644') { i++; continue }
+            var j = i + 1
+            var sawTatweel = false
+            while (j < drawn.length && (isMark(drawn[j]) || drawn[j] == '\u0640')) {
+                if (drawn[j] == '\u0640') sawTatweel = true
+                j++
+            }
+            if (sawTatweel && j < drawn.length && drawn[j] in ALEF_FAMILY) return true
+            i = j
+        }
+        return false
+    }
+
+    private val ALEF_FAMILY = setOf('\u0627', '\u0623', '\u0625', '\u0622', '\u0671')
+
+    private fun isMark(c: Char): Boolean = when (c) {
+        in '\u064B'..'\u065F', in '\u0610'..'\u061A', in '\u06D6'..'\u06ED', '\u0670', '\u0640' -> true
+        else -> false
+    }
 }
