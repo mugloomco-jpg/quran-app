@@ -70,6 +70,17 @@ tap_desc() {
   return 1
 }
 
+# A fresh start before each page: after a jump the reader's bar can stay hidden and the
+# index is then unreachable, which is what made the 1.0.10 run photograph the wrong pages.
+restart_app() {
+  adb shell am force-stop com.ahmed.quran >/dev/null 2>&1
+  sleep 2
+  adb shell am start -n com.ahmed.quran/.MainActivity >/dev/null 2>&1
+  sleep 9
+  tap_text "المصحف"
+  sleep 8
+}
+
 # The reader hides its bar; a tap on the page brings it back and the next tap hides it.
 ensure_chrome() {
   local i
@@ -85,6 +96,7 @@ ensure_chrome() {
 # The index lists all 114 surahs, so the one wanted is often below the fold: scroll until
 # its row is on screen, then tap it.
 open_surah() {
+  restart_app
   ensure_chrome
   tap_desc "الفهرس"
   sleep 3
