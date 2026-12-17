@@ -756,3 +756,71 @@ figure reading 0.0 MB on a screen the reader looks at. It walks `files/audio` no
 reports what is on disk, and it is re-read whenever the set of downloaded surahs changes.
 Checked on the emulator: "المساحة المستخدمة: 80.1 ميجابايت" with Al-Fatiha and Al-Imran
 on disk.
+
+
+## 17 Dec, 17:40: the lam-alef, the medallion on the line, and the Fatiha page filled
+
+He found three faults in one pass. All three are in the drawing, not the text.
+
+### The lam-alef was pulled apart by our own kashida
+
+He saw two lams in every "فلا" and "إلا". The canonical text is right: every lam-alef in
+pages.json is a plain lam, its marks and a plain alef, with no presentation forms anywhere
+in the book and no ZWJ or ZWNJ, and the face shapes the ligature on its own.
+
+`kashidaSites` offered an elongation site after ANY letter that joins forward, and a lam
+joins forward, so it offered one between the lam and the alef. A tatweel inserted there
+breaks the mandatory ligature: the drawn string is lam + tatweel + alef, which renders as a
+stretched lam with a separate alef beside it. The same rule allowed a tatweel inside the
+lam-lam-heh of the Divine name. No site is offered in either place now.
+
+Counted over all 604 pages: 4,658 lam-alef ligatures in 4,653 words on 602 pages. 269 of
+those words are written by the Uthmani text itself with a tatweel before the alef, as the
+base for the small hamza (وَبِـٱلْـَٔاخِرَةِ on page 2); that is the text's own
+decomposition and is counted separately.
+
+`MushafKashidaTest.noElongationBreaksLamAlef` walks every word of every page (77,429
+words), counts every lam-alef, asserts no site sits between a lam and an alef, and asserts
+no drawn string can contain lam + tatweel + alef at any elongation count. Result:
+sitesBetweenLamAndAlef=0, drawnWithLamAlef=0, sourceDecomposed=269. It proves the drawn
+string, not the pixels; the render is the other half.
+
+### The ayah medallion: bigger, and on the line
+
+It fills its slot edge to edge now, where it used to leave a word-gap floor clear on each
+side - the clearance either side of it is the line's own word gap, which is still kept - so
+the ornament and the number inside it are about a third bigger. Its centre is the row's ink
+centre raised by 0.18 of a normal pitch, the share the print's page 1 puts its medallion
+above that centre (measured over its seven rows: 14 to 24px on a 106.5px pitch).
+
+It is sized from a NORMAL page's pitch, not the page's own: the display page spreads seven
+lines over the whole text area, and a medallion sized from that pitch came out half again
+as tall as the print's and floated above its line.
+
+The print draws the same medallion on every page - 52px on a 2160px page, 0.024 of the
+height, which is 0.49 of a normal pitch. That is the rule now.
+
+### Page 1: the band lifted, the Fatiha filling the page
+
+The band sat at 0.306 of the page height, leaving a third of the paper empty above it. It
+sits at the top of the frame like every other page now. The Fatiha's pitch is the text area
+shared over its own seven rows, so the page is filled from the band to the foot, and the
+display size grows until the widest line reaches the measure - about a third bigger than
+before, and that is the ceiling, because a larger size runs the widest Fatiha line past the
+margin. The block starts at the band's foot, placed from the ink of its first line (the
+basmala is set at the body size, so its ink sits differently in its row).
+
+The size cap is closed on the line's INK span, not its advances: the first render put the
+widest line's ink 21px past the right frame rule, because a centred line is placed by its
+ink and a final letter overhangs its box.
+
+Run 50090044912 at 9319d89: violations 0, pagesOverTopRule 0, pagesOverBottomRule 0,
+worstRuleOverhangPx -14, unplaceableLineCount 0, linesSqueezed 214, shortRowsOther 3,
+markers 6,236 worst offset 0, none off their row, minGapShare 0.0462, fitLoadMax 0.988241,
+ceilingRatio 0.03946.
+
+Still open, his call: a three-digit number inside the ornate pair is squatter than a
+one-digit one, because the brackets take most of the slot's width and the number must fit
+between them (page 1's medallions are 50px tall, page 221's 31px). Equal sizes need either
+the print's disc-shaped medallion or a wider slot, and a wider slot re-fits every line of
+all 604 pages.
