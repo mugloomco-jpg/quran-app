@@ -824,3 +824,13 @@ one-digit one, because the brackets take most of the slot's width and the number
 between them (page 1's medallions are 50px tall, page 221's 31px). Equal sizes need either
 the print's disc-shaped medallion or a wider slot, and a wider slot re-fits every line of
 all 604 pages.
+
+### The medallion's raise, corrected the same evening
+
+The 0.18-of-the-pitch raise above was the print's own placement, and at the size he approved
+it put the brackets above the text: he asked for them "exactly in the middle of the words, on
+the same line". MARKER_RAISE is 0 now and the optical centre is the ink centre of the row the
+medallion closes. Measured on run 50093670648 at 686b43c: page 1's row ink centres 343.5,
+629.0, 942.5, 1245.5, 1539.5, 1846.0, 2144.5 against medallion centres 342.5, 629, 943.5,
+944.5 ... within 1-2px on every line; page 221 row 705.5 against 705, row 957.5 against 958.
+The size was not touched. Every other figure is unchanged.
