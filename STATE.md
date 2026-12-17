@@ -672,7 +672,55 @@ the same relationship.
 
 ### Still open on page 1
 
-Its ayah medallions sit above or below their lines instead of inline on the baseline, and the
-display page's verses break where the print's do but read as though they do not because the
-medallions are not in the line. That is the next job, on Main's word, and it is page 1's own
-geometry - the other 603 pages do not have the problem.
+Its ayah medallions sat above or below their lines instead of inline on the baseline, and the
+display page's verses broke where the print's do but read as though they did not because the
+medallions were not in the line. Fixed on 17 Dec; the account is below.
+
+## 17 Dec, 10:05: the ayah marker was placed by its box, not by its ink
+
+The reader rejected page 1 twice on the same two things: the ayah numbers sit off the baseline,
+and the verses break across lines instead of each verse sitting on one line with its marker on
+it. The second is the first: the display page's breaks are the print's own (see below), and with
+the medallions hanging under their lines the eye cannot see where a verse ends.
+
+`drawText` puts the top-left corner of a layout BOX on the page. A run's ink does not start
+there: it starts one `firstBaseline` below it. The words have always been drawn as
+`baseline - layout.firstBaseline`; the marker path drew each of its three parts (two ornate
+arcs and the number between them) at `centreY - (rect.top + rect.bottom) / 2`, which is the
+box's top, so every marker was drawn one firstBaseline too low.
+
+Measured on the render before the fix, on page 1: the seven markers sat 43, 47, 51, 54, 58 and
+66px BELOW their row's baseline, against a row ink centre about 20px above it. It also
+displaced the three parts by different amounts - a smaller em has a smaller firstBaseline - so
+the number sat about 15px above its own arcs. That is the "numbers under the line" the reader
+was describing.
+
+After the fix, measured the same way on the new render: every marker's ink centre lands on its
+own row's ink centre, 0 to 1px. Per row, marker centre against row ink centre: 1048/1048.5,
+1171.5/1171.5, 1313/1313 (two markers on that row), 1446.5/1445.5, 1572.5/1572.5, 1839.5/1839.5.
+The horizontal placement is untouched: the marker still takes its own slot at the left of the
+word it closes, with 11-15px to that word and 30-32px to the next. Page 221's markers moved up
+31px with their x positions identical to the previous render.
+
+The line-fit figures are unchanged, because the slot, the type size and the gap floors are:
+violations 0, pagesOverTopRule 0, pagesOverBottomRule 0, worstRuleOverhangPx -14,
+unplaceableLineCount 0, linesSqueezed 232, shortRowsOther 3, minGapShare 0.046755,
+fitLoadMax 0.988241, ceilingRatio 0.03946.
+
+### The verse breaks are the print's
+
+Page 1's data breaks the Fatiha exactly where the Madani print does: verse 3 and verse 4 share
+a line, verse 5 ends mid-line with verse 6 starting after it, verse 6 ends mid-line 5. Compared
+line by line against the print's own page 1, the breaks and the marker positions match. So a
+one-verse-per-line page would be a departure from the print, not a repair of it, and it is not
+made here.
+
+### Still open: the medallion itself is smaller than the print's
+
+The print's medallion is a filled ornament 0.49 of the line pitch across, edge to edge of its
+slot, with the number set inside it large enough to read. Ours is the ornate pair U+FD3E/FD3F,
+sized to the room left in a slot that is 0.49 of the pitch less the word-gap clearance, so its
+ink is about 0.38 of the pitch - three quarters of the print's. A one-digit number fills it;
+a three-digit one is squeezed to a few pixels because the two arcs take most of the width.
+Changing that means either drawing the medallion as the print's disc or widening the slot,
+and widening the slot re-fits every line of all 604 pages. Both are Main's call.
