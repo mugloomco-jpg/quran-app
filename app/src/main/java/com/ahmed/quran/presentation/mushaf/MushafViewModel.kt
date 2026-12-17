@@ -142,7 +142,7 @@ class MushafViewModel(
                 _message.value = "جاري تنزيل تلاوة $name"
                 val watcher = launch {
                     audio.observeDownload(reciter.id, ayah.surahNumber).collect { download ->
-                        if (download.state == DownloadState.DOWNLOADING) {
+                        if (download != null && download.state == DownloadState.DOWNLOADING) {
                             val percent = (download.progress * 100f).toInt()
                             _message.value = "جاري تنزيل تلاوة $name $percent٪"
                         }

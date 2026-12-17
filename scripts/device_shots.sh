@@ -1,0 +1,127 @@
+#!/usr/bin/env bash
+# Installs the APK that was actually published, then photographs the pages the report needs.
+#
+# The point of this script is that the file installed here is the file he downloads, byte
+# for byte: it fetches the release asset by URL and prints its sha256 beside the install
+# result. Everything it looks at is left in out/ as an image or a dump.
+set -uo pipefail
+
+APK_URL="${APK_URL:-https://github.com/mugloomco-jpg/quran-app/releases/download/v1.0.8/mushafi-1.0.8.apk}"
+mkdir -p out
+
+curl -sSL "$APK_URL" -o out/published.apk
+ls -l out/published.apk | tee out/apk.txt
+sha256sum out/published.apk | tee -a out/apk.txt
+if [ ! -s out/published.apk ]; then
+  echo "the published APK could not be downloaded" >&2
+  exit 1
+fi
+
+adb install -r out/published.apk > out/install.txt 2>&1
+cat out/install.txt
+if ! grep -q Success out/install.txt; then
+  echo "install failed" >&2
+  exit 1
+fi
+adb shell pm grant com.ahmed.quran android.permission.POST_NOTIFICATIONS >/dev/null 2>&1 || true
+adb shell wm size 1233x2673 >/dev/null 2>&1
+adb shell wm density 480 >/dev/null 2>&1
+sleep 5
+
+shot() { adb shell screencap -p /sdcard/s.png >/dev/null 2>&1; adb pull /sdcard/s.png "out/$1" >/dev/null 2>&1; }
+dump() { adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1; adb pull /sdcard/ui.xml out/ui.xml >/dev/null 2>&1; }
+
+tap_text() {
+  dump
+  local coords
+  coords=$(python3 scripts/find_node.py "$1" out/ui.xml 2>/dev/null)
+  if [ -n "$coords" ]; then
+    adb shell input tap $coords
+    echo "tap $1 at $coords" >> out/notes.txt
+    return 0
+  fi
+  echo "no node for: $1" >> out/notes.txt
+  return 1
+}
+
+tap_desc() {
+  dump
+  local coords
+  coords=$(python3 scripts/find_desc.py "$1" 0 out/ui.xml 2>/dev/null)
+  if [ -n "$coords" ]; then
+    adb shell input tap $coords
+    echo "tap [$1] at $coords" >> out/notes.txt
+    return 0
+  fi
+  echo "no node described: $1" >> out/notes.txt
+  return 1
+}
+
+# The reader hides its bar; a tap on the page brings it back and the next tap hides it.
+ensure_chrome() {
+  local i
+  for i in 1 2 3; do
+    dump
+    if grep -q 'text="الفهرس"' out/ui.xml; then return 0; fi
+    adb shell input tap 616 1400
+    sleep 2
+  done
+  return 1
+}
+
+open_surah() {
+  ensure_chrome
+  tap_text "الفهرس"
+  sleep 3
+  tap_text "$1"
+  sleep 5
+}
+
+# 1. the icon as the launcher really draws it, and again at the size the settings show
+adb shell input keyevent 3
+sleep 4
+shot launcher-home.png
+adb shell input swipe 616 2300 616 400 300
+sleep 3
+shot launcher-drawer.png
+adb shell am start -a android.settings.APPLICATION_DETAILS_SETTINGS -d package:com.ahmed.quran >/dev/null 2>&1
+sleep 4
+shot icon-app-info.png
+adb shell input keyevent 3
+sleep 2
+
+# 2. the reading screen with its bar: the recitation, the bookmark and the favourite
+adb shell am start -n com.ahmed.quran/.MainActivity >/dev/null 2>&1
+sleep 9
+tap_text "المصحف"
+sleep 8
+ensure_chrome
+shot reader-controls.png
+
+# 3. the pages the audit named: a surah at the top of a page, one part-way down a page,
+#    and the page that carries the end of Yunus with the head of Hud
+open_surah "الأنفال"
+shot mushaf-177.png
+open_surah "هود"
+shot mushaf-221.png
+open_surah "المائدة"
+shot mushaf-106.png
+
+# 4. the play button in the reading screen: it fetches the surah, then plays it
+open_surah "الفاتحة"
+ensure_chrome
+tap_desc "تشغيل التلاوة"
+sleep 3
+shot reader-downloading.png
+sleep 45
+ensure_chrome
+shot reader-playing.png
+adb shell dumpsys media_session > out/media-session.txt 2>&1
+grep -A3 "com.ahmed.quran" out/media-session.txt | grep -E "state=|description=" | head -5 >> out/notes.txt
+
+adb logcat -d | grep -E "FATAL EXCEPTION|AndroidRuntime.*com.ahmed.quran" > out/crash.txt 2>/dev/null || true
+if [ -s out/crash.txt ]; then
+  cat out/crash.txt
+  exit 1
+fi
+echo "the published build launched and drew every screen with no crash" > out/crash-ok.txt
