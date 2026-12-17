@@ -1198,23 +1198,42 @@ private fun DrawScope.drawLine(
             val digitLeft = cx - digitW / 2f
             val arcLeft = digitLeft - leftW
             val arcRight = digitLeft + digitW
+            val digitLayout = measurer.measure(
+                AnnotatedString(digits),
+                TextStyle(fontFamily = family, fontSize = digitEm.toSp(), color = palette.marker)
+            )
             // Vertically, each run's ink is centred on the pair's optical centre.
-            fun inkTopLeft(x: Float, rect: android.graphics.Rect, centreY: Float): Offset =
-                Offset(x - rect.left, centreY - (rect.top + rect.bottom) / 2f)
-            drawText(
-                textLayoutResult = arcLayout,
-                topLeft = inkTopLeft(arcLeft, arcInkRect, opticalCentre)
+            //
+            // `drawText` places the top-left corner of a layout BOX, and a box's top is not
+            // its ink: the first baseline sits one firstBaseline below the box's top, so the
+            // ink of a run drawn at y starts at y + firstBaseline + rect.top. Without that
+            // term every part of the marker was drawn one firstBaseline too LOW - 45 to 65px
+            // on page 1, which is what the reader saw as the ayah numbers sitting under the
+            // line instead of in it. It also displaced the three parts by different amounts,
+            // because a smaller em has a smaller firstBaseline: the number, set at about half
+            // the pair's height, was left ~15px above its arcs. Measured on the render before
+            // this line: markers centred 43 to 66px below their row's baseline, and the
+            // number 15px above the pair's ink centre.
+            fun inkTopLeft(
+                x: Float,
+                rect: android.graphics.Rect,
+                layout: androidx.compose.ui.text.TextLayoutResult,
+                centreY: Float
+            ): Offset = Offset(
+                x - rect.left,
+                centreY - (rect.top + rect.bottom) / 2f - layout.firstBaseline
             )
             drawText(
-                textLayoutResult = measurer.measure(
-                    AnnotatedString(digits),
-                    TextStyle(fontFamily = family, fontSize = digitEm.toSp(), color = palette.marker)
-                ),
-                topLeft = inkTopLeft(digitLeft, digitInkRect, opticalCentre)
+                textLayoutResult = arcLayout,
+                topLeft = inkTopLeft(arcLeft, arcInkRect, arcLayout, opticalCentre)
+            )
+            drawText(
+                textLayoutResult = digitLayout,
+                topLeft = inkTopLeft(digitLeft, digitInkRect, digitLayout, opticalCentre)
             )
             drawText(
                 textLayoutResult = arcLayoutEnd,
-                topLeft = inkTopLeft(arcRight, arcInkRectEnd, opticalCentre)
+                topLeft = inkTopLeft(arcRight, arcInkRectEnd, arcLayoutEnd, opticalCentre)
             )
         }
     }
