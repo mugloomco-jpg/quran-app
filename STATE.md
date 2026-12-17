@@ -848,3 +848,36 @@ the tightest rows, where it left about 9px before. It does not touch.
 Every fit figure is unchanged from the previous render - violations 0, unplaceable 0,
 linesSqueezed 214, minGapShare 0.04617 at page 1 row 2, worstRuleOverhangPx -14 - which is the
 point of paying for the growth this way. Run 50116183827 at f6f4b53.
+
+### The number itself, bigger
+
+He asked for the digits bigger with the bracket left alone. The cause of their smallness was in
+how the number was drawn: as one string, on the face's own advances, whose gaps are as wide as
+the digits are. A three-digit number therefore spent as much width on two gaps as on three
+digits, and the pair was then cut down to whatever width the ornament left over. So when the
+ornament grew 12%, the number lost exactly that width and came out at half its height - page 1's
+digits fell from 26px tall to 13px. That was ours.
+
+The fix: each digit is placed by its own ink with a gap of 0.04 of the pair's height, and the
+number is sized from the pair's height (tallest digit 0.46 of the pair's ink height) and cut only
+by the room between the arcs' ink. `MARKER_DIGIT_SHARE`, `MARKER_DIGIT_GAP`, `MARKER_LENS_SHARE`.
+
+Page 1: digits 13-16px tall and 8-12 wide become 17-21 tall and 11-14 wide. Page 221's ١٠٧: ١
+12 to 15 tall, ٧ 9 to 15, and the run 28 to 24 wide, so it reads as one number.
+
+The ornament is untouched, verified on the pixels: the medallion's ink is still 62-65px wide on
+page 1 and 62-63 on page 221, the arcs the same size as the approved ones. This is the largest
+number that keeps air: at 1.85x (digits 15 wide, 24 tall) page 1's ٢ ran into the ornament's ink,
+so it was backed off. 1-2px of air is what is left at the render's scale (1.5x the print page).
+There is no more room inside the pair: the hollow between the crescents is 9-10px wide at its
+narrowest on page 1, and the number sits in that hollow.
+
+Page 221 is capped differently: its brackets are 34px tall against 59 on page 1, because the
+ornament is sized from the number's width and a third digit shrinks the brackets themselves. That
+is why three-digit numbers were the squattest, and why they grow 1.25x here while page 1 grows
+about 1.4. More would need bigger brackets on those rows or a wider slot, and a wider slot re-fits
+every line of the book.
+
+Nothing line-level moved: violations 0, unplaceable 0, linesSqueezed 214, minGapShare 0.04617 at
+page 1 row 2, worstRuleOverhangPx -14, markers 6,236 worst offset 0. Commit 6940858, run
+50121213556.
