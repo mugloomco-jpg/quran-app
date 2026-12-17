@@ -99,6 +99,7 @@ class MushafKashidaTest {
         var lamAlefWords = 0
         var sitesBetweenLamAndAlef = 0
         var drawnWithLamAlef = 0
+        var sourceDecomposed = 0
         val pagesWithLamAlef = HashSet<Int>()
         for ((page, wordsInLine) in lines()) {
             for (w in wordsInLine) {
@@ -119,9 +120,16 @@ class MushafKashidaTest {
                     }
                 }
                 if (sites.isEmpty()) continue
+                // A few words are written by the Uthmani text itself with a tatweel where a
+                // lam would otherwise meet an alef, as the base the small hamza sits on
+                // («وَبِـٱلْـَٔاخِرَةِ» on page 2). That decomposition is the text's, not the
+                // drawing's, so the check holds the drawing to it rather than against it: a
+                // drawn word may not contain MORE of them than the canonical word does.
+                val brokenInSource = if (countLamAlefBrokenByTatweel(w)) 1 else 0
+                if (brokenInSource > 0) sourceDecomposed++
                 for (count in 1..sites.size * 3) {
                     val drawn = withKashida(w, sites, count)
-                    if (countLamAlefBrokenByTatweel(drawn)) {
+                    if (countLamAlefBrokenByTatweel(drawn) > brokenInSource) {
                         drawnWithLamAlef++
                         throw AssertionError(
                             "page $page: the drawn word «$drawn» pulls a lam-alef apart"
@@ -133,7 +141,7 @@ class MushafKashidaTest {
         println(
             "lam-alef check: words=$words lamAlef=$lamAlef lamAlefWords=$lamAlefWords " +
                 "pages=${pagesWithLamAlef.size} sitesBetweenLamAndAlef=$sitesBetweenLamAndAlef " +
-                "drawnWithLamAlef=$drawnWithLamAlef"
+                "drawnWithLamAlef=$drawnWithLamAlef sourceDecomposed=$sourceDecomposed"
         )
         assertEquals("every page that carries a lam-alef was checked", 602, pagesWithLamAlef.size)
         assertEquals("no site may sit between a lam and an alef", 0, sitesBetweenLamAndAlef)

@@ -735,6 +735,39 @@ fun MushafPageView(
                 fitted *= 0.97f
                 guard++
             }
+            // Width was capped on the line's ADVANCES, and a centred line is placed by its
+            // INK: a word's last letter overhangs the box it is measured in, so the ink of the
+            // widest line ran 21px past the frame rule on the first render of the enlarged
+            // page. The cap is closed on the ink span now, the same figure the drawing uses.
+            fun lineInkSpan(line: MushafLine, px: Float): Float {
+                val st = wordStyle(px, mushafFont)
+                val sp = spaceWidth(measurer, st)
+                val slotHere = rosetteSlot(rowHeight)
+                val words = lineWords(line)
+                var x = 0f
+                var minInk = Float.MAX_VALUE
+                var maxInk = -Float.MAX_VALUE
+                words.forEachIndexed { i, w ->
+                    val layout = measurer.measure(AnnotatedString(w.text), st)
+                    val ink = WordInk.measure(layout, px)
+                    minInk = minOf(minInk, x + ink.left)
+                    maxInk = maxOf(maxInk, x + ink.right)
+                    x += layout.size.width.toFloat()
+                    if (w.markerAfter != null) {
+                        x += slotHere
+                        maxInk = maxOf(maxInk, x)
+                    }
+                    if (i < words.size - 1) x += sp
+                }
+                return if (maxInk > minInk) maxInk - minInk else 0f
+            }
+            var inkGuard = 0
+            while (inkGuard < 8 && fitted > rowHeight * 0.30f) {
+                val widestSpan = content.maxOf { lineInkSpan(it, fitted) }
+                if (widestSpan <= available || widestSpan <= 0f) break
+                fitted *= (available / widestSpan) * 0.998f
+                inkGuard++
+            }
             sizePx = fitted
         }
         val style = wordStyle(sizePx, mushafFont)
