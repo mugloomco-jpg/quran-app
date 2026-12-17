@@ -979,10 +979,11 @@ internal const val MARKER_DIGIT_GAP = 0.04f
  * How far a digit may stand past the arcs' ink edge and still clear their ink, as a share of the
  * arcs' own ink width. The pair is two crescents, and its inner edge at mid height is the
  * narrowest point of the hollow a digit sits in: above and below that the arcs curve away, so a
- * digit's shoulders can pass their ink edge. Measured on the render at 0.12: a digit set to it
- * leaves 1px of air, and at 0.25 its shoulders run into the crescents' arms.
+ * digit's shoulders can pass their ink edge. Measured on the render: at 0.12 a digit's ink came
+ * within 1px of an arc's ink and one number touched it outright, so the hollow is worth 0.05 and
+ * no more; the room that leaves goes into the number's own size instead.
  */
-internal const val MARKER_LENS_SHARE = 0.12f
+internal const val MARKER_LENS_SHARE = 0.05f
 
 /**
  * How far above its row's ink centre an ayah medallion's centre sits, as a share of the
