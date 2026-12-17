@@ -666,7 +666,7 @@ fun MushafPageView(
         // The pitch the ayah medallions are drawn at: the pitch a normal page of this book
         // has, not the display page's. The print's medallion is the same size on every page.
         val markerPitch = minOf(h * 0.049f, area / usedRows)
-        var blockTop = if (page.number == 1 || startAtBandFoot) {
+        var blockTop = if (page.number == 1) {
             // Placed below, once the display size is known: the block starts at the band's
             // foot, and where that is depends on the height of the first line's ink.
             textTop
