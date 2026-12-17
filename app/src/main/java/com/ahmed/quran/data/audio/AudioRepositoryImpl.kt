@@ -117,8 +117,21 @@ class AudioRepositoryImpl(
             }
         }
 
+    /**
+     * What the recitation actually occupies on disk, walked from the files themselves.
+     *
+     * It used to sum the `bytes` column of the download table, and the screen read it once
+     * when it opened. A surah downloaded after that left the figure reading 0.0 MB while the
+     * recitation played, which is the app telling the reader something untrue about his own
+     * phone. The files are the record of what is on the phone: a half-written .part and a
+     * file left behind by a failed row are space too, so they count.
+     */
     override suspend fun totalBytesUsed(): Long = withContext(dispatchers.io) {
-        downloadDao.totalBytes()
+        val root = File(context.filesDir, "audio")
+        if (!root.exists()) return@withContext 0L
+        var total = 0L
+        root.walkTopDown().forEach { file -> if (file.isFile) total += file.length() }
+        total
     }
 
     private suspend fun runDownload(reciter: Reciter, surahNumber: Int) {

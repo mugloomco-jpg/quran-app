@@ -60,7 +60,7 @@ tap_text() {
 tap_desc() {
   dump_ui
   local coords
-  coords=$(python3 scripts/find_desc.py "$1" out/ui.xml || true)
+  coords=$(python3 scripts/find_desc.py "$1" "${2:-0}" out/ui.xml || true)
   if [ -n "$coords" ]; then
     echo "tap [$1] at $coords" | tee -a out/notes.txt
     adb shell input tap $coords
@@ -98,20 +98,32 @@ sleep 4
 # 3. the recitation screen: download Al-Fatiha, then start it
 tap_text "التلاوة" && sleep 8 && shot release-audio.png
 dump_ui && cp out/ui.xml out/ui-audio.xml
+# Al-Fatiha is seven ayahs and finishes inside the lock, which leaves the later reads
+# showing a clean end rather than a running player. Al-Baqarah is downloaded as well and
+# played instead, so the recitation is still going when the screen goes off and when it
+# is read again well after the lock.
 tap_nth "تحميل" 0
-for i in $(seq 1 24); do
+sleep 4
+tap_nth "تحميل" 1
+for i in $(seq 1 60); do
   sleep 5
   dump_ui
-  if python3 scripts/find_node.py "تشغيل" out/ui.xml >/dev/null 2>&1; then
-    echo "download finished after $((i * 5))s" | tee -a out/notes.txt
+  ready=$(python3 scripts/find_desc.py "تشغيل" 1 out/ui.xml || true)
+  if [ -n "$ready" ]; then
+    echo "both surahs downloaded after $((i * 5))s" | tee -a out/notes.txt
     break
+  fi
+  one=$(python3 scripts/find_desc.py "تشغيل" 0 out/ui.xml || true)
+  if [ -z "$one" ]; then
+    echo "still downloading at $((i * 5))s" | tee -a out/notes.txt
   fi
 done
 dump_ui && cp out/ui.xml out/ui-after-download.xml
 shot release-audio-downloaded.png
-# "تشغيل" is the row's play button; the top bar's label "لم يبدأ التشغيل" also holds
-# the word and is not clickable, so the button is found by its exact description.
-tap_desc "تشغيل"
+# The second surah row's play button (Al-Baqarah). The top bar's label
+# "لم يبدأ التشغيل" also holds the word تشغيل and is not clickable, so the button is
+# found by its exact description.
+tap_desc "تشغيل" 1
 sleep 18
 shot release-playing.png
 
@@ -126,12 +138,12 @@ grep -A12 "pkg=com.ahmed.quran" out/notif-playing.txt | head -30 | tee -a out/no
 
 # 5. lock the screen and read the same things twice
 adb shell input keyevent 26
-sleep 20
+sleep 25
 shot release-locked.png
 adb shell dumpsys notification --noredact > out/notif-locked.txt
 adb shell dumpsys media_session > out/media-locked-1.txt
 adb shell dumpsys activity services com.ahmed.quran > out/service-locked.txt
-sleep 15
+sleep 30
 adb shell dumpsys media_session > out/media-locked-2.txt
 adb shell dumpsys notification --noredact > out/notif-locked-2.txt
 echo "--- our media session while locked, first ---" | tee -a out/notes.txt

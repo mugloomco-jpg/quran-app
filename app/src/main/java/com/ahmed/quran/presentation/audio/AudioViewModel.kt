@@ -3,6 +3,7 @@ package com.ahmed.quran.presentation.audio
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.ahmed.quran.data.audio.QuranPlayer
+import com.ahmed.quran.domain.model.DownloadState
 import com.ahmed.quran.domain.model.PlaybackSnapshot
 import com.ahmed.quran.domain.model.Reciter
 import com.ahmed.quran.domain.model.Surah
@@ -17,6 +18,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.map
@@ -59,10 +61,28 @@ class AudioViewModel(
     private val _message = MutableStateFlow<String?>(null)
     val message: StateFlow<String?> = _message.asStateFlow()
 
+    /** The downloaded surahs the storage figure was last worked out for. */
+    private var storageFor: List<Int> = emptyList()
+
     init {
         viewModelScope.launch {
             _selectedReciterId.value = settingsRepository.settings.first().reciterId
             refreshStorage()
+        }
+        // The figure has to follow the files. It used to be read once, when the screen
+        // opened, so a surah downloaded a moment later left it saying 0.0 MB while the
+        // recitation played. Every change in which surahs are downloaded re-reads the disk.
+        viewModelScope.launch {
+            downloads.collect { rows ->
+                val done = rows.values
+                    .filter { it.state == DownloadState.DOWNLOADED }
+                    .map { it.surahNumber }
+                    .sorted()
+                if (done != storageFor) {
+                    storageFor = done
+                    _storageBytes.value = audioRepository.totalBytesUsed()
+                }
+            }
         }
     }
 
