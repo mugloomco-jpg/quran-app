@@ -852,7 +852,9 @@ fun MushafPageView(
         // with a surah included; it is placed from the ink on both sides rather than from the
         // row's baseline, because on those pages the row below the basmala starts immediately
         // and a baseline placement let the basmala's ink run down into the line's diacritics.
-        val openingLineGap = h * (13f / 2673f)
+        // 13px is the painted clearance: the ink a text engine reports stops about 3px short
+        // of the pixels it antialiases out, so the placement asks for 9 and the page shows 13.
+        val openingLineGap = h * (9f / 2673f)
 
         rows.forEachIndexed { index, line ->
             val baseline = blockTop + index * rowHeight + rowHeight * 0.78f
