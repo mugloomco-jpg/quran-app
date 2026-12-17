@@ -647,6 +647,9 @@ fun MushafPageView(
         // text area shared over its own rows, so the Fatiha fills the page from the band to
         // the foot instead of sitting in the top half of it with a third of the paper empty.
         val rowHeight = if (page.number == 1) area / contentRows else minOf(h * 0.049f, area / usedRows)
+        // The pitch the ayah medallions are drawn at: the pitch a normal page of this book
+        // has, not the display page's. The print's medallion is the same size on every page.
+        val markerPitch = minOf(h * 0.049f, area / usedRows)
         var blockTop = if (page.number == 1) {
             // Placed below, once the display size is known: the block starts at the band's
             // foot, and where that is depends on the height of the first line's ink.
@@ -844,6 +847,7 @@ fun MushafPageView(
                     baseline = baseline,
                     sizePx = if (displayBasmala) bodySizePx else sizePx,
                     rowHeight = rowHeight,
+                    markerPitch = markerPitch,
                     family = mushafFont,
                     inkPaint = if (displayBasmala) bodyInkPaint else inkPaint,
                     space = if (displayBasmala) bodySpace else space,
@@ -1006,6 +1010,14 @@ private fun DrawScope.drawLine(
     rowHeight: Float,
     family: androidx.compose.ui.text.font.FontFamily,
     inkPaint: android.graphics.Paint,
+    /**
+     * The pitch the ayah marker is drawn at, which is not always this page's own pitch: the
+     * display page spreads seven lines over the whole text area, and a medallion sized from
+     * that pitch came out half again as tall as the print's and floated above its line. The
+     * print draws the same medallion on every page, about 0.024 of the page height, which is
+     * 0.49 of a normal pitch.
+     */
+    markerPitch: Float = rowHeight,
     space: Float,
     justify: Boolean,
     typeface: android.graphics.Typeface?,
@@ -1020,7 +1032,7 @@ private fun DrawScope.drawLine(
     if (available <= 0f) return null
 
     val radius = rosetteRadius(rowHeight)
-    val slot = rosetteSlot(rowHeight)
+    val slot = rosetteSlot(markerPitch)
     val markers = words.count { it.markerAfter != null }
     val inkStyle = style.copy(color = palette.ink)
 
@@ -1203,7 +1215,7 @@ private fun DrawScope.drawLine(
             // centre is 14 to 24px above its row's ink centre on a 106.5px pitch, mean 19px,
             // which is 0.18 of the pitch. Without that raise the number hangs in the lower
             // half of the line, which is what the reader was seeing.
-            val opticalCentre = rowInkCentre - rowHeight * MARKER_RAISE
+            val opticalCentre = rowInkCentre - markerPitch * MARKER_RAISE
             val arcInk = 1.163f    // the ornate pair's ink height, in em, in this face
             val digitInk = 0.662f  // an Arabic-Indic digit's ink height, in em
             // The pair is sized from the slot, which is the print's own share of the pitch,
