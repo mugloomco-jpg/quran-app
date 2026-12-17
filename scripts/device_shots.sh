@@ -44,6 +44,19 @@ tap_text() {
   return 1
 }
 
+tap_loose() {
+  dump
+  local coords
+  coords=$(python3 scripts/find_text_loose.py "$1" out/ui.xml 2>/dev/null)
+  if [ -n "$coords" ]; then
+    adb shell input tap $coords
+    echo "tap (loose) $1 at $coords" >> out/notes.txt
+    return 0
+  fi
+  echo "no loose node for: $1" >> out/notes.txt
+  return 1
+}
+
 tap_desc() {
   dump
   local coords
@@ -73,8 +86,8 @@ open_surah() {
   ensure_chrome
   tap_text "الفهرس"
   sleep 3
-  tap_text "$1"
-  sleep 5
+  tap_loose "$1"
+  sleep 6
 }
 
 # 1. the icon as the launcher really draws it, and again at the size the settings show
@@ -113,11 +126,26 @@ ensure_chrome
 tap_desc "تشغيل التلاوة"
 sleep 3
 shot reader-downloading.png
-sleep 45
+# The surah has to be fetched first, so wait for the app's own media session to say
+# PLAYING rather than guessing a sleep: up to three minutes, sampled every ten seconds.
+playing=0
+i=0
+while [ $i -lt 18 ]; do
+  adb shell dumpsys media_session > out/media-session.txt 2>&1
+  if grep -q "com.ahmed.quran" out/media-session.txt && grep -q "state=PLAYING" out/media-session.txt; then
+    playing=1
+    break
+  fi
+  sleep 10
+  i=$((i + 1))
+done
+echo "playback state after ${i} samples: playing=$playing" >> out/notes.txt
 ensure_chrome
 shot reader-playing.png
-adb shell dumpsys media_session > out/media-session.txt 2>&1
-grep -A3 "com.ahmed.quran" out/media-session.txt | grep -E "state=|description=" | head -5 >> out/notes.txt
+grep -A6 "com.ahmed.quran" out/media-session.txt | grep -E "state=|description=" | head -6 >> out/notes.txt
+if [ "$playing" = "0" ]; then
+  adb logcat -d | grep -iE "audio|download|exoplayer|media3" | tail -60 > out/playback-log.txt 2>&1 || true
+fi
 
 adb logcat -d | grep -E "FATAL EXCEPTION|AndroidRuntime.*com.ahmed.quran" > out/crash.txt 2>/dev/null || true
 if [ -s out/crash.txt ]; then
