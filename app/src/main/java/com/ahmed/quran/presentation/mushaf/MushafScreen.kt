@@ -955,10 +955,13 @@ internal const val WORD_GAP_FLOOR = 0.0559f
 
 /**
  * How far above its row's ink centre an ayah medallion's centre sits, as a share of the
- * pitch. Measured on the print's page 1 over its seven rows: 14, 24, 20, 18.5, 14.5 and
- * 19.5px above the row's ink centre on a 106.5px pitch, mean 19px, 0.18 of the pitch.
+ * pitch. Zero: the reader wants the bracket and its number exactly in the middle of the
+ * words it closes, on the same line, not lifted above them. The print's page 1 does set its
+ * medallion about 0.18 of the pitch above its row's ink centre, and that was tried - with
+ * the medallion at its old size it read as low, and at the size he approved it read as
+ * sitting above the text. Dead centre is what he asked for.
  */
-internal const val MARKER_RAISE = 0.18f
+internal const val MARKER_RAISE = 0f
 
 /** The floor a single overflowing line may be closed to, on its own gaps only. */
 internal const val HARD_WORD_GAP_FLOOR = 0.03f
@@ -1209,12 +1212,10 @@ private fun DrawScope.drawLine(
             // bidi algorithm reorders the arcs and the number depending on the text around
             // them, which put the number outside its arcs on some lines; placed by hand the
             // number is always between them and centred.
-            // The pair sits ON the line, not under it: its centre is the row's ink centre
-            // raised by the share of the pitch the print puts its medallion above that
-            // centre. Measured on the print's own page 1 over seven rows: the medallion's
-            // centre is 14 to 24px above its row's ink centre on a 106.5px pitch, mean 19px,
-            // which is 0.18 of the pitch. Without that raise the number hangs in the lower
-            // half of the line, which is what the reader was seeing.
+            // The pair sits ON the line: its optical centre is the ink centre of the row it
+            // closes, dead centre between the words. It was lifted above that centre for one
+            // round and the reader saw the brackets sitting above the text, so the lift is
+            // zero now and the number is level with the words it closes.
             val opticalCentre = rowInkCentre - markerPitch * MARKER_RAISE
             val arcInk = 1.163f    // the ornate pair's ink height, in em, in this face
             val digitInk = 0.662f  // an Arabic-Indic digit's ink height, in em
