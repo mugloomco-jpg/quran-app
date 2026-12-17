@@ -834,3 +834,17 @@ medallion closes. Measured on run 50093670648 at 686b43c: page 1's row ink centr
 629.0, 942.5, 1245.5, 1539.5, 1846.0, 2144.5 against medallion centres 342.5, 629, 943.5,
 944.5 ... within 1-2px on every line; page 221 row 705.5 against 705, row 957.5 against 958.
 The size was not touched. Every other figure is unchanged.
+
+### A little bigger, paid for out of the word gap
+
+He asked for the medallion "a bit bigger" with the centring kept. The room comes from the
+clearance either side of its slot, not from the measure: `MARKER_INK_GROWTH = 1.12` draws the
+ornament and its digits 12% larger than the slot the line reserved, so no line is re-fitted
+and nothing is squeezed. Page 1's ornament goes from 50 to 56px tall with its digit from 26 to
+29px; page 221's three-digit pair from 31 to 35px with digits from 13 to 15px. The cost is
+real and was reported: the medallion's ink now comes within about 5px of the word beside it on
+the tightest rows, where it left about 9px before. It does not touch.
+
+Every fit figure is unchanged from the previous render - violations 0, unplaceable 0,
+linesSqueezed 214, minGapShare 0.04617 at page 1 row 2, worstRuleOverhangPx -14 - which is the
+point of paying for the growth this way. Run 50116183827 at f6f4b53.
