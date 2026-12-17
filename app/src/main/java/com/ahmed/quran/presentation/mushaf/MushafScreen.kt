@@ -621,8 +621,16 @@ fun MushafPageView(
         val firstContentRow = page.lines.indexOfFirst { it.tokens.isNotEmpty() }
         // Every reserved row is filled. Al-Fatiha's basmala is its first ayah, At-Tawbah
         // has none, and page 1 places its block from the band's foot: see [furnitureFor].
+        // A surah that opens the page is named in the running header, so the page draws no
+        // band of its own for it and the basmala takes the top of the text area instead.
+        val opensThePage = openings.firstOrNull { it.firstTextRow == firstContentRow }
+        // A page that opens with a surah starts its block at the header's foot: the header
+        // already names the surah, so the page draws no band of its own, and the basmala -
+        // or At-Tawbah's head, which has no basmala - sits directly under that header with
+        // the text following one pitch below it. Nothing is left white.
+        val startAtBandFoot = page.number != 1 && opensThePage != null
         openings.forEach { opening ->
-            val furniture = furnitureFor(opening, page.number)
+            val furniture = furnitureFor(opening, page.number, opening == opensThePage)
             furniture.bandRow?.let { bandRows[it] = opening.surahNumber }
             furniture.basmalaRow?.let { basmalaRows.add(it) }
         }
@@ -658,7 +666,7 @@ fun MushafPageView(
         // The pitch the ayah medallions are drawn at: the pitch a normal page of this book
         // has, not the display page's. The print's medallion is the same size on every page.
         val markerPitch = minOf(h * 0.049f, area / usedRows)
-        var blockTop = if (page.number == 1) {
+        var blockTop = if (page.number == 1 || startAtBandFoot) {
             // Placed below, once the display size is known: the block starts at the band's
             // foot, and where that is depends on the height of the first line's ink.
             textTop
@@ -816,6 +824,18 @@ fun MushafPageView(
             }
             blockTop = textTop + gap - firstInkTop -
                 (firstContentRowIndex.coerceAtLeast(0) + 0.78f) * rowHeight
+        }
+        if (startAtBandFoot) {
+            // Placed from the ink of the first row the page draws under the header - the
+            // basmala, or At-Tawbah's head - so the gap under the band is the same one a
+            // normal page leaves above its first line.
+            val firstRow = (basmalaRows.minOrNull() ?: bandRows.keys.minOrNull() ?: 0)
+            val inkTop = if (basmalaRows.isNotEmpty()) {
+                inkBounds(bodyInkPaint, BASMALA_TEXT).top.toFloat()
+            } else {
+                -rowHeight * 0.30f
+            }
+            blockTop = textTop + gap - inkTop - (firstRow + 0.78f) * rowHeight
         }
 
         rows.forEachIndexed { index, line ->
@@ -1572,7 +1592,7 @@ private fun DrawScope.drawBasmala(
     sizePx: Float
 ) {
     val layout = measurer.measure(
-        AnnotatedString("\u0628\u0650\u0633\u0645\u0650 \u0671\u0644\u0644\u064E\u0651\u0647\u0650 \u0671\u0644\u0631\u064E\u0651\u062D\u0645\u064E\u0670\u0646\u0650 \u0671\u0644\u0631\u064E\u0651\u062D\u0650\u064A\u0645\u0650"),
+        AnnotatedString(BASMALA_TEXT),
         TextStyle(fontFamily = family, fontSize = sizePx.toSp(), color = palette.marker)
     )
     drawText(

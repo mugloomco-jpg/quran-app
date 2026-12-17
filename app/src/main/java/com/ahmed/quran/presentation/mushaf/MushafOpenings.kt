@@ -18,8 +18,18 @@ internal data class SurahOpening(
     val basmalaRow: Int?
 )
 
-/** What is drawn in an opening's reserved rows: its band, its basmala, or neither. */
-internal data class OpeningFurniture(val bandRow: Int?, val basmalaRow: Int?)
+/**
+ * What is drawn in an opening's reserved rows: its band, its basmala, or neither.
+ *
+ * [dropBandRow] is set when the surah opens the page itself: its name is already in the
+ * running header, so the page draws no band of its own and gives the band's row up - the
+ * basmala then sits at the top of the text area and the text follows it.
+ */
+internal data class OpeningFurniture(
+    val bandRow: Int?,
+    val basmalaRow: Int?,
+    val dropBandRow: Boolean = false
+)
 
 /**
  * Every surah that opens on this page, in order, with the rows the page reserves for it.
@@ -71,13 +81,21 @@ internal fun openingSurahOf(lines: List<MushafLine>): Int? =
  * band and the basmala fill the two when the page reserves two, and a page that reserves
  * one gets its basmala there - or, for At-Tawbah, which has none, its decorated head.
  */
-internal fun furnitureFor(opening: SurahOpening, pageNumber: Int): OpeningFurniture {
+internal fun furnitureFor(
+    opening: SurahOpening,
+    pageNumber: Int,
+    opensThePage: Boolean = false
+): OpeningFurniture {
     // Page 1 is the display page: its block is placed from the band's foot, so its one
     // reserved row is not furniture. Al-Fatiha's basmala is its own first ayah.
     if (pageNumber == 1) return OpeningFurniture(null, null)
     if (opening.surahNumber == 1) return OpeningFurniture(null, null)
     val needsBasmala = opening.surahNumber != 9
     return when {
+        // The page opens with this surah: no second band under the header, and the row it
+        // would have taken is not left white - the block starts where the band's foot is.
+        opening.bandRow != null && opensThePage ->
+            OpeningFurniture(null, opening.basmalaRow, dropBandRow = true)
         opening.bandRow != null ->
             OpeningFurniture(opening.bandRow, if (needsBasmala) opening.basmalaRow else null)
         needsBasmala -> OpeningFurniture(null, opening.basmalaRow)

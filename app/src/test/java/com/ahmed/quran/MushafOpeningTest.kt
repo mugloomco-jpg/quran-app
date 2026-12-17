@@ -58,9 +58,11 @@ class MushafOpeningTest {
         val whiteRows = ArrayList<String>()
         val onText = ArrayList<String>()
         pages().forEach { (number, lines) ->
+            val firstContent = lines.indexOfFirst { it.tokens.isNotEmpty() }
             surahOpenings(lines).forEach { opening ->
                 openings++
-                val furniture = furnitureFor(opening, number)
+                val opensThePage = opening.firstTextRow == firstContent
+                val furniture = furnitureFor(opening, number, opensThePage)
                 val needsBasmala = opening.surahNumber != 1 && opening.surahNumber != 9
                 if (needsBasmala && furniture.basmalaRow == null) {
                     missingBasmala.add("page $number surah ${opening.surahNumber}")
@@ -68,7 +70,12 @@ class MushafOpeningTest {
                 // Page 1 places its block from the band's foot, so its reserved row is not
                 // furniture; every other page must fill every row it reserves.
                 if (number != 1) {
-                    val reserved = listOfNotNull(opening.bandRow, opening.basmalaRow).toSet()
+                    // A page that opens with a surah gives the band's row up on purpose: the
+                    // header names it and the block starts at the header's foot.
+                    val reserved = listOfNotNull(
+                        if (furniture.dropBandRow) null else opening.bandRow,
+                        opening.basmalaRow
+                    ).toSet()
                     val filled = listOfNotNull(furniture.bandRow, furniture.basmalaRow).toSet()
                     if (!filled.containsAll(reserved)) {
                         whiteRows.add(
