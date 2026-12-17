@@ -846,6 +846,14 @@ fun MushafPageView(
             blockTop = textTop + openingGap - inkTop - (firstRow + 0.78f) * rowHeight
         }
 
+        // The clearance the print keeps between a surah's basmala and the first line of its
+        // text: measured on page 106 at 1233 wide, the basmala's ink ends 13px above the ink
+        // of the line under it. Every opening gets that same clearance, the pages that open
+        // with a surah included; it is placed from the ink on both sides rather than from the
+        // row's baseline, because on those pages the row below the basmala starts immediately
+        // and a baseline placement let the basmala's ink run down into the line's diacritics.
+        val openingLineGap = h * (13f / 2673f)
+
         rows.forEachIndexed { index, line ->
             val baseline = blockTop + index * rowHeight + rowHeight * 0.78f
             val bandSurah = bandRows[index]
@@ -881,7 +889,21 @@ fun MushafPageView(
             } else if (basmalaRows.contains(index)) {
                 // The print sets the basmala at the body size even on the display page:
                 // it spans about 0.45 of the measure there, against the Fatiha's full measure.
-                drawBasmala(measurer, palette, mushafFont, left, right, baseline, bodySizePx)
+                // Its baseline is placed so its ink ends [openingLineGap] above the ink of the
+                // first text line below it, whatever the row's own baseline would have given.
+                val nextLine = rows.getOrNull(index + 1)
+                val nextInkTop = if (nextLine != null && nextLine.tokens.isNotEmpty()) {
+                    val nextBaseline = blockTop + (index + 1) * rowHeight + rowHeight * 0.78f
+                    nextBaseline + (lineWords(nextLine)
+                        .filter { it.text.isNotEmpty() }
+                        .minOfOrNull { inkBounds(bodyInkPaint, it.text).top.toFloat() }
+                        ?: (-rowHeight * 0.30f))
+                } else null
+                val basmalaBaseline = if (nextInkTop != null) {
+                    nextInkTop - openingLineGap -
+                        inkBounds(bodyInkPaint, BASMALA_TEXT).bottom.toFloat()
+                } else baseline
+                drawBasmala(measurer, palette, mushafFont, left, right, basmalaBaseline, bodySizePx)
             } else if (line != null && line.tokens.isNotEmpty()) {
                 // Every line is set to the measure, the last line of a surah included:
                 // a centred line among justified ones is the one line that does not look
