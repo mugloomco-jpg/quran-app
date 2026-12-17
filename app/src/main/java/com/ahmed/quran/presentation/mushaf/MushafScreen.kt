@@ -964,6 +964,27 @@ internal const val WORD_GAP_FLOOR = 0.0559f
 internal const val MARKER_INK_GROWTH = 1.12f
 
 /**
+ * The tallest digit's ink height, as a share of the ayah medallion's own ink height.
+ *
+ * The number used to be set at half the pair's height and then cut down to whatever width the
+ * pair had left, which on the tightest pages left it at a fifth of the pair and unreadable. It
+ * is set from its height now and cut by width only where the width is the real limit.
+ */
+internal const val MARKER_DIGIT_SHARE = 0.46f
+
+/** The gap between two digits of an ayah number, as a share of the pair's ink height. */
+internal const val MARKER_DIGIT_GAP = 0.04f
+
+/**
+ * How far a digit may stand past the arcs' ink edge and still clear their ink, as a share of the
+ * arcs' own ink width. The pair is two crescents, and its inner edge at mid height is the
+ * narrowest point of the hollow a digit sits in: above and below that the arcs curve away, so a
+ * digit's shoulders can pass their ink edge. Measured on the render at 0.12: a digit set to it
+ * leaves 1px of air, and at 0.25 its shoulders run into the crescents' arms.
+ */
+internal const val MARKER_LENS_SHARE = 0.12f
+
+/**
  * How far above its row's ink centre an ayah medallion's centre sits, as a share of the
  * pitch. Zero: the reader wants the bracket and its number exactly in the middle of the
  * words it closes, on the same line, not lifted above them. The print's page 1 does set its
@@ -1255,7 +1276,6 @@ private fun DrawScope.drawLine(
             // smaller than the room its own line reserved for it.
             val emArc = refEm * roomInSlot / refWidth.toFloat().coerceAtLeast(1f)
             val pairHeight = arcInk * emArc
-            val emDigit = (pairHeight * 0.50f) / digitInk
             val arcLayout = measurer.measure(
                 AnnotatedString("\uFD3E"),
                 TextStyle(fontFamily = family, fontSize = emArc.toSp(), color = palette.marker)
@@ -1286,28 +1306,45 @@ private fun DrawScope.drawLine(
                 (opticalCentre + pairInkH / 2f) - rowBoxBottom
             )
             if (stickOut > markerWorstOffset) markerWorstOffset = stickOut
-            var digitEm = emDigit
-            var digitInkRect = inkRectOf(digits, digitEm)
-            // The pair may not run into its neighbours: it is held inside its own slot.
-            val room = slot
-            val inkTotal = arcInkRect.width() + arcInkRectEnd.width() + digitInkRect.width()
-            if (inkTotal > room && inkTotal > 0f) {
-                val forDigit = (room - arcInkRect.width() - arcInkRectEnd.width()).coerceAtLeast(1f)
-                digitEm *= forDigit / digitInkRect.width().toFloat().coerceAtLeast(1f)
-                digitInkRect = inkRectOf(digits, digitEm)
-            }
+            // ---- the number itself ----
+            // Each digit is placed by its own ink, with one gap between neighbours. Drawn as
+            // one string the digits sat on the face's own advances, which are much wider than
+            // the digits are: on a three-digit ayah number the two gaps took as much width as
+            // the three digits together, so the number read as scattered, and it was that
+            // width, not the pair, that set how small it had to be. Set by ink the digits take
+            // the print's spacing, and the width that frees goes back into their size.
+            val glyphs = digits.map { it.toString() }
+            val inkPerEm = glyphs.map { inkRectOf(it, refEm) }
+            val wPerEm = inkPerEm.sumOf { it.width() }.toFloat() / refEm
+            val hPerEm = inkPerEm.maxOf { it.height() }.toFloat() / refEm
             val leftW = arcInkRect.width().toFloat()
-            val digitW = digitInkRect.width().toFloat()
-            // The number's ink is centred on the marker's own centre; each arc's ink is set
-            // against the number's ink, so the gap on either side of the number is the same
-            // whatever the arcs' own side bearings happen to be.
-            val digitLeft = cx - digitW / 2f
-            val arcLeft = digitLeft - leftW
-            val arcRight = digitLeft + digitW
-            val digitLayout = measurer.measure(
-                AnnotatedString(digits),
-                TextStyle(fontFamily = family, fontSize = digitEm.toSp(), color = palette.marker)
-            )
+            val rightW = arcInkRectEnd.width().toFloat()
+            val digitGap = pairHeight * MARKER_DIGIT_GAP
+            // The room the number has: the clear width between the two arcs' ink, plus the
+            // hollow each arc leaves beside a digit. The pair is a crescent pair, not a disc:
+            // its inner edge at mid height is its narrowest point, and above and below that
+            // it curves away. A digit may therefore stand past the arcs' ink edge by about
+            // MARKER_LENS_SHARE of the arcs' own width and still clear their ink, which was
+            // measured on the render rather than guessed.
+            val digitRoom = (slot - leftW - rightW) + (leftW + rightW) * MARKER_LENS_SHARE
+            val emByHeight = (pairHeight * MARKER_DIGIT_SHARE) / hPerEm.coerceAtLeast(0.01f)
+            val emByWidth =
+                (digitRoom - digitGap * (glyphs.size - 1)) / wPerEm.coerceAtLeast(0.01f)
+            val digitEm = minOf(emByHeight, emByWidth).coerceAtLeast(1f)
+            val digitInkRects = glyphs.map { inkRectOf(it, digitEm) }
+            val digitW = digitInkRects.sumOf { it.width() }.toFloat() +
+                digitGap * (glyphs.size - 1)
+            // The pair's ink is set to the slot's own width and centred on the marker's centre,
+            // so the number grows into the hollows beside it and the medallion's ink is exactly
+            // as wide as it was: no word beside it loses a pixel to this.
+            val arcLeft = cx - slot / 2f
+            val arcRight = cx + slot / 2f - rightW
+            val digitLayouts = glyphs.map {
+                measurer.measure(
+                    AnnotatedString(it),
+                    TextStyle(fontFamily = family, fontSize = digitEm.toSp(), color = palette.marker)
+                )
+            }
             // Vertically, each run's ink is centred on the pair's optical centre.
             //
             // `drawText` places the top-left corner of a layout BOX, and a box's top is not
@@ -1333,10 +1370,15 @@ private fun DrawScope.drawLine(
                 textLayoutResult = arcLayout,
                 topLeft = inkTopLeft(arcLeft, arcInkRect, arcLayout, opticalCentre)
             )
-            drawText(
-                textLayoutResult = digitLayout,
-                topLeft = inkTopLeft(digitLeft, digitInkRect, digitLayout, opticalCentre)
-            )
+            var penX = cx - digitW / 2f
+            glyphs.forEachIndexed { gi, _ ->
+                val rect = digitInkRects[gi]
+                drawText(
+                    textLayoutResult = digitLayouts[gi],
+                    topLeft = inkTopLeft(penX, rect, digitLayouts[gi], opticalCentre)
+                )
+                penX += rect.width() + digitGap
+            }
             drawText(
                 textLayoutResult = arcLayoutEnd,
                 topLeft = inkTopLeft(arcRight, arcInkRectEnd, arcLayoutEnd, opticalCentre)
