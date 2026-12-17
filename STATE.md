@@ -881,3 +881,43 @@ every line of the book.
 Nothing line-level moved: violations 0, unplaceable 0, linesSqueezed 214, minGapShare 0.04617 at
 page 1 row 2, worstRuleOverhangPx -14, markers 6,236 worst offset 0. Commit 6940858, run
 50121213556.
+
+## Five page templates to choose between (17 Dec, 21:10)
+
+He asked for five different Ottoman page templates ("عايز خمسه تمبلت عثماني مختلفين") straight
+after v17. The five differ in page furniture only: the frame, the header and surah band, and the
+verse medallion's ornament. The type is untouched - text, word positions and line breaks are the
+same as the approved pages, nothing re-fitted - and each template's medallion sizes the number
+from the slot the line leaves, not from the ornament, so a dense page gets the same digit size as
+a light one.
+
+`MushafTemplates.kt`: `enum PageFurniture { AsBuilt, Zahriye, Mistara, Lacquer, Revival, SurahHead }`
+with `drawTemplateFrame`, `drawTemplateHeader`, `drawTemplateSurahBand`, `drawTemplatePageNumber`,
+`drawTemplateMarker`, `drawLobedShamsa`, `drawInkedName`, `inset`. Wired in as
+`MushafPageView(..., furniture: PageFurniture = PageFurniture.AsBuilt)`, so the book itself still
+draws exactly what it drew at v17 until a template is chosen. The crescent pair is drawn only for
+AsBuilt and Zahriye; the others carry a red ring (Mistara), a gold rosette (Lacquer), a gold
+lozenge (Revival) or a pale pill (SurahHead). New constants `MARKER_TEMPLATE_DIGIT_ROOM = 0.70f`
+and `MARKER_TEMPLATE_DIGIT_SHARE = 0.40f`.
+
+The five, as delivered:
+1. Zahriye - the illuminated frontispiece frame: gold band frame, square corner medallions, the
+   surah name in a lobed gold shamsa.
+2. Mistara - the red-ruled working mushaf: one red rule, a red surah line, red rings on the
+   numbers, no illumination.
+3. Lacquer - Ottoman lacquer binding: a dark ground band with gold vine work, heavy gold frame,
+   the number in a gold rosette.
+4. Revival - restrained modern Ottoman: two gold hairlines, a discreet surah line, the number in a
+   small lozenge, the page number between two hairlines.
+5. Surah head - the surah band taken seriously: a plain ruled frame and a wide decorated band with
+   a bead row along its edges, the name in a lobed cartouche.
+
+Two fixes after the first render: the surah name was set as one string and lost its position
+inside the shamsa (3c8282f sets it by its ink), and the revival lozenge was cut to the crescent
+pair's own height, which on page 221 is short, so a three-digit number poked out of its points
+(9c24252 sizes the lozenge from the slot instead). Verified on the pixels: page 221's ١٠٧ sits
+inside the lozenge with air all round, and page 1's ١ sits clean between its hairlines.
+
+Full-book checks unchanged: violations 0, unplaceable 0, linesSqueezed 214, minGapShare 0.04617
+at page 1 row 2, worstRuleOverhangPx -14, markers 6,236 worst offset 0. Run 50132284546 at
+9c24252. Nothing enters the book until he picks a template.
