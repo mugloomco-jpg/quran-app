@@ -82,12 +82,29 @@ ensure_chrome() {
   return 1
 }
 
+# The index lists all 114 surahs, so the one wanted is often below the fold: scroll until
+# its row is on screen, then tap it.
 open_surah() {
   ensure_chrome
   tap_text "الفهرس"
   sleep 3
-  tap_loose "$1"
-  sleep 6
+  local i
+  for i in 1 2 3 4 5 6 7; do
+    if tap_loose "$1"; then
+      sleep 6
+      return 0
+    fi
+    adb shell input swipe 616 1900 616 700 250
+    sleep 2
+  done
+  echo "could not reach $1 in the index" >> out/notes.txt
+  return 1
+}
+
+# True when the reader is showing its "could not download" line.
+download_failed() {
+  dump
+  python3 scripts/find_text_loose.py "تعذّر تنزيل" out/ui.xml >/dev/null 2>&1
 }
 
 # 1. the icon as the launcher really draws it, and again at the size the settings show
@@ -126,6 +143,11 @@ ensure_chrome
 tap_desc "تشغيل التلاوة"
 sleep 3
 shot reader-downloading.png
+if download_failed; then
+  echo "the first attempt reported a failed download; trying once more" >> out/notes.txt
+  tap_desc "تشغيل التلاوة"
+  sleep 3
+fi
 # The surah has to be fetched first, so wait for the app's own media session to say
 # PLAYING rather than guessing a sleep: up to three minutes, sampled every ten seconds.
 playing=0
