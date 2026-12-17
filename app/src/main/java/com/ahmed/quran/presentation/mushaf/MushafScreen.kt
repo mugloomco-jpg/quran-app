@@ -826,12 +826,20 @@ fun MushafPageView(
                 (firstContentRowIndex.coerceAtLeast(0) + 0.78f) * rowHeight
         }
         if (startAtBandFoot) {
-            // A page that opens with a surah draws no band of its own, so its first drawn
-            // row is the basmala (or At-Tawbah's head). The block is lifted one pitch so that
-            // row takes the place the page's first line would have had: the gap under the
-            // running header is then exactly the gap a normal page leaves above its first
-            // line, and the band's row is given up rather than left white.
-            blockTop -= rowHeight
+            // A page that opens with a surah draws no band of its own, so its first drawn row
+            // is the basmala (or At-Tawbah's head). That row is placed where a normal page's
+            // first line sits: measured on the render, a normal page leaves 184px between the
+            // header band's ink and its first line at 1233 wide, and these pages now leave
+            // the same. Centring would put a short page's basmala hundreds of pixels down the
+            // paper, which is why this is placed from the ink rather than centred.
+            val openingGap = h * 0.048f
+            val firstRow = (basmalaRows.minOrNull() ?: bandRows.keys.minOrNull() ?: 0)
+            val inkTop = if (basmalaRows.isNotEmpty()) {
+                inkBounds(bodyInkPaint, BASMALA_TEXT).top.toFloat()
+            } else {
+                -rowHeight * 0.30f
+            }
+            blockTop = textTop + openingGap - inkTop - (firstRow + 0.78f) * rowHeight
         }
 
         rows.forEachIndexed { index, line ->
