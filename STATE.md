@@ -921,3 +921,41 @@ inside the lozenge with air all round, and page 1's ١ sits clean between its ha
 Full-book checks unchanged: violations 0, unplaceable 0, linesSqueezed 214, minGapShare 0.04617
 at page 1 row 2, worstRuleOverhangPx -14, markers 6,236 worst offset 0. Run 50132284546 at
 9c24252. Nothing enters the book until he picks a template.
+
+## The book's page furniture is the surah-head template; 1.0.7 (17 Dec, 22:10)
+
+He picked template 5 on both pages ("حلو التمبلت ده"). `MushafPageView`'s default furniture is
+`PageFurniture.SurahHead` and the reader passes it explicitly, so all 604 pages are dressed in it;
+`PageFurniture.AsBuilt` stays in the enum so the page can still be compared against what it was.
+Version bumped to 1.0.7 (versionCode 8) so this build is distinguishable from 1.0.6.
+
+The furniture change moves no word: the layout code and the page data are untouched, and the
+full-book numbers are the ones v17 was approved on.
+
+- Pixel check, every page rendered and measured: pages 604, lines 8820, violations 0,
+  unplaceableLineCount 0, linesSqueezed 214, minGapShare 0.046165 at page 1 row 2, markers 6236
+  with none off its row, page1LinesSeparable true. The frame the check finds on the new template
+  is its outer rule at 37.5px; the ink stays 10.5px inside it (worstRuleOverhangPx -10.5), and no
+  page has ink over its top or bottom rule.
+- Line layout: pages 604, lines 8820, words 77429, markers 6236, every line right-to-left with
+  every word and marker in place.
+- Lam-alef over the whole book: words 77429, lamAlef 4658 in 4653 words on 602 pages,
+  sitesBetweenLamAndAlef 0, drawnWithLamAlef 0.
+- Canonical text against Tanzil Uthmani: 6236 ayat both sides, 0 missing, 6124 identical, 112
+  differing only by the basmala the app prints separately, 0 differing for any other reason.
+- Whole unit suite at d0b6f6a: 44 tests, 0 failures, 0 ignored, 4m53s.
+
+Run 50145000078 (attempt 2; attempt 1 died on a KSP plugin-resolution error before compiling),
+run 50145003258 (whole suite), run 50145004025 (APKs). Commit d0b6f6a.
+
+The APK: release build, signed with the pinned keystore (CN=Mushafi, O=Mugloom, C=EG, SHA-256
+1A:0A:98:95:64:44:FC:D2:BE:4C:18:DB:3F:69:C5:81:0A:EC:6F:C3:40:8C:F2:60:53:88:F6:81:1E:3D:AE:C2),
+7,183,435 bytes, sha256 61cc49afff123c0a39d2acce06d221da95841d2447d6726fb378848ddc387f53,
+no bundled recitation. Published as release v1.0.7 with the asset mushafi-1.0.7.apk, the way the
+earlier versions were published; the public link
+https://github.com/mugloomco-jpg/quran-app/releases/download/v1.0.7/mushafi-1.0.7.apk returns
+exactly those bytes.
+
+`release-smoke.yml` cannot run: its inline emulator script defines a shell function and the runner
+splits it, so it dies on "Syntax error: end of file unexpected (expecting "}")" after the APK has
+already installed. The device check is done by `release-audio.yml`, which uses a real script file.
