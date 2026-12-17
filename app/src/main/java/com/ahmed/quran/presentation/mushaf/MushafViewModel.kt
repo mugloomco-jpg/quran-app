@@ -4,6 +4,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.ahmed.quran.data.audio.QuranPlayer
 import com.ahmed.quran.domain.model.Ayah
+import com.ahmed.quran.domain.model.DownloadState
 import com.ahmed.quran.domain.model.MushafPage
 import com.ahmed.quran.domain.model.MushafToken
 import com.ahmed.quran.domain.model.PageTone
@@ -48,6 +49,9 @@ class MushafViewModel(
 
     private val _message = MutableStateFlow<String?>(null)
     val message: StateFlow<String?> = _message.asStateFlow()
+
+    /** The surah being fetched for playback, so a second tap does not start it twice. */
+    private val _downloadingSurah = MutableStateFlow<Int?>(null)
 
     /** Marks for the page on screen: the first ayah of a page is what a page mark means. */
     val bookmarkedAyahIds: StateFlow<Set<Int>> = quran.observeBookmarks()
@@ -117,18 +121,43 @@ class MushafViewModel(
         }
     }
 
-    /** Plays the recitation from the first ayah of the page, and on through the pages. */
+    /**
+     * Plays the recitation from the first ayah of the page, and on through the pages.
+     *
+     * The recitation is downloaded rather than bundled, so the page's surah is fetched the
+     * first time it is asked for, with its progress on screen, and played as soon as it is
+     * complete. It used to stop with a line pointing at another screen, which left the play
+     * button inert on a fresh install.
+     */
     fun playPage(page: MushafPage) {
+        if (_downloadingSurah.value != null) return
         viewModelScope.launch {
             val ayah = firstAyahOf(page) ?: return@launch
             val reader = settings.settings.first()
             val reciter = audio.reciter(reader.reciterId) ?: audio.defaultReciter()
-            val files = audio.localFiles(reciter, ayah.surahNumber)
-            if (files.isEmpty()) {
-                _message.value = "تلاوة هذه السورة غير محمّلة. نزّلها من شاشة التلاوات."
-                return@launch
-            }
             val name = quran.getSurah(ayah.surahNumber)?.nameArabic ?: "سورة ${ayah.surahNumber}"
+            var files = audio.localFiles(reciter, ayah.surahNumber)
+            if (files.isEmpty()) {
+                _downloadingSurah.value = ayah.surahNumber
+                _message.value = "جاري تنزيل تلاوة $name"
+                val watcher = launch {
+                    audio.observeDownload(reciter.id, ayah.surahNumber).collect { download ->
+                        if (download.state == DownloadState.DOWNLOADING) {
+                            val percent = (download.progress * 100f).toInt()
+                            _message.value = "جاري تنزيل تلاوة $name $percent٪"
+                        }
+                    }
+                }
+                val ok = runCatching { audio.downloadSurah(reciter, ayah.surahNumber) }.isSuccess
+                watcher.cancel()
+                _downloadingSurah.value = null
+                files = audio.localFiles(reciter, ayah.surahNumber)
+                if (!ok || files.isEmpty()) {
+                    _message.value = "تعذّر تنزيل تلاوة $name. تحقّق من الاتصال وأعد المحاولة."
+                    return@launch
+                }
+            }
+            _message.value = null
             val pages = quran.ayahsOfSurah(ayah.surahNumber).map { it.page }
             player.play(reciter, ayah.surahNumber, name, files, ayah.numberInSurah, pages)
         }

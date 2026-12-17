@@ -236,11 +236,10 @@ fun MushafScreen(startWithIndex: Boolean = false, onBack: () -> Unit) {
             // The printed page always names its surah and its juz', not only on the
             // page where the surah opens, so the band is filled for every page.
             val pageSurah = remember(page, state.surahs) {
-                val number = page.startingSurahs.firstOrNull()
-                    ?: page.lines.asSequence()
-                        .flatMap { it.tokens.asSequence() }
-                        .filterIsInstance<MushafToken.AyahMarker>()
-                        .firstOrNull()?.surahNumber
+                // The surah the page OPENS with, not the one that begins part-way down it:
+                // a page can carry the end of Yunus and the head of Hud, and the band at the
+                // top names the page, while Hud's own band names Hud where it begins.
+                val number = openingSurahOf(page.lines)
                 state.surahs.firstOrNull { it.number == number }
             }
             val juz by produceState<Int?>(initialValue = null, page.number) {
@@ -606,25 +605,10 @@ fun MushafPageView(
         val content = page.lines.filter { it.tokens.isNotEmpty() }
         if (content.isEmpty()) return@Canvas
 
-        // The row that opens a surah is the one whose first ayah marker closes ayah 1
-        // of a surah that has not opened earlier on this page. The blank rows above it
-        // are its band and its basmala.
-        val surahStart = HashMap<Int, Int>()
-        run {
-            val seen = HashSet<Int>()
-            page.lines.forEachIndexed { index, line ->
-                val first = line.tokens.filterIsInstance<MushafToken.AyahMarker>().firstOrNull()
-                if (first != null && first.ayahNumber == 1 && seen.add(first.surahNumber)) {
-                    surahStart[index] = first.surahNumber
-                }
-            }
-        }
-        fun bandRowOf(startRow: Int): Int? =
-            if (startRow - 2 >= 0 && page.lines[startRow - 2].tokens.isEmpty() &&
-                page.lines[startRow - 1].tokens.isEmpty()
-            ) startRow - 2 else null
-        fun basmalaRowOf(startRow: Int): Int? =
-            if (startRow - 1 >= 0 && page.lines[startRow - 1].tokens.isEmpty()) startRow - 1 else null
+        // Where each surah on this page opens, and the rows the page reserves above it.
+        // See [surahOpenings]: the opening is the first row of the surah's text, not the
+        // row where its ayah 1 happens to close.
+        val openings = surahOpenings(page.lines)
         // The foot of the page is reserved before the rows are placed: the ornament
         // and its clearance are subtracted from the text area, so the last line stops
         // a fixed distance above the page number on every page, not only the dense ones.
@@ -635,14 +619,12 @@ fun MushafPageView(
         val bandRows = HashMap<Int, Int>()
         val basmalaRows = HashSet<Int>()
         val firstContentRow = page.lines.indexOfFirst { it.tokens.isNotEmpty() }
-        surahStart.forEach { (startRow, surahNumber) ->
-            // The surah that opens the page is named in the page header band already.
-            if (startRow != firstContentRow) bandRowOf(startRow)?.let { bandRows[it] = surahNumber }
-            // Al-Fatiha's basmala is its first ayah and At-Tawbah has none, so neither
-            // gets a basmala row of its own; every other surah does.
-            if (surahNumber != 1 && surahNumber != 9) {
-                basmalaRowOf(startRow)?.let { basmalaRows.add(it) }
-            }
+        // Every reserved row is filled. Al-Fatiha's basmala is its first ayah, At-Tawbah
+        // has none, and page 1 places its block from the band's foot: see [furnitureFor].
+        openings.forEach { opening ->
+            val furniture = furnitureFor(opening, page.number)
+            furniture.bandRow?.let { bandRows[it] = opening.surahNumber }
+            furniture.basmalaRow?.let { basmalaRows.add(it) }
         }
         // A page whose text stops well above the foot - the opening page of a short surah,
         // Al-Fatiha above all - is set out over the whole text area instead of leaving the
