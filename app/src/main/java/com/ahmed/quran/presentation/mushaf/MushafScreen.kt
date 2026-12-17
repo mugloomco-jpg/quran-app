@@ -254,7 +254,8 @@ fun MushafScreen(startWithIndex: Boolean = false, onBack: () -> Unit) {
                 surah = pageSurah,
                 juz = juz,
                 surahNames = names,
-                ayahCounts = counts
+                ayahCounts = counts,
+                furniture = PageFurniture.SurahHead
             )
         }
 
@@ -525,11 +526,13 @@ fun MushafPageView(
     /** False draws the page's furniture only: the frame, the bands, the page number. */
     drawQuranText: Boolean = true,
     /**
-     * Which Ottoman page template to dress the page in. [PageFurniture.AsBuilt] is the page as
-     * the book has it today; the other five change the frame, the header band and the ayah
-     * medallion and nothing else - not the measure, not the rows, not the type.
+     * Which Ottoman page template to dress the page in. The book is dressed in
+     * [PageFurniture.SurahHead], the template he chose on 17 Dec; [PageFurniture.AsBuilt] is the
+     * page as it stood before the templates, kept so the two can still be compared. A template
+     * changes the frame, the header band and the ayah medallion and nothing else - not the
+     * measure, not the rows, not the type.
      */
-    furniture: PageFurniture = PageFurniture.AsBuilt,
+    furniture: PageFurniture = PageFurniture.SurahHead,
     onLineMeasured: ((MushafLineMeasure) -> Unit)? = null
 ) {
     val measurer = rememberTextMeasurer()
