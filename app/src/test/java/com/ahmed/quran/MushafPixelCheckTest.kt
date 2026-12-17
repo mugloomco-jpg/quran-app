@@ -104,11 +104,9 @@ class MushafPixelCheckTest {
 
     /** The surah the page opens, found the way the screen finds it. */
     private fun openingSurahOf(page: MushafPage): Surah? {
-        val number = page.startingSurahs.firstOrNull()
-            ?: page.lines.asSequence()
-                .flatMap { it.tokens.asSequence() }
-                .filterIsInstance<MushafToken.AyahMarker>()
-                .firstOrNull()?.surahNumber
+        // The surah the page OPENS with, read through the app's own function: the harness
+        // used to name the surah that begins on the page, which is not what the screen draws.
+        val number = com.ahmed.quran.presentation.mushaf.openingSurahOf(page.lines)
         if (number == null) return null
         val arr = surahsJson()
         for (i in 0 until arr.length()) {
