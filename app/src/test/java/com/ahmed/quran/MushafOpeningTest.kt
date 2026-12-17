@@ -11,6 +11,8 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
 
 /**
  * The surah openings of the whole book: the basmala is drawn at every one of them, the
@@ -23,6 +25,7 @@ import org.junit.Test
  * then drew no basmala, 46 pages carried a white row at an opening, and 58 pages named the
  * wrong surah in their band.
  */
+@RunWith(RobolectricTestRunner::class)
 class MushafOpeningTest {
 
     private fun pages(): List<Pair<Int, List<MushafLine>>> {
