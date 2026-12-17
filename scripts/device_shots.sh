@@ -75,7 +75,7 @@ ensure_chrome() {
   local i
   for i in 1 2 3; do
     dump
-    if grep -q 'text="الفهرس"' out/ui.xml; then return 0; fi
+    if grep -q 'content-desc="الفهرس"' out/ui.xml; then return 0; fi
     adb shell input tap 616 1400
     sleep 2
   done
@@ -86,7 +86,7 @@ ensure_chrome() {
 # its row is on screen, then tap it.
 open_surah() {
   ensure_chrome
-  tap_text "الفهرس"
+  tap_desc "الفهرس"
   sleep 3
   local i
   for i in 1 2 3 4 5 6 7; do
