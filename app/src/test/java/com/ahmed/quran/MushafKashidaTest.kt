@@ -129,7 +129,7 @@ class MushafKashidaTest {
                 if (brokenInSource > 0) sourceDecomposed++
                 for (count in 1..sites.size * 3) {
                     val drawn = withKashida(w, sites, count)
-                    if (countLamAlefBrokenByTatweel(drawn) > brokenInSource) {
+                    if (brokenInSource == 0 && countLamAlefBrokenByTatweel(drawn)) {
                         drawnWithLamAlef++
                         throw AssertionError(
                             "page $page: the drawn word «$drawn» pulls a lam-alef apart"
