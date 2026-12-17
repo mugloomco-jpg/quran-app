@@ -149,6 +149,19 @@ shot mushaf-221.png
 open_surah "المائدة"
 shot mushaf-106.png
 
+# 3b. the two-finger pinch. `input` has no multi-touch gesture, but two `input swipe`
+# processes started together inject their pointers into the same gesture, which the app
+# sees as a pinch. The app prints its own zoom percentage in the controls, so that number
+# is the proof, together with the before and after screenshots.
+open_surah "الفاتحة"
+ensure_chrome
+shot pinch-before.png
+adb shell "input swipe 560 1300 460 1300 400 & input swipe 680 1300 780 1300 400 &" >/dev/null 2>&1
+sleep 3
+shot pinch-after.png
+dump
+echo "zoom after pinch: $(grep -o 'text="[0-9]*%*"' out/ui.xml | tr '\n' ' ')" >> out/notes.txt
+
 # 4. the play button in the reading screen: it fetches the surah, then plays it
 open_surah "الفاتحة"
 ensure_chrome
