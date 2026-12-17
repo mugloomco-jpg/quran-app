@@ -524,6 +524,12 @@ fun MushafPageView(
     ayahCounts: Map<Int, Int> = emptyMap(),
     /** False draws the page's furniture only: the frame, the bands, the page number. */
     drawQuranText: Boolean = true,
+    /**
+     * Which Ottoman page template to dress the page in. [PageFurniture.AsBuilt] is the page as
+     * the book has it today; the other five change the frame, the header band and the ayah
+     * medallion and nothing else - not the measure, not the rows, not the type.
+     */
+    furniture: PageFurniture = PageFurniture.AsBuilt,
     onLineMeasured: ((MushafLineMeasure) -> Unit)? = null
 ) {
     val measurer = rememberTextMeasurer()
@@ -542,7 +548,8 @@ fun MushafPageView(
     Canvas(modifier = Modifier.fillMaxSize().background(palette.ground)) {
         val w = size.width
         val h = size.height
-        drawFrame(palette, w, h)
+        if (furniture == PageFurniture.AsBuilt) drawFrame(palette, w, h)
+        else drawTemplateFrame(furniture, palette, w, h)
 
         // The measure is taken from the frame's own inner opening, not from the print's
         // share of the page. The frame draws three rules, at 0.018, 0.051 and 0.057 of the
@@ -561,18 +568,34 @@ fun MushafPageView(
         var textTop = h * 0.075f
 
         val juzLabel = juz?.let { "الجزء ${ArabicText.toArabicDigits(it)}" }
-        textTop = drawHeaderBand(
-            measurer = measurer,
-            palette = palette,
-            juzLabel = juzLabel,
-            surahName = surah?.nameArabic,
-            left = left,
-            right = right,
-            top = bandTop,
-            w = w,
-            family = mushafFont,
-            typeface = mushafTypeface
-        )
+        textTop = if (furniture == PageFurniture.AsBuilt) {
+            drawHeaderBand(
+                measurer = measurer,
+                palette = palette,
+                juzLabel = juzLabel,
+                surahName = surah?.nameArabic,
+                left = left,
+                right = right,
+                top = bandTop,
+                w = w,
+                family = mushafFont,
+                typeface = mushafTypeface
+            )
+        } else {
+            drawTemplateHeader(
+                f = furniture,
+                measurer = measurer,
+                palette = palette,
+                juzLabel = juzLabel,
+                surahName = surah?.nameArabic,
+                left = left,
+                right = right,
+                top = bandTop,
+                w = w,
+                family = mushafFont,
+                typeface = mushafTypeface
+            )
+        }
 
         // Every page carries fifteen rows, blank ones included: the printed page spends
         // two of them on a surah's band and its basmala wherever a surah opens.
@@ -814,7 +837,21 @@ fun MushafPageView(
             val baseline = blockTop + index * rowHeight + rowHeight * 0.78f
             val bandSurah = bandRows[index]
             if (bandSurah != null) {
-                drawSurahBand(
+                if (furniture != PageFurniture.AsBuilt) {
+                    drawTemplateSurahBand(
+                        f = furniture,
+                        measurer = measurer,
+                        palette = palette,
+                        name = surahNames[bandSurah],
+                        left = left,
+                        right = right,
+                        baseline = baseline,
+                        rowHeight = rowHeight,
+                        w = w,
+                        family = mushafFont,
+                        typeface = mushafTypeface
+                    )
+                } else drawSurahBand(
                     measurer = measurer,
                     palette = palette,
                     family = mushafFont,
@@ -848,6 +885,7 @@ fun MushafPageView(
                     sizePx = if (displayBasmala) bodySizePx else sizePx,
                     rowHeight = rowHeight,
                     markerPitch = markerPitch,
+                    furniture = furniture,
                     family = mushafFont,
                     inkPaint = if (displayBasmala) bodyInkPaint else inkPaint,
                     space = if (displayBasmala) bodySpace else space,
@@ -865,7 +903,11 @@ fun MushafPageView(
             }
         }
 
-        drawPageNumber(measurer, palette, page.number, w / 2f, footerCy, w)
+        if (furniture == PageFurniture.AsBuilt) {
+            drawPageNumber(measurer, palette, page.number, w / 2f, footerCy, w)
+        } else {
+            drawTemplatePageNumber(furniture, measurer, palette, page.number, w / 2f, footerCy, w)
+        }
     }
 }
 
@@ -932,7 +974,7 @@ internal const val MUSHAF_SIZE_RATIO = 0.0390f
  * a line placed by that box ends short at one margin and past it at the other; placing by
  * the ink is what puts every line exactly on the measure.
  */
-private fun inkBounds(paint: android.graphics.Paint, text: String): android.graphics.Rect {
+internal fun inkBounds(paint: android.graphics.Paint, text: String): android.graphics.Rect {
     val rect = android.graphics.Rect()
     paint.getTextBounds(text, 0, text.length, rect)
     return rect
@@ -1053,6 +1095,8 @@ private fun DrawScope.drawLine(
      * 0.49 of a normal pitch.
      */
     markerPitch: Float = rowHeight,
+    /** Which template's ayah medallion to draw round the number. */
+    furniture: PageFurniture = PageFurniture.AsBuilt,
     space: Float,
     justify: Boolean,
     typeface: android.graphics.Typeface?,
@@ -1367,10 +1411,24 @@ private fun DrawScope.drawLine(
                 x - rect.left,
                 centreY - (rect.top + rect.bottom) / 2f - layout.firstBaseline
             )
-            drawText(
-                textLayoutResult = arcLayout,
-                topLeft = inkTopLeft(arcLeft, arcInkRect, arcLayout, opticalCentre)
-            )
+            if (!furniture.usesCrescentPair) {
+                drawTemplateMarker(
+                    f = furniture,
+                    palette = palette,
+                    cx = cx,
+                    cy = opticalCentre,
+                    slot = slot,
+                    pairHeight = pairHeight,
+                    digitW = digitW,
+                    digitH = digitInkRects.maxOf { it.height() }.toFloat()
+                )
+            }
+            if (furniture.usesCrescentPair) {
+                drawText(
+                    textLayoutResult = arcLayout,
+                    topLeft = inkTopLeft(arcLeft, arcInkRect, arcLayout, opticalCentre)
+                )
+            }
             var penX = cx - digitW / 2f
             glyphs.forEachIndexed { gi, _ ->
                 val rect = digitInkRects[gi]
@@ -1380,10 +1438,12 @@ private fun DrawScope.drawLine(
                 )
                 penX += rect.width() + digitGap
             }
-            drawText(
-                textLayoutResult = arcLayoutEnd,
-                topLeft = inkTopLeft(arcRight, arcInkRectEnd, arcLayoutEnd, opticalCentre)
-            )
+            if (furniture.usesCrescentPair) {
+                drawText(
+                    textLayoutResult = arcLayoutEnd,
+                    topLeft = inkTopLeft(arcRight, arcInkRectEnd, arcLayoutEnd, opticalCentre)
+                )
+            }
         }
     }
 
@@ -1472,7 +1532,7 @@ private fun DrawScope.drawSurahBand(
 }
 
 /** A small eight-petal rosette: the ayah mark of the printed page. */
-private fun DrawScope.drawRosette(center: Offset, radius: Float, palette: PagePalette) {
+internal fun DrawScope.drawRosette(center: Offset, radius: Float, palette: PagePalette) {
     if (radius <= 0f) return
     val petals = 8
     val path = Path()
@@ -1610,7 +1670,7 @@ private fun DrawScope.drawHeaderBand(
 }
 
 /** A cartouche: a rounded plate with a pointed end at each side. */
-private fun DrawScope.drawCartouche(rect: Rect, palette: PagePalette, w: Float) {
+internal fun DrawScope.drawCartouche(rect: Rect, palette: PagePalette, w: Float) {
     val radius = rect.height * 0.5f
     drawRoundRect(
         color = palette.ground,
