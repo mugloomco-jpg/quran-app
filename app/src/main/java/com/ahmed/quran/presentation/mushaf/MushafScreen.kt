@@ -1028,6 +1028,21 @@ internal const val MARKER_DIGIT_GAP = 0.04f
 internal const val MARKER_LENS_SHARE = 0.05f
 
 /**
+ * The room a number has inside a ring, a rosette, a lozenge or a pill, as a share of the slot: the
+ * medallion's inside is the slot itself there, where the crescent pair leaves a hollow of a fifth
+ * of it.
+ */
+internal const val MARKER_TEMPLATE_DIGIT_ROOM = 0.70f
+
+/**
+ * The tallest digit inside one of those medallions, as a share of the slot. Taken from the slot
+ * rather than from the crescent pair's ink height, because those medallions are sized from the
+ * slot: the number then comes out the same size on a dense working page as on the display page,
+ * which the crescent pair cannot do - its pair is shorter wherever the ornament is smaller.
+ */
+internal const val MARKER_TEMPLATE_DIGIT_SHARE = 0.40f
+
+/**
  * How far above its row's ink centre an ayah medallion's centre sits, as a share of the
  * pitch. Zero: the reader wants the bracket and its number exactly in the middle of the
  * words it closes, on the same line, not lifted above them. The print's page 1 does set its
@@ -1371,8 +1386,20 @@ private fun DrawScope.drawLine(
             // it curves away. A digit may therefore stand past the arcs' ink edge by about
             // MARKER_LENS_SHARE of the arcs' own width and still clear their ink, which was
             // measured on the render rather than guessed.
-            val digitRoom = (slot - leftW - rightW) + (leftW + rightW) * MARKER_LENS_SHARE
-            val emByHeight = (pairHeight * MARKER_DIGIT_SHARE) / hPerEm.coerceAtLeast(0.01f)
+            val digitRoom = if (furniture.usesCrescentPair) {
+                (slot - leftW - rightW) + (leftW + rightW) * MARKER_LENS_SHARE
+            } else {
+                // The other templates' medallions are rings, rosettes, lozenges and pills: their
+                // inside is the whole slot rather than the narrow hollow between two crescents,
+                // so the number is set to the room that is really there.
+                slot * MARKER_TEMPLATE_DIGIT_ROOM
+            }
+            // The crescent pair's own ink height is the limit for its number; a ring or a
+            // rosette is sized from the slot, so the number inside it is too, and comes out the
+            // same size on a dense page as on the display page.
+            val digitRef = if (furniture.usesCrescentPair) pairHeight * MARKER_DIGIT_SHARE
+            else slot * MARKER_TEMPLATE_DIGIT_SHARE
+            val emByHeight = digitRef / hPerEm.coerceAtLeast(0.01f)
             val emByWidth =
                 (digitRoom - digitGap * (glyphs.size - 1)) / wPerEm.coerceAtLeast(0.01f)
             val digitEm = minOf(emByHeight, emByWidth).coerceAtLeast(1f)

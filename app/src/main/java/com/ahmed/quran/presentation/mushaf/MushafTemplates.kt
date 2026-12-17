@@ -129,7 +129,7 @@ internal fun DrawScope.drawTemplateSurahBand(
             drawRect(palette.bandEdge, Offset(left, top), Size(width, height), style = Stroke(w * 0.002f))
             drawRuleInside(rect, palette.bandEdge, w * 0.0012f, inset = height * 0.10f)
             drawLobedShamsa(rect, palette, lobes = 24, depth = 0.10f)
-            drawInkedName(measurer, name, rect.deflate(width * 0.18f), family, typeface, palette.bandInk, 0.56f)
+            drawInkedName(measurer, name, inset(rect, width * 0.18f, height * 0.08f), family, typeface, palette.bandInk, 0.56f)
         }
         PageFurniture.Mistara -> {
             drawLine(palette.bandEdge, Offset(left, top), Offset(right, top), w * 0.0018f)
@@ -140,7 +140,7 @@ internal fun DrawScope.drawTemplateSurahBand(
             drawRect(palette.band, Offset(left, top), Size(width, height))
             drawRect(palette.bandEdge, Offset(left, top), Size(width, height), style = Stroke(w * 0.0018f))
             drawLobedShamsa(rect, palette, lobes = 28, depth = 0.12f)
-            drawInkedName(measurer, name, rect.deflate(width * 0.18f), family, typeface, palette.bandInk, 0.56f)
+            drawInkedName(measurer, name, inset(rect, width * 0.18f, height * 0.08f), family, typeface, palette.bandInk, 0.56f)
         }
         PageFurniture.Revival -> {
             drawLine(palette.frameInner, Offset(left, top + height * 0.06f), Offset(right, top + height * 0.06f), w * 0.0010f)
@@ -151,7 +151,7 @@ internal fun DrawScope.drawTemplateSurahBand(
             drawRect(palette.band, Offset(left, top), Size(width, height))
             drawRect(palette.bandEdge, Offset(left, top), Size(width, height), style = Stroke(w * 0.0022f))
             drawLobedShamsa(rect, palette, lobes = 32, depth = 0.14f)
-            drawInkedName(measurer, name, rect.deflate(width * 0.16f), family, typeface, palette.bandInk, 0.58f)
+            drawInkedName(measurer, name, inset(rect, width * 0.16f, height * 0.08f), family, typeface, palette.bandInk, 0.58f)
         }
         PageFurniture.AsBuilt -> Unit
     }
@@ -191,15 +191,16 @@ internal fun DrawScope.drawTemplatePageNumber(
             drawPath(path, palette.bandEdge, style = Stroke(w * 0.0018f))
             putAt(label)
         }
-        PageFurniture.Mistara -> putAt(layoutOf(palette.pageNumber))
+        PageFurniture.Mistara -> {
+            drawLine(palette.bandEdge, Offset(cx - w * 0.026f, cy - w * 0.021f), Offset(cx + w * 0.026f, cy - w * 0.021f), w * 0.0012f)
+            drawLine(palette.bandEdge, Offset(cx - w * 0.026f, cy + w * 0.021f), Offset(cx + w * 0.026f, cy + w * 0.021f), w * 0.0012f)
+            putAt(layoutOf(palette.pageNumber))
+        }
         PageFurniture.Lacquer -> {
             drawRosette(Offset(cx, cy), w * 0.026f, palette)
             putAt(layoutOf(palette.ink))
         }
-        PageFurniture.Revival -> {
-            drawLine(palette.frameInner, Offset(cx - w * 0.030f, cy), Offset(cx + w * 0.030f, cy), w * 0.0009f)
-            putAt(layoutOf(palette.pageNumber))
-        }
+        PageFurniture.Revival -> putAt(layoutOf(palette.pageNumber))
         PageFurniture.SurahHead -> {
             val label = layoutOf(palette.ink)
             val halfH = label.size.height * 0.34f + w * 0.004f
@@ -231,7 +232,7 @@ internal fun DrawScope.drawTemplateMarker(
             drawCircle(palette.marker, radius = slot * 0.44f, center = Offset(cx, cy), style = Stroke(slot * 0.030f))
         }
         // A gold rosette with the number set in the paper of its own centre.
-        PageFurniture.Lacquer -> drawRosette(Offset(cx, cy), slot * 0.47f, palette)
+        PageFurniture.Lacquer -> drawRosette(Offset(cx, cy), slot * 0.50f, palette)
         // A gold lozenge, the page-number ornament in miniature.
         PageFurniture.Revival -> {
             val halfW = slot * 0.44f
@@ -286,7 +287,7 @@ private fun DrawScope.zahriyeFrame(palette: PagePalette, w: Float, h: Float) {
     chainAlongBand(palette, w, h, bandIn, band, step = band * 1.6f, radius = band * 0.30f, rosettes = true)
     drawRect(palette.frameInner, Offset(inner, inner), Size(w - inner * 2f, h - inner * 2f), style = Stroke(w * 0.0012f))
     // Corner medallions: the illuminated square an Ottoman frame turns its corner with.
-    val cornerR = w * 0.030f
+    val cornerR = w * 0.034f
     val c = bandIn + band / 2f
     listOf(Offset(c, c), Offset(w - c, c), Offset(c, h - c), Offset(w - c, h - c)).forEach { p ->
         drawCircle(palette.bandEdge, cornerR * 0.62f, p, style = Stroke(w * 0.0014f))
@@ -437,7 +438,7 @@ private fun DrawScope.lacquerHeader(
     drawRect(palette.bandEdge, Offset(left, top), Size(width, height), style = Stroke(w * 0.0018f))
     val nameRect = Rect(left + width * 0.06f, top + height * 0.10f, left + width * 0.66f, top + height * 0.90f)
     drawLobedShamsa(nameRect, palette, lobes = 26, depth = 0.11f)
-    surahName?.let { drawInkedName(measurer, it, nameRect.deflate(width * 0.06f), family, typeface, palette.bandInk, 0.52f) }
+    surahName?.let { drawInkedName(measurer, it, inset(nameRect, width * 0.05f, height * 0.05f), family, typeface, palette.bandInk, 0.52f) }
     val juzRect = Rect(right - width * 0.30f, top + height * 0.22f, right - width * 0.05f, top + height * 0.78f)
     drawCartouche(juzRect, palette, w)
     juzLabel?.let { drawInkedName(measurer, it, juzRect, family, typeface, palette.bandInk, 0.62f) }
@@ -477,13 +478,17 @@ private fun DrawScope.surahHeadHeader(
     // The shamsa: a many-lobed gold panel, the name set in the paper at its centre.
     val nameRect = Rect(left + width * 0.10f, top + height * 0.06f, left + width * 0.74f, top + height * 0.94f)
     drawLobedShamsa(nameRect, palette, lobes = 30, depth = 0.13f)
-    surahName?.let { drawInkedName(measurer, it, nameRect.deflate(width * 0.07f), family, typeface, palette.bandInk, 0.50f) }
+    surahName?.let { drawInkedName(measurer, it, inset(nameRect, width * 0.05f, height * 0.05f), family, typeface, palette.bandInk, 0.50f) }
     val juzRect = Rect(right - width * 0.24f, top + height * 0.26f, right - width * 0.03f, top + height * 0.74f)
     drawLobedShamsa(juzRect, palette, lobes = 16, depth = 0.12f)
-    juzLabel?.let { drawInkedName(measurer, it, juzRect.deflate(width * 0.03f), family, typeface, palette.bandInk, 0.44f) }
+    juzLabel?.let { drawInkedName(measurer, it, inset(juzRect, width * 0.02f, height * 0.03f), family, typeface, palette.bandInk, 0.44f) }
 }
 
 // ---------------------------------------------------------------- shared drawing
+
+/** A box shrunk by a given amount on each axis. */
+private fun inset(rect: Rect, dx: Float, dy: Float): Rect =
+    Rect(rect.left + dx, rect.top + dy, rect.right - dx, rect.bottom - dy)
 
 /** A gold rule set inside a band, its distance from the band's edge given. */
 private fun DrawScope.drawRuleInside(rect: Rect, colour: Color, width: Float, inset: Float) {
