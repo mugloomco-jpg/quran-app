@@ -6,7 +6,7 @@
 # result. Everything it looks at is left in out/ as an image or a dump.
 set -uo pipefail
 
-APK_URL="${APK_URL:-https://github.com/mugloomco-jpg/quran-app/releases/download/v1.0.8/mushafi-1.0.8.apk}"
+APK_URL="${APK_URL:-https://github.com/mugloomco-jpg/quran-app/releases/download/v1.0.9/mushafi-1.0.9.apk}"
 mkdir -p out
 
 curl -sSL "$APK_URL" -o out/published.apk
