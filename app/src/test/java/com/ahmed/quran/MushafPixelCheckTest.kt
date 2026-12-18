@@ -631,17 +631,22 @@ class MushafPixelCheckTest {
             // The canvas draws twice, so each row is reported twice; one row per index, in order.
             val rows = raw.distinctBy { it.rowIndex }.sortedBy { it.rowIndex }
             if (rows.size > 1) {
-                val rowH = rows.first().rowHeight
+                // Each row owns the strip between the midpoints to its neighbours, so no two
+                // strips overlap and a gap can never come out negative. Bands taken from the
+                // row height instead overlapped by construction, which is what made the first
+                // attempt at this measurement report -20 on every page.
                 val tops = ArrayList<Int>()
                 val bottoms = ArrayList<Int>()
-                for (m in rows) {
-                    val y0 = (m.baseline - rowH * 0.85f).toInt().coerceAtLeast(0)
-                    val y1 = (m.baseline + rowH * 0.30f).toInt().coerceAtMost(bitmap.height - 1)
+                for ((i, m) in rows.withIndex()) {
+                    val y0 = if (i == 0) (m.baseline - m.rowHeight).toInt()
+                    else ((rows[i - 1].baseline + m.baseline) / 2f).toInt()
+                    val y1 = if (i == rows.size - 1) (m.baseline + m.rowHeight).toInt()
+                    else ((m.baseline + rows[i + 1].baseline) / 2f).toInt()
                     val x0 = m.measureLeft.toInt().coerceAtLeast(0)
                     val x1 = m.measureRight.toInt().coerceAtMost(bitmap.width - 1)
                     var t = -1
                     var b = -1
-                    for (y in y0..y1) {
+                    for (y in y0.coerceAtLeast(0)..y1.coerceAtMost(bitmap.height - 1)) {
                         var has = false
                         for (x in x0..x1) {
                             val c = bpx[y * bitmap.width + x]
