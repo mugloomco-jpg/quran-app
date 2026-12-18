@@ -54,34 +54,36 @@ class MushafOpeningTest {
     @Test
     fun everyOpeningDrawsItsBasmalaAndFillsItsRows() {
         var openings = 0
+        var openingThePage = 0
         val missingBasmala = ArrayList<String>()
         val whiteRows = ArrayList<String>()
         val onText = ArrayList<String>()
+        val missingBand = ArrayList<String>()
         pages().forEach { (number, lines) ->
             val firstContent = lines.indexOfFirst { it.tokens.isNotEmpty() }
             surahOpenings(lines).forEach { opening ->
                 openings++
                 val opensThePage = opening.firstTextRow == firstContent
-                val furniture = furnitureFor(opening, number, opensThePage)
+                if (opensThePage) openingThePage++
+                val furniture = furnitureFor(opening, number)
                 val needsBasmala = opening.surahNumber != 1 && opening.surahNumber != 9
                 if (needsBasmala && furniture.basmalaRow == null) {
                     missingBasmala.add("page $number surah ${opening.surahNumber}")
                 }
-                // Page 1 places its block from the band's foot, so its reserved row is not
-                // furniture; every other page must fill every row it reserves.
-                if (number != 1) {
-                    // A page that opens with a surah gives the band's row up on purpose: the
-                    // header names it and the block starts at the header's foot.
-                    val reserved = listOfNotNull(
-                        if (furniture.dropBandRow) null else opening.bandRow,
-                        opening.basmalaRow
-                    ).toSet()
-                    val filled = listOfNotNull(furniture.bandRow, furniture.basmalaRow).toSet()
-                    if (!filled.containsAll(reserved)) {
-                        whiteRows.add(
-                            "page $number surah ${opening.surahNumber}: reserved $reserved filled $filled"
-                        )
-                    }
+                // The print draws the surah's band at every opening, the pages that open with
+                // a surah included: page 177 carries the header, the band سورة الأنفال, the
+                // basmala and then the first line. No opening may go without one.
+                if (furniture.bandRow == null) {
+                    missingBand.add("page $number surah ${opening.surahNumber}")
+                }
+                // Every row the page reserves for an opening is filled by that opening's own
+                // furniture: a reserved row left white is the defect the user saw on page 177.
+                val reserved = listOfNotNull(opening.bandRow, opening.basmalaRow).toSet()
+                val filled = listOfNotNull(furniture.bandRow, furniture.basmalaRow).toSet()
+                if (!filled.containsAll(reserved)) {
+                    whiteRows.add(
+                        "page $number surah ${opening.surahNumber}: reserved $reserved filled $filled"
+                    )
                 }
                 listOfNotNull(furniture.bandRow, furniture.basmalaRow).forEach { row ->
                     if (lines[row].tokens.isNotEmpty()) {
@@ -91,7 +93,9 @@ class MushafOpeningTest {
             }
         }
         assertEquals("114 surah openings", 114, openings)
+        assertEquals("openings that begin at the top of a page", 41, openingThePage)
         assertEquals("openings with no basmala", emptyList<String>(), missingBasmala)
+        assertEquals("openings with no surah band", emptyList<String>(), missingBand)
         assertEquals("openings with a reserved row left white", emptyList<String>(), whiteRows)
         assertEquals("furniture drawn on a row that carries text", emptyList<String>(), onText)
     }

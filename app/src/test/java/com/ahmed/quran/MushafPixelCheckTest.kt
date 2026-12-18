@@ -590,7 +590,7 @@ class MushafPixelCheckTest {
             // 2, 77, 106, 128 and 177 added for the audit of the surah openings: 2 and 50
             // leave a reserved row above a basmala that is drawn, 77 and 128 open a surah at
             // the top of the page, and 106 opens one part-way down a page.
-            if (n in setOf(1, 2, 50, 52, 77, 106, 115, 128, 177, 187, 221, 223, 235, 249,
+            if (n in setOf(1, 2, 22, 50, 52, 77, 106, 115, 128, 177, 187, 221, 223, 235, 249,
                     400, 500, 566, 568, 577, 585, 587, 602, 604)) {
                 FileOutputStream(File(dir, "harness-page-$n.png")).use {
                     bitmap.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it)

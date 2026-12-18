@@ -21,14 +21,14 @@ internal data class SurahOpening(
 /**
  * What is drawn in an opening's reserved rows: its band, its basmala, or neither.
  *
- * [dropBandRow] is set when the surah opens the page itself: its name is already in the
- * running header, so the page draws no band of its own and gives the band's row up - the
- * basmala then sits at the top of the text area and the text follows it.
+ * The print draws the surah's ornamental band at EVERY opening, the ones that open a page
+ * included: page 177 of the Madinah print carries the header, then the band سورة الأنفال
+ * under it, then the basmala, then the first line. Page 187 carries the band سورة التوبة
+ * and no basmala. So no opening gives its band's row up, whichever row the page reserves.
  */
 internal data class OpeningFurniture(
     val bandRow: Int?,
-    val basmalaRow: Int?,
-    val dropBandRow: Boolean = false
+    val basmalaRow: Int?
 )
 
 /**
@@ -77,28 +77,27 @@ internal fun openingSurahOf(lines: List<MushafLine>): Int? =
         ?.surahNumber
 
 /**
- * What to draw in an opening's reserved rows. No reserved row is ever left blank: the
- * band and the basmala fill the two when the page reserves two, and a page that reserves
- * one gets its basmala there - or, for At-Tawbah, which has none, its decorated head.
+ * What to draw in an opening's reserved rows. No reserved row is ever left blank, and the
+ * surah's band is drawn at every opening: the band and the basmala fill the two rows when
+ * the page reserves two, and a page that reserves one gets its band there - At-Tawbah's
+ * decorated head, which has no basmala under it, and Al-Fatiha's, whose basmala is its own
+ * first ayah rather than furniture.
  */
 internal fun furnitureFor(
     opening: SurahOpening,
-    pageNumber: Int,
-    opensThePage: Boolean = false
+    pageNumber: Int
 ): OpeningFurniture {
-    // Page 1 is the display page: its block is placed from the band's foot, so its one
-    // reserved row is not furniture. Al-Fatiha's basmala is its own first ayah.
-    if (pageNumber == 1) return OpeningFurniture(null, null)
-    if (opening.surahNumber == 1) return OpeningFurniture(null, null)
+    // Page 1 reserves a single row above the Fatiha: it takes the surah's band, the way
+    // every other page that opens with a surah does. Al-Fatiha's basmala is its first ayah
+    // and is drawn as a line of text, not as furniture.
+    if (pageNumber == 1 || opening.surahNumber == 1) {
+        return OpeningFurniture(bandRow = opening.bandRow ?: opening.basmalaRow, basmalaRow = null)
+    }
     val needsBasmala = opening.surahNumber != 9
     return when {
-        // The page opens with this surah: no second band under the header, and the row it
-        // would have taken is not left white - the block starts where the band's foot is.
-        opening.bandRow != null && opensThePage ->
-            OpeningFurniture(null, opening.basmalaRow, dropBandRow = true)
         opening.bandRow != null ->
             OpeningFurniture(opening.bandRow, if (needsBasmala) opening.basmalaRow else null)
-        needsBasmala -> OpeningFurniture(null, opening.basmalaRow)
+        // One reserved row: the band takes it, and At-Tawbah has nothing else to put there.
         else -> OpeningFurniture(opening.basmalaRow, null)
     }
 }

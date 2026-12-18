@@ -720,18 +720,16 @@ fun MushafPageView(
         val bandRows = HashMap<Int, Int>()
         val basmalaRows = HashSet<Int>()
         val firstContentRow = page.lines.indexOfFirst { it.tokens.isNotEmpty() }
-        // Every reserved row is filled. Al-Fatiha's basmala is its first ayah, At-Tawbah
-        // has none, and page 1 places its block from the band's foot: see [furnitureFor].
-        // A surah that opens the page is named in the running header, so the page draws no
-        // band of its own for it and the basmala takes the top of the text area instead.
+        // Every reserved row is filled, and every opening draws its surah's band - the
+        // print does, on the pages that open with a surah as much as on the ones that
+        // open one part-way down: page 177 carries the header, then the band سورة الأنفال,
+        // then the basmala, then the first line. See [furnitureFor].
         val opensThePage = openings.firstOrNull { it.firstTextRow == firstContentRow }
-        // A page that opens with a surah starts its block at the header's foot: the header
-        // already names the surah, so the page draws no band of its own, and the basmala -
-        // or At-Tawbah's head, which has no basmala - sits directly under that header with
-        // the text following one pitch below it. Nothing is left white.
-        val startAtBandFoot = page.number != 1 && opensThePage != null
+        // A page that opens with a surah sets its block from the header's foot so that the
+        // band lands where a normal page's first line sits. Nothing is left white.
+        val startsUnderTheHeader = page.number != 1 && opensThePage != null
         openings.forEach { opening ->
-            val furniture = furnitureFor(opening, page.number, opening == opensThePage)
+            val furniture = furnitureFor(opening, page.number)
             furniture.bandRow?.let { bandRows[it] = opening.surahNumber }
             furniture.basmalaRow?.let { basmalaRows.add(it) }
         }
@@ -763,7 +761,9 @@ fun MushafPageView(
         // page is seven lines of the Fatiha on a page with no other text: its pitch is the
         // text area shared over its own rows, so the Fatiha fills the page from the band to
         // the foot instead of sitting in the top half of it with a third of the paper empty.
-        val rowHeight = if (page.number == 1) area / contentRows else minOf(h * 0.049f, area / usedRows)
+        // Page 1 shares its text area over the rows it uses INCLUDING the row its surah band
+        // takes, so the band sits under the header and the Fatiha still fills the page.
+        val rowHeight = if (page.number == 1) area / (contentRows + 1) else minOf(h * 0.049f, area / usedRows)
         // The pitch the ayah medallions are drawn at: the pitch a normal page of this book
         // has, not the display page's. The print's medallion is the same size on every page.
         val markerPitch = minOf(h * 0.049f, area / usedRows)
@@ -923,28 +923,19 @@ fun MushafPageView(
                     .minOfOrNull { inkBounds(bodyInkPaint, it.text).top.toFloat() }
                     ?: (-0.7f * bodySizePx)
             }
+            // One pitch is taken off for the band, which now sits in the page's top row.
             blockTop = textTop + gap - firstInkTop -
-                (firstContentRowIndex.coerceAtLeast(0) + 0.78f) * rowHeight
+                (firstContentRowIndex.coerceAtLeast(0) - 1 + 0.78f) * rowHeight
         }
-        if (startAtBandFoot) {
-            // A page that opens with a surah draws no band of its own, so its first drawn row
-            // is the basmala (or At-Tawbah's head). That row is placed where a normal page's
-            // first line sits: measured on the render, a normal page leaves 184px between the
-            // header band's ink and its first line at 1233 wide, and these pages now leave
-            // the same. Centring would put a short page's basmala hundreds of pixels down the
-            // paper, which is why this is placed from the ink rather than centred.
-            // Measured on the phone at 1233 wide: on a page where the surah opens part-way
-            // down, the basmala's ink starts 20px under the band's ink (page 106: band to
-            // 984, basmala from 1004). The header's box ends where its ink does, so the same
-            // 20px is what these pages get: 20/2673 of the page height.
-            val openingGap = h * 0.0075f
-            val firstRow = (basmalaRows.minOrNull() ?: bandRows.keys.minOrNull() ?: 0)
-            val inkTop = if (basmalaRows.isNotEmpty()) {
-                inkBounds(bodyInkPaint, BASMALA_TEXT).top.toFloat()
-            } else {
-                -rowHeight * 0.30f
-            }
-            blockTop = textTop + openingGap - inkTop - (firstRow + 0.78f) * rowHeight
+        if (startsUnderTheHeader) {
+            // A page that opens with a surah sets its first reserved row - the surah's band -
+            // at the top of the text area, where a normal page's first line sits, so the band
+            // falls the same distance under the header on every opening page. The basmala and
+            // the text then follow one pitch apart, as the print sets them. Centring a short
+            // page's block would drop its band hundreds of pixels down the paper, which is why
+            // the block is placed from the header rather than centred.
+            val firstFurnitureRow = bandRows.keys.minOrNull() ?: basmalaRows.minOrNull() ?: 0
+            blockTop = textTop - firstFurnitureRow * rowHeight
         }
 
         // The clearance the print keeps between a surah's basmala and the first line of its
