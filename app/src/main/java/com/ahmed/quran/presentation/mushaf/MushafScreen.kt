@@ -964,6 +964,17 @@ fun MushafPageView(
         // of the pixels it antialiases out, so the placement asks for 9 and the page shows 13.
         val openingLineGap = h * (9f / 2673f)
 
+        // The ink of a row, in page coordinates, for the gap audit: where the row's words
+        // actually paint, so a gap is the distance between two inks rather than a guess.
+        fun rowInk(i: Int): Pair<Float, Float>? {
+            val ln = rows.getOrNull(i) ?: return null
+            val words = lineWords(ln).filter { it.text.isNotEmpty() }
+            if (words.isEmpty()) return null
+            val bs = blockTop + i * rowHeight + rowHeight * 0.78f
+            val top = words.minOf { inkBounds(bodyInkPaint, it.text).top }.toFloat() + bs
+            val bottom = words.maxOf { inkBounds(bodyInkPaint, it.text).bottom }.toFloat() + bs
+            return top to bottom
+        }
         rows.forEachIndexed { index, line ->
             val baseline = blockTop + index * rowHeight + rowHeight * 0.78f
             val bandSurah = bandRows[index]
@@ -996,6 +1007,11 @@ fun MushafPageView(
                 )
             } else if (!drawQuranText) {
                 // A frame-only reference: the furniture is drawn, the Qur'an text is not.
+                PageAudit.bandRowIndex = index
+                PageAudit.bandTop = baseline - rowHeight * 0.78f
+                PageAudit.bandBottom = baseline + rowHeight * 0.22f
+                rowInk(index - 1)?.let { PageAudit.bandGapAbove = PageAudit.bandTop - it.second }
+                rowInk(index + 1)?.let { PageAudit.bandGapBelow = it.first - PageAudit.bandBottom }
             } else if (basmalaRows.contains(index)) {
                 // The print sets the basmala at the body size even on the display page:
                 // it spans about 0.45 of the measure there, against the Fatiha's full measure.
@@ -1014,7 +1030,20 @@ fun MushafPageView(
                         inkBounds(bodyInkPaint, BASMALA_TEXT).bottom.toFloat()
                 } else baseline
                 drawBasmala(measurer, palette, mushafFont, left, right, basmalaBaseline, bodySizePx)
+                PageAudit.basmalaRowIndex = index
+                PageAudit.basmalaInkTop =
+                    basmalaBaseline + inkBounds(bodyInkPaint, BASMALA_TEXT).top
+                PageAudit.basmalaInkBottom =
+                    basmalaBaseline + inkBounds(bodyInkPaint, BASMALA_TEXT).bottom
+                rowInk(index - 1)?.let {
+                    PageAudit.basmalaGapAbove = PageAudit.basmalaInkTop - it.second
+                }
+                nextInkTop?.let { PageAudit.basmalaGapBelow = it - PageAudit.basmalaInkBottom }
             } else if (line != null && line.tokens.isNotEmpty()) {
+                rowInk(index)?.let { ink ->
+                    if (PageAudit.firstTextInkTop.isNaN()) PageAudit.firstTextInkTop = ink.first
+                    PageAudit.lastTextInkBottom = ink.second
+                }
                 // Every line is set to the measure, the last line of a surah included:
                 // a centred line among justified ones is the one line that does not look
                 // like the rest of the page.
@@ -1837,6 +1866,7 @@ private fun DrawScope.drawHeaderBand(
 ): Float {
     val height = w * 0.088f
     val width = right - left
+    PageAudit.headerBottom = top + height
     drawRect(palette.band, Offset(left, top), Size(width, height))
     drawRect(palette.bandEdge, Offset(left, top), Size(width, height), style = Stroke(w * 0.002f))
 

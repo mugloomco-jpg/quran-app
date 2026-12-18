@@ -21,8 +21,38 @@ internal object PageAudit {
 
     val markers = ArrayList<Marker>()
 
+    /** The vertical gaps around the page's furniture, in pixels, measured where it is drawn. */
+    var bandRowIndex: Int = -1
+    var bandTop: Float = Float.NaN
+    var bandBottom: Float = Float.NaN
+    var bandGapAbove: Float = Float.NaN
+    var bandGapBelow: Float = Float.NaN
+
+    var basmalaRowIndex: Int = -1
+    var basmalaInkTop: Float = Float.NaN
+    var basmalaInkBottom: Float = Float.NaN
+    var basmalaGapAbove: Float = Float.NaN
+    var basmalaGapBelow: Float = Float.NaN
+
+    var headerBottom: Float = Float.NaN
+    var firstTextInkTop: Float = Float.NaN
+    var lastTextInkBottom: Float = Float.NaN
+
     fun reset() {
         markers.clear()
+        bandRowIndex = -1
+        bandTop = Float.NaN
+        bandBottom = Float.NaN
+        bandGapAbove = Float.NaN
+        bandGapBelow = Float.NaN
+        basmalaRowIndex = -1
+        basmalaInkTop = Float.NaN
+        basmalaInkBottom = Float.NaN
+        basmalaGapAbove = Float.NaN
+        basmalaGapBelow = Float.NaN
+        headerBottom = Float.NaN
+        firstTextInkTop = Float.NaN
+        lastTextInkBottom = Float.NaN
     }
 
     fun recordMarker(cx: Float, cy: Float, slot: Float, fill: Int, ring: Int, digit: Int) {

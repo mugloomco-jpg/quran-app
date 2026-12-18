@@ -997,6 +997,15 @@ class MushafPixelCheckTest {
                     .put("lines", measures.size)
                     .put("short", pageShort)
                     .put("inkTop", measures.minOfOrNull { it.baseline - it.rowHeight * 0.78f } ?: 0f)
+                    // The furniture gaps, in pixels, measured where the page drew them.
+                    .put("bandRow", PageAudit.bandRowIndex)
+                    .put("bandGapAbove", PageAudit.bandGapAbove.toDouble())
+                    .put("bandGapBelow", PageAudit.bandGapBelow.toDouble())
+                    .put("basmalaRow", PageAudit.basmalaRowIndex)
+                    .put("basmalaGapAbove", PageAudit.basmalaGapAbove.toDouble())
+                    .put("basmalaGapBelow", PageAudit.basmalaGapBelow.toDouble())
+                    .put("headerBottom", PageAudit.headerBottom.toDouble())
+                    .put("firstTextInkTop", PageAudit.firstTextInkTop.toDouble())
             )
             bitmap.recycle()
         }
