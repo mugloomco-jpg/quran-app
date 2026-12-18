@@ -58,11 +58,20 @@ class ZoomDeviceTest {
         log("reader entry at $b")
         device.click(b.centerX(), b.centerY())
         device.waitForIdle()
-        // The reader is open when its own bar shows the page number; wait for that rather
-        // than assuming a sleep was long enough.
-        val pageTitle = device.wait(Until.findObject(By.textContains("صفحة")), 20_000)
-        log("page title: " + pageTitle?.text + " (" + device.findObjects(By.textContains("صفحة")).size + ")")
-        assertTrue("the reader did not open", pageTitle != null)
+        Thread.sleep(2_500)
+        // The reader is open when its own bar comes up: the page number and the page itself
+        // are drawn on a canvas and are not in the accessibility tree, so a tap on the page
+        // is what brings the bar out, and a bar item is the marker to wait for. The old test
+        // waited for "صفحة", which the reader stopped drawing as text when the top bar went
+        // away, so it failed on a reader that had opened perfectly well.
+        device.click(device.displayWidth / 2, device.displayHeight / 2)
+        var inReader = device.wait(Until.findObject(By.textContains("استماع")), 8_000)
+        if (inReader == null) {
+            device.click(device.displayWidth / 2, device.displayHeight / 2)
+            inReader = device.wait(Until.findObject(By.textContains("استماع")), 6_000)
+        }
+        log("reader bar item: " + (inReader?.text ?: "not found"))
+        assertTrue("the reader did not open", inReader != null)
 
         // A pinch on the page itself. The page is drawn on a canvas, so its text is not in
         // the accessibility tree and there is no node to pinch on: the gesture is injected
