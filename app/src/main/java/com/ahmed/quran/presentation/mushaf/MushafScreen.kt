@@ -11,6 +11,9 @@ import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.calculateZoom
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Home
+import androidx.compose.material.icons.filled.Headphones
+import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Bookmark
 import androidx.compose.material.icons.filled.BookmarkBorder
 import androidx.compose.material.icons.filled.Favorite
@@ -33,6 +36,9 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
@@ -130,7 +136,11 @@ const val MEASURE_RIGHT_SHARE = 0.9593f
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun MushafScreen(startWithIndex: Boolean = false, onBack: () -> Unit) {
+fun MushafScreen(
+    startWithIndex: Boolean = false,
+    onBack: () -> Unit,
+    onOpenSearch: () -> Unit = {}
+) {
     val locator = LocalServiceLocator.current
     val viewModel: MushafViewModel = viewModel(
         factory = viewModelFactory {
@@ -190,26 +200,6 @@ fun MushafScreen(startWithIndex: Boolean = false, onBack: () -> Unit) {
     }
 
     Column(Modifier.fillMaxSize().background(palette.ground)) {
-        AnimatedVisibility(
-            visible = chromeVisible,
-            enter = fadeIn() + slideInVertically { -it },
-            exit = fadeOut() + slideOutVertically { -it }
-        ) {
-            val page = state.pages.getOrNull(pagerState.currentPage)
-            val pageAyahId by produceState<Int?>(initialValue = null, page?.number) {
-                value = page?.let { viewModel.firstAyahOf(it)?.id }
-            }
-            MushafTopBar(
-                pageNumber = pagerState.currentPage + 1,
-                bookmarked = pageAyahId != null && pageAyahId in bookmarkedIds,
-                favourite = pageAyahId != null && pageAyahId in favouriteIds,
-                onBack = onBack,
-                onOpenIndex = { showIndex = true },
-                onToggleBookmark = { page?.let { viewModel.toggleBookmarkFor(it) } },
-                onToggleFavourite = { page?.let { viewModel.toggleFavouriteFor(it) } },
-                onPlay = { page?.let { viewModel.playPage(it) } }
-            )
-        }
         Box(Modifier.weight(1f)) {
         // One gesture handler for the page: a two-finger pinch zooms, a single finger that
         // never moves toggles the chrome. This used to be a tap detector, a finger counter
@@ -321,6 +311,28 @@ fun MushafScreen(startWithIndex: Boolean = false, onBack: () -> Unit) {
             )
         }
         }
+
+        // The one bar, at the bottom, up only while the chrome is: home, bookmark,
+        // favourites, listen, search. There is no top bar in the reader at all.
+        AnimatedVisibility(
+            visible = chromeVisible,
+            enter = fadeIn() + slideInVertically { it },
+            exit = fadeOut() + slideOutVertically { it }
+        ) {
+            val page = state.pages.getOrNull(pagerState.currentPage)
+            val pageAyahId by produceState<Int?>(initialValue = null, page?.number) {
+                value = page?.let { viewModel.firstAyahOf(it)?.id }
+            }
+            MushafBottomBar(
+                bookmarked = pageAyahId != null && pageAyahId in bookmarkedIds,
+                favourite = pageAyahId != null && pageAyahId in favouriteIds,
+                onHome = onBack,
+                onBookmark = { page?.let { viewModel.toggleBookmarkFor(it) } },
+                onFavourite = { page?.let { viewModel.toggleFavouriteFor(it) } },
+                onListen = { page?.let { viewModel.playPage(it) } },
+                onSearch = onOpenSearch
+            )
+        }
     }
 }
 
@@ -353,6 +365,69 @@ private fun ZoomControls(
                 Icon(Icons.Filled.Add, contentDescription = "تكبير")
             }
         }
+    }
+}
+
+/**
+ * The reader's one bar, at the bottom: home, bookmark, favourites, listen, search. He asked
+ * for a single bar - not a top bar and a bottom bar together - hidden while reading, up on a
+ * tap on the page, down on a second tap.
+ */
+@Composable
+internal fun MushafBottomBar(
+    bookmarked: Boolean,
+    favourite: Boolean,
+    onHome: () -> Unit,
+    onBookmark: () -> Unit,
+    onFavourite: () -> Unit,
+    onListen: () -> Unit,
+    onSearch: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    Surface(
+        color = MaterialTheme.colorScheme.surface,
+        tonalElevation = 3.dp,
+        modifier = modifier.fillMaxWidth()
+    ) {
+        Row(
+            Modifier
+                .fillMaxWidth()
+                .navigationBarsPadding()
+                .height(64.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceEvenly
+        ) {
+            ReaderBarItem(Icons.Filled.Home, "الرئيسية", onHome)
+            ReaderBarItem(
+                if (bookmarked) Icons.Filled.Bookmark else Icons.Filled.BookmarkBorder,
+                "الحفظ", onBookmark
+            )
+            ReaderBarItem(
+                if (favourite) Icons.Filled.Favorite else Icons.Filled.FavoriteBorder,
+                "المفضلة", onFavourite
+            )
+            ReaderBarItem(Icons.Filled.Headphones, "استماع", onListen)
+            ReaderBarItem(Icons.Filled.Search, "بحث", onSearch)
+        }
+    }
+}
+
+@Composable
+private fun RowScope.ReaderBarItem(
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    label: String,
+    onClick: () -> Unit
+) {
+    Column(
+        Modifier
+            .weight(1f)
+            .clickable(onClick = onClick)
+            .padding(vertical = 6.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.Center
+    ) {
+        Icon(icon, contentDescription = label, modifier = Modifier.size(24.dp))
+        Text(label, style = MaterialTheme.typography.labelSmall)
     }
 }
 

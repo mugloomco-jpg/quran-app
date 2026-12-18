@@ -55,7 +55,8 @@ fun QuranNavHost(
         ) { entry ->
             MushafScreen(
                 startWithIndex = entry.arguments?.getBoolean("index") ?: false,
-                onBack = { navController.popBackStack() }
+                onBack = { navController.popBackStack() },
+                onOpenSearch = { navController.navigate(Destinations.SEARCH) }
             )
         }
 
