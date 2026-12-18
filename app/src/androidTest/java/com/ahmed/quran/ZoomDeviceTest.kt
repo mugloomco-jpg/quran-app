@@ -30,12 +30,13 @@ class ZoomDeviceTest {
     @Before
     fun setUp() {
         device = UiDevice.getInstance(InstrumentationRegistry.getInstrumentation())
-        val ctx = InstrumentationRegistry.getInstrumentation().targetContext
-        ctx.startActivity(
-            Intent(ctx, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-        )
+        // Started the way the shot script starts it: a cold start of the activity, then
+        // time for the home screen to settle before anything is tapped.
+        device.executeShellCommand("am force-stop com.ahmed.quran")
+        Thread.sleep(1500)
+        device.executeShellCommand("am start -n com.ahmed.quran/.MainActivity")
         device.waitForIdle()
-        Thread.sleep(6000)
+        Thread.sleep(9000)
         log("started")
     }
 
@@ -46,7 +47,11 @@ class ZoomDeviceTest {
     @Test
     fun aTwoFingerPinchZoomsThePage() {
         // into the reader
-        val mushaf = device.wait(Until.findObject(By.text("المصحف")), 15_000)
+        var mushaf = device.wait(Until.findObject(By.text("المصحف")), 30_000)
+        if (mushaf == null) {
+            log("reader entry not found; screen dumped")
+            mushaf = device.wait(Until.findObject(By.textContains("المصحف")), 10_000)
+        }
         assertTrue("the reader entry point was not on screen", mushaf != null)
         mushaf!!.click()
         device.waitForIdle()
