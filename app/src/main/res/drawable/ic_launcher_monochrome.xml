@@ -7,10 +7,12 @@
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="108dp" android:height="108dp"
     android:viewportWidth="108" android:viewportHeight="108">
-        <!-- The frame's corners sit ON the 72dp safe-zone circle: the mark is scaled to
-         0.7677 of the shipped size, 66.30dp -> 50.90dp, whose half-diagonal is 36dp.
-         A circular, a squircle or a rounded-square mask then only ever cuts green. -->
-    <group android:pivotX="54" android:pivotY="54" android:scaleX="0.7677" android:scaleY="0.7677">
+        <!-- The frame's corners must sit INSIDE the 72dp the launcher shows, with green
+         left outside them, whatever shape the launcher masks with. At 0.7677 the frame's
+         corner landed 0.4dp inside a circular mask, which reads as a gold line along the
+         tile's edge. At 0.6800 the frame spans 22.4dp from the centre and its corner sits
+         31.7dp out, so a circular, squircle or rounded-square mask cuts only green. -->
+    <group android:pivotX="54" android:pivotY="54" android:scaleX="0.6800" android:scaleY="0.6800">
 <path android:fillColor="#FFFFFF" android:fillType="evenOdd" android:pathData="M 37,21 H 71 A 16,16 0 0 1 87,37 V 71 A 16,16 0 0 1 71,87 H 37 A 16,16 0 0 1 21,71 V 37 A 16,16 0 0 1 37,21 Z M 37,24 H 71 A 13,13 0 0 1 84,37 V 71 A 13,13 0 0 1 71,84 H 37 A 13,13 0 0 1 24,71 V 37 A 13,13 0 0 1 37,24 Z" />
     <path android:fillColor="#FFFFFF" android:fillType="evenOdd" android:pathData="M 36.23,45.78 a 17.77,17.77 0 1,0 35.54,0 a 17.77,17.77 0 1,0 -35.54,0 Z M 49.76,42.60 a 15.12,15.12 0 1,0 30.23,0 a 15.12,15.12 0 1,0 -30.23,0 Z" />
     <path android:fillColor="#FFFFFF" android:pathData="M 42.86,65.44 h 22.28 a 1.86,1.86 0 0,1 1.86,1.86 h 0 a 1.86,1.86 0 0,1 -1.86,1.86 h -22.28 a 1.86,1.86 0 0,1 -1.86,-1.86 Z M 45.65,71.01 h 16.71 a 1.86,1.86 0 0,1 1.86,1.86 h 0 a 1.86,1.86 0 0,1 -1.86,1.86 h -16.71 a 1.86,1.86 0 0,1 -1.86,-1.86 Z M 48.83,76.58 h 10.34 a 1.86,1.86 0 0,1 1.86,1.86 h 0 a 1.86,1.86 0 0,1 -1.86,1.86 h -10.34 a 1.86,1.86 0 0,1 -1.86,-1.86 Z" />
