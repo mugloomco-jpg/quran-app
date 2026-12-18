@@ -975,6 +975,9 @@ fun MushafPageView(
             val bottom = words.maxOf { inkBounds(bodyInkPaint, it.text).bottom }.toFloat() + bs
             return top to bottom
         }
+        // The band's own bottom edge, carried from the band's row to the basmala's row so the
+        // basmala can be placed against the band rather than against the line below it.
+        var bandDrawnBottom = Float.NaN
         rows.forEachIndexed { index, line ->
             val baseline = blockTop + index * rowHeight + rowHeight * 0.78f
             val bandSurah = bandRows[index]
@@ -1005,9 +1008,14 @@ fun MushafPageView(
                     w = w,
                     typeface = mushafTypeface
                 )
+                // The rect every template band is drawn into: height 0.62 of the row, its top
+                // at 0.78 of that height above the baseline.
+                val bandH = rowHeight * 0.62f
+                val bandTopDrawn = baseline - bandH * 0.78f
+                bandDrawnBottom = bandTopDrawn + bandH
                 PageAudit.bandRowIndex = index
-                PageAudit.bandTop = baseline - rowHeight * 0.78f
-                PageAudit.bandBottom = baseline + rowHeight * 0.22f
+                PageAudit.bandTop = bandTopDrawn
+                PageAudit.bandBottom = bandDrawnBottom
                 rowInk(index - 1)?.let { PageAudit.bandGapAbove = PageAudit.bandTop - it.second }
                 rowInk(index + 1)?.let { PageAudit.bandGapBelow = it.first - PageAudit.bandBottom }
             } else if (!drawQuranText) {
@@ -1025,10 +1033,25 @@ fun MushafPageView(
                         .minOfOrNull { inkBounds(bodyInkPaint, it.text).top.toFloat() }
                         ?: (-rowHeight * 0.30f))
                 } else null
-                val basmalaBaseline = if (nextInkTop != null) {
-                    nextInkTop - openingLineGap -
-                        inkBounds(bodyInkPaint, BASMALA_TEXT).bottom.toFloat()
-                } else baseline
+                // Trial: place the basmala a fixed distance under its band instead of a fixed
+                // distance above the line below it, so the band-to-basmala step is the same on
+                // every page. The clearance to the line below still wins wherever the two
+                // rules disagree, so no page can lose the 9px it has today.
+                val basmalaInkTopRel = inkBounds(bodyInkPaint, BASMALA_TEXT).top.toFloat()
+                val basmalaInkBottomRel = inkBounds(bodyInkPaint, BASMALA_TEXT).bottom.toFloat()
+                val fromBand = if (!bandDrawnBottom.isNaN()) {
+                    bandDrawnBottom + h * (65.1f / 2673f) - basmalaInkTopRel
+                } else null
+                val fromLine = if (nextInkTop != null) {
+                    nextInkTop - openingLineGap - basmalaInkBottomRel
+                } else null
+                val basmalaBaseline = when {
+                    fromBand == null -> fromLine ?: baseline
+                    fromLine == null -> fromBand
+                    // The band rule may not push the basmala into the line below it.
+                    fromBand + basmalaInkBottomRel > nextInkTop!! - openingLineGap -> fromLine
+                    else -> fromBand
+                }
                 drawBasmala(measurer, palette, mushafFont, left, right, basmalaBaseline, bodySizePx)
                 PageAudit.basmalaRowIndex = index
                 if (PageAudit.bandRowIndex == index - 1) {
