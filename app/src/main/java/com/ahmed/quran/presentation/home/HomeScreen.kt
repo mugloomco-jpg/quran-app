@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
@@ -182,6 +183,12 @@ fun HomeContent(
             modifier = Modifier
                 .fillMaxSize()
                 .verticalScroll(rememberScrollState())
+                // Android 15 draws the app edge to edge whatever we ask for, and this screen
+                // had no inset handling at all: the last row of cards sat under the system
+                // navigation bar, which is the screenshot he sent. The inset goes on the
+                // scrolling content, not on the background, so the photo still runs to the
+                // edge of the glass and the last card can scroll clear of the bar.
+                .navigationBarsPadding()
         ) {
             HomeHeader()
             Column(Modifier.padding(horizontal = 16.dp)) {
