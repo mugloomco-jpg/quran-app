@@ -17,6 +17,7 @@ import com.ahmed.quran.domain.model.MushafToken
 import com.ahmed.quran.domain.model.Surah
 import com.ahmed.quran.presentation.mushaf.MushafLineMeasure
 import com.ahmed.quran.presentation.mushaf.MushafPageView
+import com.ahmed.quran.presentation.mushaf.PageAudit
 import com.ahmed.quran.presentation.theme.PagePalette
 import com.ahmed.quran.presentation.theme.QuranTheme
 import java.io.File
@@ -78,6 +79,15 @@ class MushafPixelCheckTest {
 
     /** The print's usual tightest gap, for the distribution in the report. */
     private val printUsualGapShare = 0.08f
+
+    /** The Gold tone's marker: panel #E2C894, ring #6F5014, number #0F5C56. */
+    private val GOLD_PANEL = 0xFFE2C894.toInt()
+    private val GREEN_DIGIT = 0xFF0F5C56.toInt()
+
+    private fun near(c: Int, t: Int, tol: Int = 12): Boolean =
+        kotlin.math.abs((c shr 16 and 0xFF) - (t shr 16 and 0xFF)) <= tol &&
+            kotlin.math.abs((c shr 8 and 0xFF) - (t shr 8 and 0xFF)) <= tol &&
+            kotlin.math.abs((c and 0xFF) - (t and 0xFF)) <= tol
 
     /**
      * The juz' the page belongs to: the juz of the first ayah printed on it, which is exactly
@@ -567,10 +577,48 @@ class MushafPixelCheckTest {
         var page1LinesSeparable = false
         val perPage = JSONObject()
         val violations = ArrayList<String>()
+        // The marker audit: every ayah marker on every page, read back off the pixels.
+        var markersAudited = 0
+        var markersWithGoldPanel = 0
+        var markersWithGreenDigit = 0
+        var pagesWithMarkers = 0
+        val markerColourDepartures = ArrayList<String>()
 
         for (n in 1..604) {
             val raw = ArrayList<MushafLineMeasure>()
+            PageAudit.reset()
             val bitmap = renderPage(page(n), raw)
+            // Read every marker back off the page that was drawn: the panel around it and the
+            // number inside it, by pixel. A page that departs from the Gold values is named.
+            val bpx = IntArray(bitmap.width * bitmap.height)
+            bitmap.getPixels(bpx, 0, bitmap.width, 0, 0, bitmap.width, bitmap.height)
+            if (PageAudit.markers.isNotEmpty()) pagesWithMarkers++
+            var pageDeparts = false
+            for (m in PageAudit.markers) {
+                markersAudited++
+                var panel = 0
+                var digit = 0
+                val r = m.slot * 0.5f
+                var yy = (m.cy - r).toInt()
+                while (yy <= (m.cy + r).toInt()) {
+                    var xx = (m.cx - r).toInt()
+                    while (xx <= (m.cx + r).toInt()) {
+                        if (xx in 0 until bitmap.width && yy in 0 until bitmap.height) {
+                            val c = bpx[yy * bitmap.width + xx]
+                            if (near(c, m.fill)) panel++
+                            if (near(c, m.digit)) digit++
+                        }
+                        xx++
+                    }
+                    yy++
+                }
+                if (panel > 0) markersWithGoldPanel++
+                if (digit > 0) markersWithGreenDigit++
+                if (panel == 0 || digit == 0 || m.fill != GOLD_PANEL || m.digit != GREEN_DIGIT) {
+                    pageDeparts = true
+                }
+            }
+            if (pageDeparts) markerColourDepartures.add(n.toString())
             // The canvas draws twice, so each line is reported twice; keep one per row.
             val measures = raw.groupBy { it.rowIndex }.values.map { it.last() }.sortedBy { it.rowIndex }
             // The page's last content row is the one row the print is allowed to leave short
@@ -961,6 +1009,11 @@ class MushafPixelCheckTest {
             .put("markerWorstOffsetPx", worstMarkerOffset)
             .put("markerWorstOffsetAt", worstMarkerOffsetAt)
             .put("markersTotal", markersTotal)
+            .put("markerAuditPagesWithMarkers", pagesWithMarkers)
+            .put("markerAuditMarkers", markersAudited)
+            .put("markerAuditWithGoldPanel", markersWithGoldPanel)
+            .put("markerAuditWithGreenDigit", markersWithGreenDigit)
+            .put("markerAuditDepartures", JSONArray(markerColourDepartures))
             .put("markersMoreThanQuarterRowOffTheirRow", markersOffTheirRow)
             .put("overflowAntialiasLines", bucketEdge)
             .put("overflowCannotFitLines", bucketFit)

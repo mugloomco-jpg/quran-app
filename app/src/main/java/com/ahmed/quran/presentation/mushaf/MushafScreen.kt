@@ -85,6 +85,7 @@ import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.withStyle
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.text.TextMeasurer
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.drawText
@@ -1585,6 +1586,15 @@ private fun DrawScope.drawLine(
             ): Offset = Offset(
                 x - rect.left,
                 centreY - (rect.top + rect.bottom) / 2f - layout.firstBaseline
+            )
+            // Recorded for the whole-book audit: the colours this marker was actually given.
+            PageAudit.recordMarker(
+                cx = cx,
+                cy = opticalCentre,
+                slot = slot,
+                fill = palette.band.toArgb(),
+                ring = palette.bandEdge.toArgb(),
+                digit = palette.marker.toArgb()
             )
             if (!furniture.usesCrescentPair) {
                 drawTemplateMarker(
