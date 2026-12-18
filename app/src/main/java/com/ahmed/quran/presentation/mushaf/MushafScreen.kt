@@ -754,16 +754,11 @@ fun MushafPageView(
         val area = textBottom - textTop
         val firstContentRowIndex = page.lines.indexOfFirst { it.tokens.isNotEmpty() }
         val lastContentRowIndex = page.lines.indexOfLast { it.tokens.isNotEmpty() }
-        // The rows this page's own text uses, blank leading rows excluded: the display page
-        // is set out over the rows it has, not over fifteen.
-        val contentRows = (lastContentRowIndex - firstContentRowIndex + 1).coerceAtLeast(1)
-        // A normal page keeps the print's fifteen lines at 0.049 of the height. The display
-        // page is seven lines of the Fatiha on a page with no other text: its pitch is the
-        // text area shared over its own rows, so the Fatiha fills the page from the band to
-        // the foot instead of sitting in the top half of it with a third of the paper empty.
-        // Page 1 shares its text area over the rows it uses INCLUDING the row its surah band
-        // takes, so the band sits under the header and the Fatiha still fills the page.
-        val rowHeight = if (page.number == 1) area / (contentRows + 1) else minOf(h * 0.049f, area / usedRows)
+        // Every page keeps the print's fifteen lines at 0.049 of the height, page 1 included:
+        // a display page set smaller than the page after it is the first thing the eye
+        // catches. Page 1's block therefore ends where it ends, the way the print's short
+        // opening page does, and the paper below it stays empty.
+        val rowHeight = minOf(h * 0.049f, area / usedRows)
         // The pitch the ayah medallions are drawn at: the pitch a normal page of this book
         // has, not the display page's. The print's medallion is the same size on every page.
         val markerPitch = minOf(h * 0.049f, area / usedRows)
