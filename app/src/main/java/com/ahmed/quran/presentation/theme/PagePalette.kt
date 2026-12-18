@@ -29,12 +29,12 @@ data class PagePalette(
         val Gold = PagePalette(
             ground = Color(0xFFF8F0DE),
             groundGrain = Color(0xFFC8B288),
-            ink = Color(0xFF157A70),
+            ink = Color(0xFF0C1318),
             frameOuter = Color(0xFF6F5014),
             frameInner = Color(0xFF9A7426),
             band = Color(0xFFE2C894),
             bandEdge = Color(0xFF6F5014),
-            bandInk = Color(0xFF3A2708),
+            bandInk = Color(0xFF0F5C56),
             // One gold for the whole page: the ayah rosettes carry the same gold as
             // the frame and the cartouches, so the page reads as one design.
             marker = Color(0xFF0F5C56),

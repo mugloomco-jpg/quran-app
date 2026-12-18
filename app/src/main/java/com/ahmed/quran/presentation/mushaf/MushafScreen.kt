@@ -1720,7 +1720,9 @@ internal fun DrawScope.drawRosette(center: Offset, radius: Float, palette: PageP
     }
     path.close()
     drawPath(path, palette.marker)
-    drawPath(path, palette.ink, style = Stroke(radius * 0.12f))
+    // The rosette's own outline takes the same green as the number inside it: the mark is
+    // the ayah's number, and on this page the numbers are the header's green.
+    drawPath(path, palette.marker, style = Stroke(radius * 0.12f))
     drawCircle(palette.ground, radius * 0.56f, center)
 }
 
