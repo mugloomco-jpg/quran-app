@@ -22,7 +22,10 @@ import java.io.File
 class ZoomDeviceTest {
 
     private lateinit var device: UiDevice
-    private val out = File("/sdcard/zoom-test.txt")
+    private val out = File(
+        InstrumentationRegistry.getInstrumentation().targetContext.filesDir,
+        "zoom-test.txt"
+    )
 
     @Before
     fun setUp() {
@@ -56,11 +59,11 @@ class ZoomDeviceTest {
             ?: device.findObject(By.pkg("com.ahmed.quran"))
         assertTrue("nothing inside the page to pinch on", target != null)
         log("pinching on ${target!!.visibleBounds}")
-        val before = device.takeScreenshot(File("/sdcard/zoom-before.png"))
+        val before = device.takeScreenshot(File(InstrumentationRegistry.getInstrumentation().targetContext.filesDir, "zoom-before.png"))
         target.pinchOpen(1.0f, 300)
         device.waitForIdle()
         Thread.sleep(2500)
-        val after = device.takeScreenshot(File("/sdcard/zoom-after.png"))
+        val after = device.takeScreenshot(File(InstrumentationRegistry.getInstrumentation().targetContext.filesDir, "zoom-after.png"))
 
         val zoomText = device.wait(Until.findObject(By.textContains("%")), 5_000)
         log("zoom text after the pinch: ${zoomText?.text}")
