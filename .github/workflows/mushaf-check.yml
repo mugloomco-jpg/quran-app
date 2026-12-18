@@ -25,6 +25,11 @@ jobs:
       - name: Render and measure every page
         run: ./gradlew :app:testDebugUnitTest --tests '*MushafPixelCheckTest*' --no-daemon --stacktrace
 
+      - name: Write the headers, the openings and the canonical comparison as text
+        run: |
+          python3 tools/dump_review.py build/review
+          REVIEW_OUT=build/review python3 tools/verify_quran_text.py | tee build/review/text-compare-run.txt
+
       - name: Upload the report
         if: always()
         uses: actions/upload-artifact@v4
@@ -32,5 +37,7 @@ jobs:
           name: mushaf-pixel-check
           path: |
             app/build/screenshots/mushaf-pixel-check.json
+            app/build/screenshots/harness-page-*.png
+            build/review/**
             app/build/reports/tests/**
           if-no-files-found: warn

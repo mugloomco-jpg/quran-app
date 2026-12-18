@@ -9,7 +9,7 @@ how many ayat are compared, how many are identical, how many differ only by the
 basmala prefix that the app prints separately, and how many differ for any other
 reason. Anything in the last number is a defect.
 """
-import json, re, sys, urllib.request
+import json, os, re, sys, urllib.request
 
 TANZIL = ("https://tanzil.net/pub/download/index.php"
           "?quranType=uthmani&outType=txt-2&agree=true")
@@ -44,9 +44,11 @@ def main():
     canon = load_canonical(sys.argv[1] if len(sys.argv) > 1 else None)
     bundle = json.load(open('app/src/main/assets/quran/quran.json', encoding='utf-8'))
     mine = {}
+    page_of = {}
     for s in bundle['surahs']:
         for a in s['ayahs']:
             mine[(s['number'], a['n'])] = a['t']
+            page_of[(s['number'], a['n'])] = a.get('p', '')
 
     basmala = norm(canon[(1, 1)])
     identical = basmala_only = other = 0
@@ -77,6 +79,28 @@ def main():
     print(f'differ for any other reason : {other}')
     for key, detail in defects[:10]:
         print('   defect', key, detail)
+
+    # The same result as a file, so a reader can see it was run on this exact build: one
+    # line per difference, page, ayah, the canonical text and the bundled text. The counts
+    # are written even when there is nothing to list.
+    out = os.environ.get('REVIEW_OUT', 'build/review')
+    os.makedirs(out, exist_ok=True)
+    lines = [
+        '# canonical text comparison against the Tanzil Uthmani file',
+        f'# ayat compared: {len(mine)}',
+        f'# identical: {identical}',
+        f'# differ only by the printed basmala prefix: {basmala_only}',
+        f'# differ for any other reason: {other}',
+        f'# missing from the bundle: {len(missing)}',
+        'page\tsurah:ayah\texpected\tactual',
+    ]
+    for key, detail in defects:
+        lines.append(f'{page_of.get(key, "")}\t{key[0]}:{key[1]}\t{canon.get(key, "")}\t{mine.get(key, "")}')
+    for key in missing:
+        lines.append(f'{page_of.get(key, "")}\t{key[0]}:{key[1]}\t{canon[key]}\t(missing)')
+    with open(os.path.join(out, 'text-compare.txt'), 'w', encoding='utf-8') as f:
+        f.write('\n'.join(lines) + '\n')
+    print('written', os.path.join(out, 'text-compare.txt'))
     return 1 if (other or missing) else 0
 
 
