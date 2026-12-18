@@ -46,7 +46,7 @@ class ZoomDeviceTest {
     @Test
     fun aTwoFingerPinchZoomsThePage() {
         // into the reader
-        var mushaf = device.wait(Until.findObject(By.text("المصحف")), 30_000)
+        var mushaf = device.wait(Until.findObject(By.textContains("مصحف")), 30_000)
         if (mushaf == null) {
             log("reader entry not found; screen dumped")
             mushaf = device.wait(Until.findObject(By.textContains("المصحف")), 10_000)
