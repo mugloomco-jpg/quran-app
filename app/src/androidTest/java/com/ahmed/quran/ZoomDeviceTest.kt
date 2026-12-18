@@ -46,17 +46,19 @@ class ZoomDeviceTest {
 
     @Test
     fun aTwoFingerPinchZoomsThePage() {
-        // Into the reader by its own intent: the page is drawn on a canvas and has no text
-        // for UiAutomator to find, and tapping the home screen's label never opened it on the
-        // emulator. The extra is read by MainActivity and nothing in the app sends it.
-        device.executeShellCommand(
-            // -S stops the app first: the recitation test leaves it running, and am start on a
-            // live task delivers onNewIntent, which never re-reads the extra.
-            "am start -S -n com.ahmed.quran/.MainActivity --ez extra_open_mushaf true"
-        )
+        // Into the reader through the app's own home screen. The page is drawn on a canvas and
+        // has no text for UiAutomator to find once it is open, but the card that opens it is a
+        // labelled row, so the way in is a tap on "المصحف". The test-only intent extra that
+        // used to do this was removed from the app in 1.0.17.
+        device.executeShellCommand("am start -S -n com.ahmed.quran/.MainActivity")
         device.waitForIdle()
-        Thread.sleep(6_000)
-        log("started the reader by intent")
+        Thread.sleep(4_000)
+        val card = device.wait(Until.findObject(By.text("المصحف")), 15_000)
+        log("mushaf card found: ${card != null}")
+        card?.click()
+        device.waitForIdle()
+        Thread.sleep(5_000)
+        log("opened the reader from the home screen")
 
         // A pinch on the page itself. The page is drawn on a canvas, so its text is not in
         // the accessibility tree and there is no node to pinch on: the gesture is injected

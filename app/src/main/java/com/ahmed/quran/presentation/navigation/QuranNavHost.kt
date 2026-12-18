@@ -22,14 +22,10 @@ import com.ahmed.quran.presentation.settings.SettingsScreen
 @Composable
 fun QuranNavHost(
     openPrayerOnStart: Boolean,
-    openMushafOnStart: Boolean = false,
     navController: NavHostController = rememberNavController()
 ) {
     LaunchedEffect(openPrayerOnStart) {
         if (openPrayerOnStart) navController.navigate(Destinations.PRAYER)
-    }
-    LaunchedEffect(openMushafOnStart) {
-        if (openMushafOnStart) navController.navigate(Destinations.mushaf())
     }
 
     NavHost(navController = navController, startDestination = Destinations.HOME) {
