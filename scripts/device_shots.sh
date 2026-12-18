@@ -100,6 +100,14 @@ open_surah() {
   ensure_chrome
   tap_desc "الفهرس"
   sleep 3
+  # The index opens scrolled to the page being read, so a surah before it - هود from page
+  # 177, الفاتحة from anywhere - is above the fold and scrolling down never reaches it.
+  # Go to the top of the list first, then search downward.
+  local u
+  for u in 1 2 3 4; do
+    adb shell input swipe 616 700 616 1900 200
+    sleep 1
+  done
   local i
   for i in 1 2 3 4 5 6 7; do
     if tap_loose "$1"; then
