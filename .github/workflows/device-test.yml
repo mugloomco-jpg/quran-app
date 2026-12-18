@@ -49,6 +49,11 @@ jobs:
             echo "--- audio devices ---"
             adb shell dumpsys audio | grep -iE "output|device" | head -20 || true
             adb shell run-as com.ahmed.quran cat /data/data/com.ahmed.quran/files/audio-test.txt > device-audio-test.txt || true
+            adb shell run-as com.ahmed.quran cat /data/data/com.ahmed.quran/files/zoom-test.txt > device-zoom-test.txt || true
+            adb shell run-as com.ahmed.quran cat /data/data/com.ahmed.quran/files/zoom-before.png > zoom-before.png || true
+            adb shell run-as com.ahmed.quran cat /data/data/com.ahmed.quran/files/zoom-after.png > zoom-after.png || true
+            cat device-zoom-test.txt || true
+            ls -l zoom-before.png zoom-after.png || true
             cat device-audio-test.txt || true
             exit $RC
 
@@ -61,6 +66,9 @@ jobs:
             app/build/reports/androidTests/connected/**
             app/build/outputs/androidTest-results/connected/**
             device-audio-test.txt
+            device-zoom-test.txt
+            zoom-before.png
+            zoom-after.png
 
       - name: Check the APK carries no bundled recitation
         run: |
