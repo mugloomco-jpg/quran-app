@@ -32,7 +32,6 @@ class ZoomDeviceTest {
         device = UiDevice.getInstance(InstrumentationRegistry.getInstrumentation())
         // Started the way the shot script starts it: a cold start of the activity, then
         // time for the home screen to settle before anything is tapped.
-        device.executeShellCommand("am force-stop com.ahmed.quran")
         Thread.sleep(1500)
         device.executeShellCommand("am start -n com.ahmed.quran/.MainActivity")
         device.waitForIdle()
