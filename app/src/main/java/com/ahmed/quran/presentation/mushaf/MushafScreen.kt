@@ -929,7 +929,11 @@ fun MushafPageView(
             // the text then follow one pitch apart, as the print sets them. Centring a short
             // page's block would drop its band hundreds of pixels down the paper, which is why
             // the block is placed from the header rather than centred.
-            val firstFurnitureRow = bandRows.keys.minOrNull() ?: basmalaRows.minOrNull() ?: 0
+            // The row of THIS opening's furniture, not the page's lowest one: page 587 opens
+            // with al-Infitar in row 0 and carries al-Mutaffifin's band at row 10, and taking
+            // the page's lowest band row put the whole block ten rows above the top rule.
+            val firstFurnitureRow = listOfNotNull(opensThePage?.bandRow, opensThePage?.basmalaRow)
+                .minOrNull() ?: 0
             blockTop = textTop - firstFurnitureRow * rowHeight
         }
 
