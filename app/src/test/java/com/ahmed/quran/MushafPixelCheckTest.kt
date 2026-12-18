@@ -86,6 +86,9 @@ class MushafPixelCheckTest {
     private val GOLD_PANEL = 0xFFE2C894.toInt()
     private val GREEN_DIGIT = 0xFF0F5C56.toInt()
 
+    /** JSON has no NaN; a gap that was not measured is written as -1. */
+    private fun nz(v: Float): Double = if (v.isNaN()) -1.0 else v.toDouble()
+
     private fun near(c: Int, t: Int, tol: Int = 12): Boolean =
         kotlin.math.abs((c shr 16 and 0xFF) - (t shr 16 and 0xFF)) <= tol &&
             kotlin.math.abs((c shr 8 and 0xFF) - (t shr 8 and 0xFF)) <= tol &&
@@ -999,13 +1002,13 @@ class MushafPixelCheckTest {
                     .put("inkTop", measures.minOfOrNull { it.baseline - it.rowHeight * 0.78f } ?: 0f)
                     // The furniture gaps, in pixels, measured where the page drew them.
                     .put("bandRow", PageAudit.bandRowIndex)
-                    .put("bandGapAbove", PageAudit.bandGapAbove.toDouble())
-                    .put("bandGapBelow", PageAudit.bandGapBelow.toDouble())
+                    .put("bandGapAbove", nz(PageAudit.bandGapAbove))
+                    .put("bandGapBelow", nz(PageAudit.bandGapBelow))
                     .put("basmalaRow", PageAudit.basmalaRowIndex)
-                    .put("basmalaGapAbove", PageAudit.basmalaGapAbove.toDouble())
-                    .put("basmalaGapBelow", PageAudit.basmalaGapBelow.toDouble())
-                    .put("headerBottom", PageAudit.headerBottom.toDouble())
-                    .put("firstTextInkTop", PageAudit.firstTextInkTop.toDouble())
+                    .put("basmalaGapAbove", nz(PageAudit.basmalaGapAbove))
+                    .put("basmalaGapBelow", nz(PageAudit.basmalaGapBelow))
+                    .put("headerBottom", nz(PageAudit.headerBottom))
+                    .put("firstTextInkTop", nz(PageAudit.firstTextInkTop))
             )
             bitmap.recycle()
         }
