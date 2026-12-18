@@ -54,10 +54,15 @@ class ZoomDeviceTest {
         }
         assertTrue("the reader entry point was not on screen", found != null)
         val mushaf = found!!
-        mushaf.click()
+        val b = mushaf.visibleBounds
+        log("reader entry at $b")
+        device.click(b.centerX(), b.centerY())
         device.waitForIdle()
-        Thread.sleep(4000)
-        log("in the reader: ${device.findObjects(By.textContains("صفحة")).size} page titles")
+        // The reader is open when its own bar shows the page number; wait for that rather
+        // than assuming a sleep was long enough.
+        val pageTitle = device.wait(Until.findObject(By.textContains("صفحة")), 20_000)
+        log("page title: " + pageTitle?.text + " (" + device.findObjects(By.textContains("صفحة")).size + ")")
+        assertTrue("the reader did not open", pageTitle != null)
 
         // A pinch on the page itself. The page is drawn on a canvas, so its text is not in
         // the accessibility tree and there is no node to pinch on: the gesture is injected
