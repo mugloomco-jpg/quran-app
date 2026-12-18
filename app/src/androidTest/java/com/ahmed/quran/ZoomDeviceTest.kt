@@ -40,6 +40,7 @@ class ZoomDeviceTest {
     }
 
     private fun log(line: String) {
+        android.util.Log.i("ZoomDeviceTest", line)
         out.appendText(line + "\n")
     }
 

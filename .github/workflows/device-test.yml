@@ -45,7 +45,7 @@ jobs:
             set +e
             ./gradlew :app:connectedDebugAndroidTest --no-daemon --stacktrace
             RC=$?
-            adb logcat -d | grep -E "AudioDeviceTest" | tail -100
+            adb logcat -d | grep -E "AudioDeviceTest|ZoomDeviceTest|MushafZoom" | tail -200
             echo "--- audio devices ---"
             adb shell dumpsys audio | grep -iE "output|device" | head -20 || true
             adb shell run-as com.ahmed.quran cat /data/data/com.ahmed.quran/files/audio-test.txt > device-audio-test.txt || true
