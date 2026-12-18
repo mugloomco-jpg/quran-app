@@ -81,6 +81,8 @@ class MushafPixelCheckTest {
     private val printUsualGapShare = 0.08f
 
     /** The Gold tone's marker: panel #E2C894, ring #6F5014, number #0F5C56. */
+    private val GROUND_INT = 0xFFF8F0DE.toInt()
+    private val BAND_INT = 0xFFE2C894.toInt()
     private val GOLD_PANEL = 0xFFE2C894.toInt()
     private val GREEN_DIGIT = 0xFF0F5C56.toInt()
 
@@ -583,6 +585,8 @@ class MushafPixelCheckTest {
         var markersWithGreenDigit = 0
         var pagesWithMarkers = 0
         val markerColourDepartures = ArrayList<String>()
+        val gapMinPerPage = ArrayList<Int>()
+        val gapMaxPerPage = ArrayList<Int>()
 
         for (n in 1..604) {
             val raw = ArrayList<MushafLineMeasure>()
@@ -619,6 +623,46 @@ class MushafPixelCheckTest {
                 }
             }
             if (pageDeparts) markerColourDepartures.add(n.toString())
+
+            // The gaps, measured on the page that was drawn: for every row of the grid, the
+            // top and bottom of its ink, then the gap down to the row below. A row band is
+            // taken from the baseline the page itself reported, so diacritics cannot split
+            // one line into several.
+            if (measures.size > 1) {
+                val rowH = measures.first().rowHeight
+                val tops = ArrayList<Int>()
+                val bottoms = ArrayList<Int>()
+                for (m in measures) {
+                    val y0 = (m.baseline - rowH * 0.85f).toInt().coerceAtLeast(0)
+                    val y1 = (m.baseline + rowH * 0.30f).toInt().coerceAtMost(bitmap.height - 1)
+                    val x0 = m.measureLeft.toInt().coerceAtLeast(0)
+                    val x1 = m.measureRight.toInt().coerceAtMost(bitmap.width - 1)
+                    var t = -1
+                    var b = -1
+                    for (y in y0..y1) {
+                        var has = false
+                        for (x in x0..x1) {
+                            val c = bpx[y * bitmap.width + x]
+                            if (!near(c, GROUND_INT, 10) && !near(c, BAND_INT, 10)) { has = true; break }
+                        }
+                        if (has) { if (t < 0) t = y; b = y }
+                    }
+                    tops.add(t)
+                    bottoms.add(b)
+                }
+                var gMin = Int.MAX_VALUE
+                var gMax = Int.MIN_VALUE
+                for (i in 0 until measures.size - 1) {
+                    if (tops[i] < 0 || bottoms[i + 1] < 0) continue
+                    val gap = tops[i + 1] - bottoms[i]
+                    if (gap < gMin) gMin = gap
+                    if (gap > gMax) gMax = gap
+                }
+                if (gMin != Int.MAX_VALUE) {
+                    gapMinPerPage.add(gMin)
+                    gapMaxPerPage.add(gMax)
+                }
+            }
             // The canvas draws twice, so each line is reported twice; keep one per row.
             val measures = raw.groupBy { it.rowIndex }.values.map { it.last() }.sortedBy { it.rowIndex }
             // The page's last content row is the one row the print is allowed to leave short
@@ -1014,6 +1058,8 @@ class MushafPixelCheckTest {
             .put("markerAuditWithGoldPanel", markersWithGoldPanel)
             .put("markerAuditWithGreenDigit", markersWithGreenDigit)
             .put("markerAuditDepartures", JSONArray(markerColourDepartures))
+            .put("gapMinPerPage", JSONArray(gapMinPerPage))
+            .put("gapMaxPerPage", JSONArray(gapMaxPerPage))
             .put("markersMoreThanQuarterRowOffTheirRow", markersOffTheirRow)
             .put("overflowAntialiasLines", bucketEdge)
             .put("overflowCannotFitLines", bucketFit)
