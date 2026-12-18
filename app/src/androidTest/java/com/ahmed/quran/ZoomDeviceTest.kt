@@ -46,28 +46,69 @@ class ZoomDeviceTest {
     @Test
     fun aTwoFingerPinchZoomsThePage() {
         // into the reader
-        var mushaf = device.wait(Until.findObject(By.textContains("مصحف")), 30_000)
-        if (mushaf == null) {
-            log("reader entry not found; screen dumped")
-            mushaf = device.wait(Until.findObject(By.textContains("المصحف")), 10_000)
+        var found = device.wait(Until.findObject(By.textContains("مصحف")), 30_000)
+        if (found == null) {
+            log("reader entry not found; trying the full label")
+            found = device.wait(Until.findObject(By.textContains("المصحف")), 10_000)
         }
-        assertTrue("the reader entry point was not on screen", mushaf != null)
-        mushaf!!.click()
+        assertTrue("the reader entry point was not on screen", found != null)
+        val mushaf = found!!
+        mushaf.click()
         device.waitForIdle()
         Thread.sleep(4000)
         log("in the reader: ${device.findObjects(By.textContains("صفحة")).size} page titles")
 
-        // a pinch on the page itself: the surah name in the header band is inside it
-        val target = device.findObject(By.textContains("سُورَة"))
-            ?: device.findObject(By.textContains("الجزء"))
-            ?: device.findObject(By.pkg("com.ahmed.quran"))
-        assertTrue("nothing inside the page to pinch on", target != null)
-        log("pinching on ${target!!.visibleBounds}")
-        val before = device.takeScreenshot(File(InstrumentationRegistry.getInstrumentation().targetContext.filesDir, "zoom-before.png"))
-        target.pinchOpen(1.0f, 300)
+        // A pinch on the page itself. The page is drawn on a canvas, so its text is not in
+        // the accessibility tree and there is no node to pinch on: the gesture is injected
+        // as one MotionEvent stream with two pointers, which is what a finger pair is.
+        val before = device.takeScreenshot(File(
+            InstrumentationRegistry.getInstrumentation().targetContext.filesDir,
+            "zoom-before.png"
+        ))
+        val ui = InstrumentationRegistry.getInstrumentation().uiAutomation
+        val t0 = android.os.SystemClock.uptimeMillis()
+        fun ev(action: Int, p0: android.graphics.PointF, p1: android.graphics.PointF, index: Int): Boolean {
+            val props = arrayOf(
+                android.view.MotionEvent.PointerProperties().apply { id = 0; toolType = android.view.MotionEvent.TOOL_TYPE_FINGER },
+                android.view.MotionEvent.PointerProperties().apply { id = 1; toolType = android.view.MotionEvent.TOOL_TYPE_FINGER }
+            )
+            val coords = arrayOf(
+                android.view.MotionEvent.PointerCoords().apply { x = p0.x; y = p0.y; pressure = 1f; size = 1f },
+                android.view.MotionEvent.PointerCoords().apply { x = p1.x; y = p1.y; pressure = 1f; size = 1f }
+            )
+            val pointerCount = if (action == android.view.MotionEvent.ACTION_DOWN ||
+                action == android.view.MotionEvent.ACTION_UP) 1 else 2
+            val m = android.view.MotionEvent.obtain(
+                t0, android.os.SystemClock.uptimeMillis(), action, pointerCount,
+                props, coords, 0, 0, 1f, 1f, 0, 0, android.view.InputDevice.SOURCE_TOUCHSCREEN, 0
+            )
+            if (action == android.view.MotionEvent.ACTION_POINTER_DOWN ||
+                action == android.view.MotionEvent.ACTION_POINTER_UP) {
+                m.action = action or (index shl android.view.MotionEvent.ACTION_POINTER_INDEX_SHIFT)
+            }
+            val ok = ui.injectInputEvent(m, true)
+            m.recycle()
+            return ok
+        }
+        var a = android.graphics.PointF(600f, 1300f)
+        var b = android.graphics.PointF(640f, 1300f)
+        log("pinch at $a and $b, injected=" + ev(android.view.MotionEvent.ACTION_DOWN, a, b, 0))
+        ev(android.view.MotionEvent.ACTION_POINTER_DOWN, a, b, 1)
+        for (step in 1..12) {
+            a = android.graphics.PointF(600f - step * 12f, 1300f)
+            b = android.graphics.PointF(640f + step * 12f, 1300f)
+            ev(android.view.MotionEvent.ACTION_MOVE, a, b, 1)
+            Thread.sleep(16)
+        }
+        ev(android.view.MotionEvent.ACTION_POINTER_UP, a, b, 1)
+        ev(android.view.MotionEvent.ACTION_UP, a, b, 0)
         device.waitForIdle()
-        Thread.sleep(2500)
-        val after = device.takeScreenshot(File(InstrumentationRegistry.getInstrumentation().targetContext.filesDir, "zoom-after.png"))
+        Thread.sleep(2000)
+        val after = device.takeScreenshot(File(
+            InstrumentationRegistry.getInstrumentation().targetContext.filesDir,
+            "zoom-after.png"
+        ))
+        log("screenshots: " + before + " " + after)
 
         val zoomText = device.wait(Until.findObject(By.textContains("%")), 5_000)
         log("zoom text after the pinch: ${zoomText?.text}")
