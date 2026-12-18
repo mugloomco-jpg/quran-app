@@ -96,18 +96,21 @@ class ZoomDeviceTest {
             m.recycle()
             return ok
         }
-        var a = android.graphics.PointF(600f, 1300f)
-        var b = android.graphics.PointF(640f, 1300f)
-        log("pinch at $a and $b, injected=" + ev(android.view.MotionEvent.ACTION_DOWN, a, b, 0))
-        ev(android.view.MotionEvent.ACTION_POINTER_DOWN, a, b, 1)
+        // Named apart from the reader entry's bounds above: both were called b, and the
+        // shadowing was a compile error, so the gesture never ran on the device at all.
+        var finger0 = android.graphics.PointF(600f, 1300f)
+        var finger1 = android.graphics.PointF(640f, 1300f)
+        log("pinch at $finger0 and $finger1, injected=" +
+            ev(android.view.MotionEvent.ACTION_DOWN, finger0, finger1, 0))
+        ev(android.view.MotionEvent.ACTION_POINTER_DOWN, finger0, finger1, 1)
         for (step in 1..12) {
-            a = android.graphics.PointF(600f - step * 12f, 1300f)
-            b = android.graphics.PointF(640f + step * 12f, 1300f)
-            ev(android.view.MotionEvent.ACTION_MOVE, a, b, 1)
+            finger0 = android.graphics.PointF(600f - step * 12f, 1300f)
+            finger1 = android.graphics.PointF(640f + step * 12f, 1300f)
+            ev(android.view.MotionEvent.ACTION_MOVE, finger0, finger1, 1)
             Thread.sleep(16)
         }
-        ev(android.view.MotionEvent.ACTION_POINTER_UP, a, b, 1)
-        ev(android.view.MotionEvent.ACTION_UP, a, b, 0)
+        ev(android.view.MotionEvent.ACTION_POINTER_UP, finger0, finger1, 1)
+        ev(android.view.MotionEvent.ACTION_UP, finger0, finger1, 0)
         device.waitForIdle()
         Thread.sleep(2000)
         val after = device.takeScreenshot(File(
