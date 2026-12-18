@@ -109,6 +109,7 @@ class ZoomDeviceTest {
             "zoom-after.png"
         ))
         log("screenshots: " + before + " " + after)
+        log("logcat: " + device.executeShellCommand("logcat -d -s MushafZoom | tail -20"))
 
         val zoomText = device.wait(Until.findObject(By.textContains("%")), 5_000)
         log("zoom text after the pinch: ${zoomText?.text}")

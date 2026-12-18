@@ -231,6 +231,7 @@ fun MushafScreen(startWithIndex: Boolean = false, onBack: () -> Unit) {
                             if (multi != twoFingersDown) {
                                 twoFingersDown = multi
                                 if (multi) chromeVisible = true
+                                android.util.Log.d("MushafZoom", "fingers=$multi")
                             }
                         }
                     }
@@ -245,6 +246,7 @@ fun MushafScreen(startWithIndex: Boolean = false, onBack: () -> Unit) {
                 .transformable(
                     state = rememberTransformableState { _, _, zoomChange ->
                         zooming = true
+                        android.util.Log.d("MushafZoom", "zoomChange=$zoomChange zoom=$zoom")
                         viewModel.setZoom((zoom * zoomChange).coerceIn(1f, 3f))
                     }
                 )
