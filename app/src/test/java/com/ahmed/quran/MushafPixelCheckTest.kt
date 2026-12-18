@@ -628,11 +628,11 @@ class MushafPixelCheckTest {
             // top and bottom of its ink, then the gap down to the row below. A row band is
             // taken from the baseline the page itself reported, so diacritics cannot split
             // one line into several.
-            if (measures.size > 1) {
-                val rowH = measures.first().rowHeight
+            if (raw.size > 1) {
+                val rowH = raw.first().rowHeight
                 val tops = ArrayList<Int>()
                 val bottoms = ArrayList<Int>()
-                for (m in measures) {
+                for (m in raw) {
                     val y0 = (m.baseline - rowH * 0.85f).toInt().coerceAtLeast(0)
                     val y1 = (m.baseline + rowH * 0.30f).toInt().coerceAtMost(bitmap.height - 1)
                     val x0 = m.measureLeft.toInt().coerceAtLeast(0)
@@ -652,7 +652,7 @@ class MushafPixelCheckTest {
                 }
                 var gMin = Int.MAX_VALUE
                 var gMax = Int.MIN_VALUE
-                for (i in 0 until measures.size - 1) {
+                for (i in 0 until raw.size - 1) {
                     if (tops[i] < 0 || bottoms[i + 1] < 0) continue
                     val gap = tops[i + 1] - bottoms[i]
                     if (gap < gMin) gMin = gap
