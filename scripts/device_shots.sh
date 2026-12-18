@@ -163,10 +163,12 @@ walk_to_page() {
       echo "reached page $target after $i swipes" >> out/notes.txt
       return 0
     fi
+    # In this pager a right-to-left swipe walks BACK through the book (177 -> 87), so a
+    # higher page number is reached by swiping left-to-right.
     if [ "$dir" = "fwd" ]; then
-      adb shell input swipe 1000 1300 250 1300 180
-    else
       adb shell input swipe 250 1300 1000 1300 180
+    else
+      adb shell input swipe 1000 1300 250 1300 180
     fi
     sleep 0.6
   done

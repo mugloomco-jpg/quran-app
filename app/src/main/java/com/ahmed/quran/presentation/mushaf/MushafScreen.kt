@@ -6,9 +6,9 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
-import androidx.compose.foundation.gestures.detectTapGestures
-import androidx.compose.foundation.gestures.rememberTransformableState
-import androidx.compose.foundation.gestures.transformable
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.calculateZoom
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Bookmark
@@ -19,6 +19,7 @@ import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Remove
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.input.pointer.positionChanged
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
 import androidx.core.view.WindowCompat
@@ -210,11 +211,12 @@ fun MushafScreen(startWithIndex: Boolean = false, onBack: () -> Unit) {
             )
         }
         Box(Modifier.weight(1f)) {
-        // A pinch reaches the page as a drag with two fingers down, and the pager's own
-        // horizontal scroll claimed that drag before the zoom handler saw it, which left
-        // the +/- as the only way to zoom. Counting the fingers on the INITIAL pass - before
-        // the scroll can take the gesture - and turning the pager's scroll off while two are
-        // down is what lets the pinch through; the chrome comes up so the +/- show with it.
+        // One gesture handler for the page: a two-finger pinch zooms, a single finger that
+        // never moves toggles the chrome. This used to be a tap detector, a finger counter
+        // and a transformable stacked on the same node, and the pinch never got through to
+        // the transformable - the pager's own scroll took the two-finger drag first. Here
+        // the fingers are counted as they arrive and the pinch is computed from the pointers
+        // themselves, and the pager's scroll is off for as long as two are down.
         var twoFingersDown by remember { mutableStateOf(false) }
         HorizontalPager(
             state = pagerState,
@@ -222,34 +224,35 @@ fun MushafScreen(startWithIndex: Boolean = false, onBack: () -> Unit) {
             modifier = Modifier
                 .fillMaxSize()
                 .pointerInput(Unit) {
-                    awaitPointerEventScope {
-                        while (true) {
-                            val event = awaitPointerEvent(
-                                androidx.compose.ui.input.pointer.PointerEventPass.Initial
-                            )
-                            val multi = event.changes.count { it.pressed } > 1
-                            if (multi != twoFingersDown) {
-                                twoFingersDown = multi
-                                if (multi) chromeVisible = true
-                                android.util.Log.d("MushafZoom", "fingers=$multi")
+                    awaitEachGesture {
+                        awaitFirstDown(requireUnconsumed = false)
+                        var pinched = false
+                        var moved = false
+                        do {
+                            val event = awaitPointerEvent()
+                            if (event.changes.count { it.pressed } > 1) {
+                                pinched = true
+                                if (!twoFingersDown) {
+                                    twoFingersDown = true
+                                    chromeVisible = true
+                                    android.util.Log.d("MushafZoom", "second finger down")
+                                }
+                                val zoomChange = event.calculateZoom()
+                                if (zoomChange != 1f) {
+                                    zooming = true
+                                    val next = (zoom * zoomChange).coerceIn(1f, 3f)
+                                    android.util.Log.d("MushafZoom", "zoomChange=$zoomChange zoom=$next")
+                                    viewModel.setZoom(next)
+                                }
+                                event.changes.forEach { if (it.positionChanged()) it.consume() }
+                            } else if (event.changes.any { it.positionChanged() }) {
+                                moved = true
                             }
-                        }
+                        } while (event.changes.any { it.pressed })
+                        if (twoFingersDown) twoFingersDown = false
+                        if (!pinched && !moved) chromeVisible = !chromeVisible
                     }
                 }
-                .pointerInput(chromeVisible) {
-                    detectTapGestures {
-                        // While the chrome is hidden a tap only brings it back; it
-                        // never pages, never opens the index, never touches the text.
-                        chromeVisible = !chromeVisible
-                    }
-                }
-                .transformable(
-                    state = rememberTransformableState { _, _, zoomChange ->
-                        zooming = true
-                        android.util.Log.d("MushafZoom", "zoomChange=$zoomChange zoom=$zoom")
-                        viewModel.setZoom((zoom * zoomChange).coerceIn(1f, 3f))
-                    }
-                )
                 .graphicsLayer {
                     scaleX = zoom
                     scaleY = zoom
