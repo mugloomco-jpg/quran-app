@@ -138,6 +138,8 @@ const val MEASURE_RIGHT_SHARE = 0.9593f
 @Composable
 fun MushafScreen(
     startWithIndex: Boolean = false,
+    startAtSurah: Int = 0,
+    startAtAyah: Int = 1,
     onBack: () -> Unit,
     onOpenSearch: () -> Unit = {}
 ) {
@@ -159,6 +161,11 @@ fun MushafScreen(
     val bookmarkedIds by viewModel.bookmarkedAyahIds.collectAsStateWithLifecycle()
     val favouriteIds by viewModel.favouriteAyahIds.collectAsStateWithLifecycle()
     var showIndex by remember { mutableStateOf(startWithIndex) }
+
+    // An entry point that carries a position opens the book where that ayah is printed.
+    LaunchedEffect(startAtSurah, startAtAyah) {
+        if (startAtSurah > 0) viewModel.openAt(startAtSurah, startAtAyah)
+    }
 
     if (!state.loaded || state.pages.isEmpty()) {
         Scaffold(
@@ -197,6 +204,15 @@ fun MushafScreen(
         snapshotFlow { pagerState.currentPage }.collectLatest { index ->
             viewModel.onPageSettled(index + 1)
         }
+    }
+
+    // The requested page is resolved after the pager exists, so it is scrolled to rather
+    // than set as the pager's first page.
+    val jumpTo by viewModel.jumpTo.collectAsStateWithLifecycle()
+    LaunchedEffect(jumpTo) {
+        val page = jumpTo ?: return@LaunchedEffect
+        pagerState.scrollToPage((page - 1).coerceIn(0, state.pages.lastIndex))
+        viewModel.consumeJump()
     }
 
     Column(Modifier.fillMaxSize().background(palette.ground)) {

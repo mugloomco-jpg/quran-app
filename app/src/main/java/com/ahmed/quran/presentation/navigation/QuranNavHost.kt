@@ -44,7 +44,9 @@ fun QuranNavHost(
                 onOpenFavourites = { navController.navigate(Destinations.library(1)) },
                 onOpenSettings = { navController.navigate(Destinations.SETTINGS) },
                 onOpenAdhkar = { navController.navigate(Destinations.adhkar()) },
-                onOpenSurah = { surah, ayah -> navController.navigate(Destinations.reader(surah, ayah)) }
+                onOpenSurah = { surah, ayah ->
+                    navController.navigate(Destinations.mushaf(surah = surah, ayah = ayah))
+                }
             )
         }
 
@@ -54,11 +56,21 @@ fun QuranNavHost(
                 navArgument("index") {
                     type = NavType.BoolType
                     defaultValue = false
+                },
+                navArgument("surah") {
+                    type = NavType.IntType
+                    defaultValue = 0
+                },
+                navArgument("ayah") {
+                    type = NavType.IntType
+                    defaultValue = 1
                 }
             )
         ) { entry ->
             MushafScreen(
                 startWithIndex = entry.arguments?.getBoolean("index") ?: false,
+                startAtSurah = entry.arguments?.getInt("surah") ?: 0,
+                startAtAyah = entry.arguments?.getInt("ayah") ?: 1,
                 onBack = { navController.popBackStack() },
                 onOpenSearch = { navController.navigate(Destinations.SEARCH) }
             )
@@ -67,7 +79,9 @@ fun QuranNavHost(
         composable(Destinations.SEARCH) {
             SearchScreen(
                 onBack = { navController.popBackStack() },
-                onOpenAyah = { surah, ayah -> navController.navigate(Destinations.reader(surah, ayah)) }
+                onOpenAyah = { surah, ayah ->
+                    navController.navigate(Destinations.mushaf(surah = surah, ayah = ayah))
+                }
             )
         }
 
@@ -82,7 +96,7 @@ fun QuranNavHost(
         composable(Destinations.AUDIO) {
             AudioScreen(
                 onBack = { navController.popBackStack() },
-                onOpenSurah = { surah -> navController.navigate(Destinations.reader(surah)) }
+                onOpenSurah = { surah -> navController.navigate(Destinations.mushaf(surah = surah)) }
             )
         }
 
@@ -118,7 +132,9 @@ fun QuranNavHost(
             LibraryScreen(
                 initialTab = entry.arguments?.getInt("tab") ?: 0,
                 onBack = { navController.popBackStack() },
-                onOpenAyah = { surah, ayah -> navController.navigate(Destinations.reader(surah, ayah)) }
+                onOpenAyah = { surah, ayah ->
+                    navController.navigate(Destinations.mushaf(surah = surah, ayah = ayah))
+                }
             )
         }
 

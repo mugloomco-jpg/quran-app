@@ -20,6 +20,10 @@ interface AyahDao {
     @Query("SELECT * FROM ayahs WHERE page = :page ORDER BY id ASC")
     fun observeByPage(page: Int): Flow<List<AyahEntity>>
 
+    /** The page an ayah is printed on, so an entry that holds an ayah can open the book there. */
+    @Query("SELECT page FROM ayahs WHERE surahNumber = :surahNumber AND numberInSurah = :ayahNumber LIMIT 1")
+    suspend fun pageOf(surahNumber: Int, ayahNumber: Int): Int?
+
     @Query("SELECT * FROM ayahs WHERE id = :id LIMIT 1")
     suspend fun getById(id: Int): AyahEntity?
 

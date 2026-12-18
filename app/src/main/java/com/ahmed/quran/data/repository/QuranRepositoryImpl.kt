@@ -40,6 +40,9 @@ class QuranRepositoryImpl(
     override fun observePageAyahs(page: Int): Flow<List<Ayah>> =
         ayahDao.observeByPage(page).map { rows -> rows.map { it.toDomain() } }
 
+    override suspend fun pageOfAyah(surahNumber: Int, ayahNumber: Int): Int? =
+        withContext(dispatchers.io) { ayahDao.pageOf(surahNumber, ayahNumber) }
+
     override suspend fun ayahsOfSurah(surahNumber: Int): List<Ayah> = withContext(dispatchers.io) {
         ayahDao.getBySurah(surahNumber).map { it.toDomain() }
     }

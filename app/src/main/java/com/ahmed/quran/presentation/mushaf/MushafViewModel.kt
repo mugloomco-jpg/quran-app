@@ -67,6 +67,15 @@ class MushafViewModel(
 
     private var startPageApplied = false
 
+    /**
+     * A page an entry point asked for, waiting for the pager to take it.
+     *
+     * It is separate from [MushafUiState.startPage] because the pager is created once with
+     * its first page: a page resolved after that has to be scrolled to.
+     */
+    private val _jumpTo = MutableStateFlow<Int?>(null)
+    val jumpTo: StateFlow<Int?> = _jumpTo.asStateFlow()
+
     init {
         viewModelScope.launch {
             val pages = mushafPages.allPages()
@@ -88,6 +97,29 @@ class MushafViewModel(
                 }
             }
         }
+    }
+
+    /**
+     * Opens the book at the page an ayah is printed on.
+     *
+     * Every entry that carries a position used to open the ayah view instead - continue
+     * reading, a saved page, a search hit, a surah in the listening list - so the reader
+     * landed on a different screen from the one he reads the book on. The entry passes the
+     * ayah it already holds and the page comes from the book itself.
+     */
+    fun openAt(surahNumber: Int, ayahNumber: Int) {
+        if (surahNumber <= 0) return
+        viewModelScope.launch {
+            val page = quran.pageOfAyah(surahNumber, ayahNumber) ?: return@launch
+            startPageApplied = true
+            _state.update { it.copy(startPage = page) }
+            _jumpTo.value = page
+        }
+    }
+
+    /** Clears the requested page once the pager has moved to it. */
+    fun consumeJump() {
+        _jumpTo.value = null
     }
 
     /** Keeps the home card and the mushaf on the same page. */

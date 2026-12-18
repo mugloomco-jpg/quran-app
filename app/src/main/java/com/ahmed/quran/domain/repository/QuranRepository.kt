@@ -12,6 +12,7 @@ interface QuranRepository {
     fun observeSurahs(): Flow<List<Surah>>
     fun observeSurahAyahs(surahNumber: Int): Flow<List<Ayah>>
     fun observePageAyahs(page: Int): Flow<List<Ayah>>
+    suspend fun pageOfAyah(surahNumber: Int, ayahNumber: Int): Int?
     suspend fun ayahsOfSurah(surahNumber: Int): List<Ayah>
     suspend fun getSurah(surahNumber: Int): Surah?
     suspend fun search(query: String, limit: Int = 150): List<SearchResult>
