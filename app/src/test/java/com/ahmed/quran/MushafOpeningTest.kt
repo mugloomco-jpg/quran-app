@@ -70,11 +70,15 @@ class MushafOpeningTest {
                 if (needsBasmala && furniture.basmalaRow == null) {
                     missingBasmala.add("page $number surah ${opening.surahNumber}")
                 }
-                // The print draws the surah's band at every opening, the pages that open with
-                // a surah included: page 177 carries the header, the band سورة الأنفال, the
-                // basmala and then the first line. No opening may go without one.
-                if (furniture.bandRow == null) {
-                    missingBand.add("page $number surah ${opening.surahNumber}")
+                // The print draws the band wherever the page reserves a row for it, the pages
+                // that open with a surah included: page 177 carries the header, the band
+                // سورة الأنفال, the basmala, then the first line, and page 187 carries the band
+                // سورة التوبة with no basmala. Where the page reserves only the basmala's row
+                // it draws no band - page 208 runs header, basmala, first line.
+                if (opening.bandRow != null || !needsBasmala) {
+                    if (furniture.bandRow == null) {
+                        missingBand.add("page $number surah ${opening.surahNumber}")
+                    }
                 }
                 // Every row the page reserves for an opening is filled by that opening's own
                 // furniture: a reserved row left white is the defect the user saw on page 177.
@@ -93,7 +97,7 @@ class MushafOpeningTest {
             }
         }
         assertEquals("114 surah openings", 114, openings)
-        assertEquals("openings that begin at the top of a page", 41, openingThePage)
+        assertEquals("openings that begin at the top of a page", 56, openingThePage)
         assertEquals("openings with no basmala", emptyList<String>(), missingBasmala)
         assertEquals("openings with no surah band", emptyList<String>(), missingBand)
         assertEquals("openings with a reserved row left white", emptyList<String>(), whiteRows)

@@ -95,9 +95,14 @@ internal fun furnitureFor(
     }
     val needsBasmala = opening.surahNumber != 9
     return when {
+        // Two reserved rows: the band in the upper one, the basmala in the lower.
         opening.bandRow != null ->
             OpeningFurniture(opening.bandRow, if (needsBasmala) opening.basmalaRow else null)
-        // One reserved row: the band takes it, and At-Tawbah has nothing else to put there.
+        // One reserved row and a basmala: the print draws the basmala there and NO band - page
+        // 208 of the Madinah print runs header, basmala, first line, with no band between them.
+        needsBasmala -> OpeningFurniture(null, opening.basmalaRow)
+        // One reserved row and no basmala (At-Tawbah): the band takes the row the basmala
+        // would have had, which is what the print does on page 187.
         else -> OpeningFurniture(opening.basmalaRow, null)
     }
 }
