@@ -1005,13 +1005,13 @@ fun MushafPageView(
                     w = w,
                     typeface = mushafTypeface
                 )
-            } else if (!drawQuranText) {
-                // A frame-only reference: the furniture is drawn, the Qur'an text is not.
                 PageAudit.bandRowIndex = index
                 PageAudit.bandTop = baseline - rowHeight * 0.78f
                 PageAudit.bandBottom = baseline + rowHeight * 0.22f
                 rowInk(index - 1)?.let { PageAudit.bandGapAbove = PageAudit.bandTop - it.second }
                 rowInk(index + 1)?.let { PageAudit.bandGapBelow = it.first - PageAudit.bandBottom }
+            } else if (!drawQuranText) {
+                // A frame-only reference: the furniture is drawn, the Qur'an text is not.
             } else if (basmalaRows.contains(index)) {
                 // The print sets the basmala at the body size even on the display page:
                 // it spans about 0.45 of the measure there, against the Fatiha's full measure.

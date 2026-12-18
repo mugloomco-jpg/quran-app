@@ -93,6 +93,7 @@ internal fun DrawScope.drawTemplateHeader(
 ): Float {
     val height = w * 0.088f
     val bottom = top + height
+    PageAudit.headerBottom = bottom
     when (f) {
         PageFurniture.Zahriye -> zahriyeHeader(measurer, palette, juzLabel, surahName, left, right, top, height, w, family, typeface)
         PageFurniture.Mistara -> mistaraHeader(measurer, palette, juzLabel, surahName, left, right, top, height, w, family, typeface)
