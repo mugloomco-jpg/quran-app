@@ -59,10 +59,9 @@ class ZoomDeviceTest {
         // A pinch on the page itself. The page is drawn on a canvas, so its text is not in
         // the accessibility tree and there is no node to pinch on: the gesture is injected
         // as one MotionEvent stream with two pointers, which is what a finger pair is.
-        val before = device.takeScreenshot(File(
-            InstrumentationRegistry.getInstrumentation().targetContext.filesDir,
-            "zoom-before.png"
-        ))
+        val shots = InstrumentationRegistry.getInstrumentation().targetContext
+            .getExternalFilesDir(null) ?: InstrumentationRegistry.getInstrumentation().targetContext.filesDir
+        val before = device.takeScreenshot(File(shots, "zoom-before.png"))
         val ui = InstrumentationRegistry.getInstrumentation().uiAutomation
         val t0 = android.os.SystemClock.uptimeMillis()
         fun ev(action: Int, p0: android.graphics.PointF, p1: android.graphics.PointF, index: Int): Boolean {
@@ -105,10 +104,7 @@ class ZoomDeviceTest {
         ev(android.view.MotionEvent.ACTION_UP, finger0, finger1, 0)
         device.waitForIdle()
         Thread.sleep(2000)
-        val after = device.takeScreenshot(File(
-            InstrumentationRegistry.getInstrumentation().targetContext.filesDir,
-            "zoom-after.png"
-        ))
+        val after = device.takeScreenshot(File(shots, "zoom-after.png"))
         log("screenshots: " + before + " " + after)
         log("logcat: " + device.executeShellCommand("logcat -d -s MushafZoom | tail -20"))
 

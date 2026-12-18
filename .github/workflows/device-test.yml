@@ -52,8 +52,9 @@ jobs:
             adb shell dumpsys audio | grep -iE "output|device" | head -20 || true
             adb shell run-as com.ahmed.quran cat /data/data/com.ahmed.quran/files/audio-test.txt > device-audio-test.txt || true
             adb shell run-as com.ahmed.quran cat /data/data/com.ahmed.quran/files/zoom-test.txt > device-zoom-test.txt || true
-            adb shell run-as com.ahmed.quran cat /data/data/com.ahmed.quran/files/zoom-before.png > zoom-before.png || true
-            adb shell run-as com.ahmed.quran cat /data/data/com.ahmed.quran/files/zoom-after.png > zoom-after.png || true
+            adb pull /sdcard/Android/data/com.ahmed.quran/files/zoom-before.png zoom-before.png || true
+            adb pull /sdcard/Android/data/com.ahmed.quran/files/zoom-after.png zoom-after.png || true
+            adb shell ls -l /sdcard/Android/data/com.ahmed.quran/files/ || true
             cat device-zoom-test.txt || true
             ls -l zoom-before.png zoom-after.png || true
             cat device-audio-test.txt || true
