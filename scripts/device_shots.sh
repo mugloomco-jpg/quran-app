@@ -152,7 +152,28 @@ shot reader-controls.png
 #    and the page that carries the end of Yunus with the head of Hud
 open_surah "الأنفال"
 shot mushaf-177.png
-open_surah "هود"
+# Page 221 is Hud opening part-way down a page. The index could not reach هود (it opens
+# scrolled to the page being read), so the page is walked to from 177 and the page number
+# the app prints in its bar says when it is there.
+walk_to_page() {
+  local target="$1" dir="$2" i
+  for i in $(seq 1 90); do
+    dump
+    if grep -q "صفحة $(python3 scripts/arabic_digits.py "$target")" out/ui.xml 2>/dev/null; then
+      echo "reached page $target after $i swipes" >> out/notes.txt
+      return 0
+    fi
+    if [ "$dir" = "fwd" ]; then
+      adb shell input swipe 1000 1300 250 1300 180
+    else
+      adb shell input swipe 250 1300 1000 1300 180
+    fi
+    sleep 0.6
+  done
+  echo "could not walk to page $target" >> out/notes.txt
+  return 1
+}
+walk_to_page 221 fwd
 shot mushaf-221.png
 open_surah "المائدة"
 shot mushaf-106.png
