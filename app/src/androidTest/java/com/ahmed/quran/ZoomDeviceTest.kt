@@ -57,7 +57,7 @@ class ZoomDeviceTest {
         assertTrue("nothing inside the page to pinch on", target != null)
         log("pinching on ${target!!.visibleBounds}")
         val before = device.takeScreenshot(File("/sdcard/zoom-before.png"))
-        target.pinchOut(80)
+        target.pinchOpen(1.0f, 300)
         device.waitForIdle()
         Thread.sleep(2500)
         val after = device.takeScreenshot(File("/sdcard/zoom-after.png"))
