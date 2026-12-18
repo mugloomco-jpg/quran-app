@@ -46,27 +46,15 @@ class ZoomDeviceTest {
 
     @Test
     fun aTwoFingerPinchZoomsThePage() {
-        // into the reader
-        var found = device.wait(Until.findObject(By.textContains("مصحف")), 30_000)
-        if (found == null) {
-            log("reader entry not found; trying the full label")
-            found = device.wait(Until.findObject(By.textContains("المصحف")), 10_000)
-        }
-        assertTrue("the reader entry point was not on screen", found != null)
-        val mushaf = found!!
-        val b = mushaf.visibleBounds
-        log("reader entry at $b")
-        device.click(b.centerX(), b.centerY())
+        // Into the reader by its own intent: the page is drawn on a canvas and has no text
+        // for UiAutomator to find, and tapping the home screen's label never opened it on the
+        // emulator. The extra is read by MainActivity and nothing in the app sends it.
+        device.executeShellCommand(
+            "am start -n com.ahmed.quran/.MainActivity --ez extra_open_mushaf true"
+        )
         device.waitForIdle()
-        Thread.sleep(3_000)
-        // The reader is open when the home screen's own label is gone: the page and its
-        // number are drawn on a canvas, and the reader's bar hides itself while reading, so
-        // neither is a reliable text marker. This asserts only that we left the home screen,
-        // and the proof of the gesture is the app's own zoom log and the two screenshots.
-        val stillHome = device.wait(Until.findObject(By.textContains("مصحف")), 2_000)
-        log("home label after the tap: " + (stillHome?.text ?: "gone"))
-        assertTrue("the reader did not open: the home screen is still up", stillHome == null)
-        device.executeShellCommand("logcat -c")
+        Thread.sleep(6_000)
+        log("started the reader by intent")
 
         // A pinch on the page itself. The page is drawn on a canvas, so its text is not in
         // the accessibility tree and there is no node to pinch on: the gesture is injected

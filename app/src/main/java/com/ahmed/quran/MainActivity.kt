@@ -25,6 +25,10 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         val locator = (application as QuranApp).serviceLocator
         val openPrayer = intent?.getBooleanExtra(EXTRA_OPEN_PRAYER, false) == true
+        // A device test opens the reader straight away instead of hunting for the home screen's
+        // card: a canvas page has no text for UiAutomator to find, and a tap on a label proved
+        // an unreliable way in. Nothing in the app sends this extra itself.
+        val openMushaf = intent?.getBooleanExtra(EXTRA_OPEN_MUSHAF, false) == true
 
         setContent {
             CompositionLocalProvider(
@@ -35,7 +39,7 @@ class MainActivity : ComponentActivity() {
                     .collectAsStateWithLifecycle(initialValue = ReaderSettings())
 
                 QuranTheme(themeMode = settings.themeMode) {
-                    QuranNavHost(openPrayerOnStart = openPrayer)
+                    QuranNavHost(openPrayerOnStart = openPrayer, openMushafOnStart = openMushaf)
                 }
 
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
@@ -58,5 +62,6 @@ class MainActivity : ComponentActivity() {
 
     companion object {
         const val EXTRA_OPEN_PRAYER = "extra_open_prayer"
+        const val EXTRA_OPEN_MUSHAF = "extra_open_mushaf"
     }
 }
