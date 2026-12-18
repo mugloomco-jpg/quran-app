@@ -50,7 +50,9 @@ class ZoomDeviceTest {
         // for UiAutomator to find, and tapping the home screen's label never opened it on the
         // emulator. The extra is read by MainActivity and nothing in the app sends it.
         device.executeShellCommand(
-            "am start -n com.ahmed.quran/.MainActivity --ez extra_open_mushaf true"
+            // -S stops the app first: the recitation test leaves it running, and am start on a
+            // live task delivers onNewIntent, which never re-reads the extra.
+            "am start -S -n com.ahmed.quran/.MainActivity --ez extra_open_mushaf true"
         )
         device.waitForIdle()
         Thread.sleep(6_000)
