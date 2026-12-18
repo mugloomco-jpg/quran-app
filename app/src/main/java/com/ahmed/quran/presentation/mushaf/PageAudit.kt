@@ -28,6 +28,9 @@ internal object PageAudit {
     var bandGapAbove: Float = Float.NaN
     var bandGapBelow: Float = Float.NaN
 
+    var bandToBasmala: Float = Float.NaN
+    var pendingBandToBasmala: Boolean = false
+
     var basmalaRowIndex: Int = -1
     var basmalaInkTop: Float = Float.NaN
     var basmalaInkBottom: Float = Float.NaN
@@ -45,6 +48,8 @@ internal object PageAudit {
         bandBottom = Float.NaN
         bandGapAbove = Float.NaN
         bandGapBelow = Float.NaN
+        bandToBasmala = Float.NaN
+        pendingBandToBasmala = false
         basmalaRowIndex = -1
         basmalaInkTop = Float.NaN
         basmalaInkBottom = Float.NaN

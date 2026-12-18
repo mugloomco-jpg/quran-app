@@ -124,6 +124,9 @@ internal fun DrawScope.drawTemplateSurahBand(
     val height = rowHeight * 0.62f
     val top = baseline - height * 0.78f
     val rect = Rect(left, top, right, top + height)
+    // The band's own rectangle, for the gap audit: the visible band, not its row box.
+    PageAudit.bandTop = top
+    PageAudit.bandBottom = top + height
     when (f) {
         PageFurniture.Zahriye -> {
             drawRect(palette.band, Offset(left, top), Size(width, height))

@@ -1031,10 +1031,20 @@ fun MushafPageView(
                 } else baseline
                 drawBasmala(measurer, palette, mushafFont, left, right, basmalaBaseline, bodySizePx)
                 PageAudit.basmalaRowIndex = index
+                if (PageAudit.bandRowIndex == index - 1) {
+                    // The gap that exists on every band page: the band's own bottom edge to
+                    // the basmala's ink, which is the pair a reader sees one under the other.
+                    PageAudit.bandToBasmala = Float.NaN
+                    PageAudit.pendingBandToBasmala = true
+                }
                 PageAudit.basmalaInkTop =
                     basmalaBaseline + inkBounds(bodyInkPaint, BASMALA_TEXT).top
                 PageAudit.basmalaInkBottom =
                     basmalaBaseline + inkBounds(bodyInkPaint, BASMALA_TEXT).bottom
+                if (PageAudit.pendingBandToBasmala) {
+                    PageAudit.bandToBasmala = PageAudit.basmalaInkTop - PageAudit.bandBottom
+                    PageAudit.pendingBandToBasmala = false
+                }
                 rowInk(index - 1)?.let {
                     PageAudit.basmalaGapAbove = PageAudit.basmalaInkTop - it.second
                 }

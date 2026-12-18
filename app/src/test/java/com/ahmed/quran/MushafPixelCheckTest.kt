@@ -1004,6 +1004,7 @@ class MushafPixelCheckTest {
                     .put("bandRow", PageAudit.bandRowIndex)
                     .put("bandGapAbove", nz(PageAudit.bandGapAbove))
                     .put("bandGapBelow", nz(PageAudit.bandGapBelow))
+                    .put("bandToBasmala", nz(PageAudit.bandToBasmala))
                     .put("basmalaRow", PageAudit.basmalaRowIndex)
                     .put("basmalaGapAbove", nz(PageAudit.basmalaGapAbove))
                     .put("basmalaGapBelow", nz(PageAudit.basmalaGapBelow))
