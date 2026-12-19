@@ -12,13 +12,11 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.ComposeView
 import com.ahmed.quran.domain.model.MushafPage
 import com.ahmed.quran.data.mushaf.MushafPageRepositoryImpl
+import com.ahmed.quran.domain.model.Surah
 import com.ahmed.quran.core.DefaultAppDispatchers
+import org.json.JSONObject
 import com.ahmed.quran.presentation.mushaf.MushafPageView
-import com.ahmed.quran.presentation.mushaf.PagePalette
-import com.ahmed.quran.presentation.mushaf.allAyahCounts
-import com.ahmed.quran.presentation.mushaf.allSurahNames
-import com.ahmed.quran.presentation.mushaf.juzOf
-import com.ahmed.quran.presentation.mushaf.openingSurahOf
+import com.ahmed.quran.presentation.theme.PagePalette
 import com.ahmed.quran.presentation.theme.QuranTheme
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -56,7 +54,9 @@ class MushafZoomImageTest {
 
     private fun render(zoom: Float): Bitmap {
         val activity = Robolectric.buildActivity(ComponentActivity::class.java).setup().get()
-        val page: MushafPage = MushafRepository.pages(activity).first()
+        val page: MushafPage = runBlocking {
+            MushafPageRepositoryImpl(RuntimeEnvironment.getApplication(), DefaultAppDispatchers).page(1)
+        }
         val view = ComposeView(activity).apply {
             setContent {
                 QuranTheme {
@@ -96,5 +96,68 @@ class MushafZoomImageTest {
         val bitmap = Bitmap.createBitmap(widthPx, heightPx, Bitmap.Config.ARGB_8888)
         view.draw(Canvas(bitmap))
         return bitmap
+    }
+
+    private fun surahsJson(): org.json.JSONArray {
+        val raw = RuntimeEnvironment.getApplication().assets.open("quran/quran.json")
+            .bufferedReader().use { it.readText() }
+        return JSONObject(raw).getJSONArray("surahs")
+    }
+
+    private fun openingSurahOf(page: MushafPage): Surah? {
+        val number = com.ahmed.quran.presentation.mushaf.openingSurahOf(page.lines) ?: return null
+        val arr = surahsJson()
+        for (i in 0 until arr.length()) {
+            val s = arr.getJSONObject(i)
+            if (s.getInt("number") != number) continue
+            return Surah(
+                number = number,
+                nameArabic = s.getString("name"),
+                nameEnglish = s.getString("englishName"),
+                englishTranslation = s.getString("englishTranslation"),
+                revelationType = s.getString("revelationType"),
+                ayahCount = s.getJSONArray("ayahs").length(),
+                startPage = s.getInt("startPage")
+            )
+        }
+        return null
+    }
+
+    private fun juzOf(pageNumber: Int): Int? {
+        val arr = surahsJson()
+        var bestAyah = Int.MAX_VALUE
+        var juz: Int? = null
+        for (i in 0 until arr.length()) {
+            val ayahs = arr.getJSONObject(i).getJSONArray("ayahs")
+            for (k in 0 until ayahs.length()) {
+                val a = ayahs.getJSONObject(k)
+                if (a.getInt("p") != pageNumber) continue
+                if (a.getInt("n") < bestAyah) {
+                    bestAyah = a.getInt("n")
+                    juz = a.getInt("j")
+                }
+            }
+        }
+        return juz
+    }
+
+    private fun allSurahNames(): Map<Int, String> {
+        val arr = surahsJson()
+        val out = HashMap<Int, String>()
+        for (i in 0 until arr.length()) {
+            val s = arr.getJSONObject(i)
+            out[s.getInt("number")] = s.getString("name")
+        }
+        return out
+    }
+
+    private fun allAyahCounts(): Map<Int, Int> {
+        val arr = surahsJson()
+        val out = HashMap<Int, Int>()
+        for (i in 0 until arr.length()) {
+            val s = arr.getJSONObject(i)
+            out[s.getInt("number")] = s.getJSONArray("ayahs").length()
+        }
+        return out
     }
 }
