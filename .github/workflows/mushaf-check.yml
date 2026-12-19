@@ -39,6 +39,7 @@ jobs:
             app/build/screenshots/mushaf-pixel-check.json
             app/build/screenshots/harness-page-*.png
             app/build/screenshots/zoom-*.png
+            app/build/screenshots/pan-*.png
             build/review/**
             app/build/reports/tests/**
           if-no-files-found: warn

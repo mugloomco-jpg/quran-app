@@ -8,6 +8,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.ComposeView
 import com.ahmed.quran.domain.model.MushafPage
@@ -45,14 +46,24 @@ class MushafZoomImageTest {
     fun pageOneAtHundredAndAtHundredAndFifty() {
         val dir = File("build/screenshots").apply { mkdirs() }
         for (zoom in listOf(1f, 1.5f)) {
-            val bitmap = render(zoom)
+            val bitmap = render(zoom, Offset.Zero)
             FileOutputStream(File(dir, "zoom-${(zoom * 100).toInt()}.png")).use {
+                bitmap.compress(Bitmap.CompressFormat.PNG, 100, it)
+            }
+        }
+        // The same page at 150%, dragged to the top-left corner and to the bottom-right: the
+        // two edges a reader could not reach before panning existed.
+        val w = 411f * 3f
+        val h = 891f * 3f
+        for ((name, sign) in listOf("pan-topleft" to -1f, "pan-bottomright" to 1f)) {
+            val bitmap = render(1.5f, Offset(sign * w * 0.25f, sign * h * 0.25f))
+            FileOutputStream(File(dir, "$name.png")).use {
                 bitmap.compress(Bitmap.CompressFormat.PNG, 100, it)
             }
         }
     }
 
-    private fun render(zoom: Float): Bitmap {
+    private fun render(zoom: Float, offset: Offset): Bitmap {
         val activity = Robolectric.buildActivity(ComponentActivity::class.java).setup().get()
         val page: MushafPage = runBlocking {
             MushafPageRepositoryImpl(RuntimeEnvironment.getApplication(), DefaultAppDispatchers).page(1)
@@ -67,6 +78,8 @@ class MushafZoomImageTest {
                                 .graphicsLayer {
                                     scaleX = zoom
                                     scaleY = zoom
+                                    translationX = offset.x
+                                    translationY = offset.y
                                 }
                         ) {
                             MushafPageView(
