@@ -23,7 +23,7 @@ jobs:
         run: chmod +x ./gradlew
 
       - name: Render and measure every page
-        run: ./gradlew :app:testDebugUnitTest --tests '*MushafPixelCheckTest*' --tests '*MushafOpeningTest*' --no-daemon --stacktrace
+        run: ./gradlew :app:testDebugUnitTest --tests '*MushafPixelCheckTest*' --tests '*MushafOpeningTest*' --tests '*MushafZoomTest*' --tests '*MushafZoomImageTest*' --no-daemon --stacktrace
 
       - name: Write the headers, the openings and the canonical comparison as text
         run: |
