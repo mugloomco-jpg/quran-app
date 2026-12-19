@@ -190,7 +190,6 @@ fun MushafScreen(
     // Hidden by default so the page gets the full height; a tap brings it back and
     // the next tap hides it again.
     var chromeVisible by remember { mutableStateOf(false) }
-    var zooming by remember { mutableStateOf(false) }
     val zoom = state.zoom
 
     val view = LocalView.current
@@ -224,46 +223,16 @@ fun MushafScreen(
         // the transformable - the pager's own scroll took the two-finger drag first. Here
         // the fingers are counted as they arrive and the pinch is computed from the pointers
         // themselves, and the pager's scroll is off for as long as two are down.
-        var twoFingersDown by remember { mutableStateOf(false) }
-        HorizontalPager(
-            state = pagerState,
-            userScrollEnabled = !twoFingersDown,
-            modifier = Modifier
-                .fillMaxSize()
-                .pointerInput(Unit) {
-                    awaitEachGesture {
-                        awaitFirstDown(requireUnconsumed = false)
-                        var pinched = false
-                        var moved = false
-                        do {
-                            val event = awaitPointerEvent()
-                            if (event.changes.count { it.pressed } > 1) {
-                                pinched = true
-                                if (!twoFingersDown) {
-                                    twoFingersDown = true
-                                    chromeVisible = true
-                                    android.util.Log.d("MushafZoom", "second finger down")
-                                }
-                                val zoomChange = event.calculateZoom()
-                                if (zoomChange != 1f) {
-                                    zooming = true
-                                    val next = (zoom * zoomChange).coerceIn(1f, 3f)
-                                    android.util.Log.d("MushafZoom", "zoomChange=$zoomChange zoom=$next")
-                                    viewModel.setZoom(next)
-                                }
-                                event.changes.forEach { if (it.positionChanged()) it.consume() }
-                            } else if (event.changes.any { it.positionChanged() }) {
-                                moved = true
-                            }
-                        } while (event.changes.any { it.pressed })
-                        if (twoFingersDown) twoFingersDown = false
-                        if (!pinched && !moved) chromeVisible = !chromeVisible
-                    }
-                }
-                .graphicsLayer {
-                    scaleX = zoom
-                    scaleY = zoom
-                }
+        MushafZoomBox(
+            zoom = zoom,
+            onZoom = { viewModel.setZoom(it) },
+            // A pinch brings the chrome up so the percentage and the buttons are visible.
+            onTwoFingers = { chromeVisible = true },
+            onTap = { chromeVisible = !chromeVisible }
+        ) {
+            HorizontalPager(
+                state = pagerState,
+                modifier = Modifier.fillMaxSize()
         ) { index ->
             val page = state.pages[index]
             // The printed page always names its surah and its juz', not only on the
@@ -290,8 +259,11 @@ fun MushafScreen(
                 furniture = PageFurniture.SurahHead
             )
         }
+        }
 
-        if (chromeVisible && (zoom > 1.01f || zooming)) {
+        // Shown whenever the chrome is up: the buttons used to appear only once the page
+        // was already past 1.01, so at a hundred percent there was no way to press plus.
+        if (chromeVisible) {
             ZoomControls(
                 zoom = zoom,
                 onZoomOut = { viewModel.setZoom((zoom - 0.25f).coerceIn(1f, 3f)) },
