@@ -950,6 +950,10 @@ fun MushafPageView(
         // The band's own bottom edge, carried from the band's row to the basmala's row so the
         // basmala can be placed against the band rather than against the line below it.
         var bandDrawnBottom = Float.NaN
+        // The ink of the last ayah, kept for the illuminated ground on pages 1 and 2: its
+        // cloud edge is placed from the ink rather than from a share of the page, so the
+        // gap under the text is the same on both pages however much each one carries.
+        var lastTextInkBottom = Float.NaN
         rows.forEachIndexed { index, line ->
             val baseline = blockTop + index * rowHeight + rowHeight * 0.78f
             val bandSurah = bandRows[index]
@@ -1048,6 +1052,7 @@ fun MushafPageView(
                 rowInk(index)?.let { ink ->
                     if (PageAudit.firstTextInkTop.isNaN()) PageAudit.firstTextInkTop = ink.first
                     PageAudit.lastTextInkBottom = ink.second
+                    lastTextInkBottom = ink.second
                 }
                 // Every line is set to the measure, the last line of a surah included:
                 // a centred line among justified ones is the one line that does not look
@@ -1080,6 +1085,14 @@ fun MushafPageView(
                     allowCentredShort = index == lastContentRowIndex
                 )?.let { measure -> onLineMeasured?.invoke(measure) }
             }
+        }
+
+        // The print sets an illuminated ground across the foot of its two opening pages and
+        // nowhere else in the book: a gold field under the last ayah, a cloud edge at its
+        // head, a scalloped border inside it, and the page number sitting inside that border.
+        // It is drawn before the number so the number stays on top of the field.
+        if (page.number == 1 || page.number == 2) {
+            drawIlluminatedGround(palette, w, h, lastTextInkBottom)
         }
 
         if (furniture == PageFurniture.AsBuilt) {
